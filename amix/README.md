@@ -86,7 +86,9 @@ AMIX's `libc.a`.
 ## Packages: apkg
 
 `apkg` is the AMIX community's package client. It fetches packages from
-<http://pkg.amigaux.org> and installs them with its own SVR4 package engine
+<http://pkg.amigaux.org/1.1> (the release tree; the client's built-in
+default since apkg 0.3, and the only one that still gains packages: the
+tree at the server's root stopped at October 2026) and installs them with its own SVR4 package engine
 (`APKGENG`: pkgadd, pkgrm, pkgchk…). Both are dynamically linked AMIX
 programs, so they run on the TT once they point at `/usr/amx`, and so do the
 programs they install. Three pieces here do that on the TT itself:
@@ -104,13 +106,13 @@ programs they install. Three pieces here do that on the TT itself:
   `core`, `lp`, `man` and `sysadm`, the names of AMIX's stock packages, and
   `apkg list` shows them as installed.
 
-To install, get `APKGENG-1.12.0.pkg` and `APKG-0.2.2.pkg` from the server
-(`base/` in its `catalog`, which also has their MD5 sums). Then, as root on
+To install, get `APKGENG-1.12.10.pkg` and `APKG-0.3.15.pkg` from the server
+(`pkgs/base/` under the tree; its `catalog` has their MD5 sums). Then, as root on
 the TT, in a directory with them, `amixify.c`, `apkg-pkgadd`, `apkg-pkgrm` and
 `apkg-setup.sh`:
 
 ```sh
-sh apkg-setup.sh APKGENG-1.12.0.pkg APKG-0.2.2.pkg   # [NAMESERVER]
+sh apkg-setup.sh APKGENG-1.12.10.pkg APKG-0.3.15.pkg   # [NAMESERVER]
 apkg update
 apkg install gzip less
 PATH=/opt/amix/bin:$PATH

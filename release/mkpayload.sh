@@ -103,7 +103,7 @@ cp "$sp1/xserver-r6/xatwrun.sh" "$p/files/xatwrun"
 # the userland
 f=$p/files
 need "$REL/amix/amx.tar"; cp "$REL/amix/amx.tar" "$f/amx.tar"
-cp "$REL/dl/apkg/APKGENG-1.12.3.pkg" "$f/APKGENG.pkg"; cp "$REL/dl/apkg/APKG-0.2.3.pkg" "$f/APKG.pkg"
+cp "$REL/dl/apkg/APKGENG-1.12.10.pkg" "$f/APKGENG.pkg"; cp "$REL/dl/apkg/APKG-0.3.15.pkg" "$f/APKG.pkg"
 need "$sp1/amix/bash/work/bash"; cp "$sp1/amix/bash/work/bash" "$f/bash"
 need "$sp1/amix/vim/work/vim-9.2.1189-amix.tar.gz"; cp "$sp1/amix/vim/work/vim-9.2.1189-amix.tar.gz" "$f/vim.tar.gz"
 need "$sp1/amix/nano/work/nano-9.2-amix.tar"; cp "$sp1/amix/nano/work/nano-9.2-amix.tar" "$f/nano.tar"
