@@ -375,6 +375,30 @@ atwDeactivate()
 }
 
 /*
+ * The picture off, for good: the last server leaving, or a halt. The
+ * VTG stays on, in the mode we ran, and shows black: every LUT entry
+ * black and the pixels sent through the LUT (8 bpp), whatever the frame
+ * buffer holds. Disabling the VTG instead (control word 0) leaves the
+ * HDMI link up with nothing valid on it, and a monitor on it flashes
+ * black and white until something programs the card again - seen on a
+ * real TT at shutdown. A stopped PLL is not a documented state, so the
+ * clock stays as it is. Done once; the next server sets its own mode.
+ */
+void
+atwDisplayOff()
+{
+    int i;
+    atwModeRec *m = atwScreen.mode;
+
+    if (!atwScreen.fb)
+	return;
+    for (i = 0; i < 256; i++)
+	LUTW(i) = 0;
+    if (m)
+	REGW(ATW_R_CTRL) = (m->ctrl & ~0x30) | 0x10;	/* enable, polarities, 8 bpp */
+}
+
+/*
  * _ATW_FRAMEBUFFER on the root window: where this screen is, for a client
  * that draws into the card itself (OpenUA's full-screen window). CARD32s:
  * physical address and size of the card window, offset of our screen in

@@ -320,8 +320,9 @@ atwVtPoll(pTimeout)
 
 /*
  * The server is going away. On show, it hands the card back to the one it
- * took it from (or any other still running), else switches the video off
- * as a lone server does. In the background it touches nothing.
+ * took it from (or any other still running), else leaves the picture
+ * black as a lone server does (atwDisplayOff). In the background it
+ * touches nothing.
  */
 void
 atwVtExit()
@@ -329,8 +330,7 @@ atwVtExit()
     int n, to = 0;
 
     if (atwScreen.vt == 0) {
-	if (atwScreen.fb)
-	    *(volatile unsigned short *)(atwScreen.fb + ATW_OFF_VTG + ATW_R_CTRL) = 0;
+	atwDisplayOff();
 	return;
     }
     if (atwVtRead(atwVtPidFile(atwScreen.vt)) == (int)getpid())
@@ -347,6 +347,5 @@ atwVtExit()
 	return;
     }
     unlink(ATW_VT_FILE);
-    if (atwScreen.fb)
-	*(volatile unsigned short *)(atwScreen.fb + ATW_OFF_VTG + ATW_R_CTRL) = 0;
+    atwDisplayOff();
 }
