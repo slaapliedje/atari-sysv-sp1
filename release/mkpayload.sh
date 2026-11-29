@@ -10,7 +10,7 @@ here=$(cd "$(dirname "$0")" && pwd); sp1=$(cd "$here/.." && pwd)
 out=${1:?usage: mkpayload.sh OUTDIR}; mkdir -p "$out"
 : "${MANX:=$HOME/dev/unix-browser}"
 : "${REL:=$HOME/dev/asv-release}"            # amix/amx.tar, edt/, dl/
-: "${STOCK:=$HOME/dev/OpenUA/data/work/asv/asv-richard/asv_boot.img}"
+: "${STOCK:=$HOME/dev/asv/asv-richard/asv_boot.img}"
 : "${GAMES:=$HOME/dev/asv-games}"            # dist/nethack-*.pkg (github.com/slaapliedje/asv-games)
 p=$out/rel; rm -rf "$p"; mkdir -p "$p/sp1" "$p/files" "$p/edt" "$p/manx" "$p/stock"
 need() { [ -e "$1" ] || { echo "missing: $1" >&2; exit 1; }; }

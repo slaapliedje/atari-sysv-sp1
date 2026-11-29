@@ -330,7 +330,7 @@ STAGES = [('prep', stage_prep), ('stage1', stage_1), ('stage2', stage_2), ('pack
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--rel', default=os.path.expanduser('~/dev/asv-release'))
-    ap.add_argument('--stock', default=os.path.expanduser('~/dev/OpenUA/data/work/asv/asv-richard/asv_boot.img'))
+    ap.add_argument('--stock', default=os.path.expanduser('~/dev/asv/asv-richard/asv_boot.img'))
     ap.add_argument('--hatari', default=os.path.expanduser('~/dev/hatari-tt/build/src/hatari'))
     ap.add_argument('--tos', default='/usr/share/hatari/tos306us.img')
     ap.add_argument('--manx', default=os.path.expanduser('~/dev/unix-browser'))
