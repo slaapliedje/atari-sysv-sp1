@@ -148,6 +148,8 @@ Manx
   manx URL           the text browser (q quits, ? help)
   xmanx URL          the same under X (/usr/bin/X11)
   manxmail           IMAP/SMTP mail, see manxmail -h
+  ufetch -o FILE URL fetches a file over HTTP or HTTPS (redirects
+                     followed), Manx's network core as a command
 HTTPS needs, once per user, a certificate store and a random seed (the
 machine has no hardware randomness).  The first https page in manx or
 xmanx offers to make both: the store takes about a minute, then you
@@ -181,5 +183,12 @@ More software
 -------------
   apkg update; apkg search NAME; apkg install NAME
 installs AMIX packages from pkg.amigaux.org into /opt/amix.
+Packages built for this system (ttycity and vtcity, Micropolis for
+terminals, from github.com/slaapliedje/asv-games; NetHack is on the
+card already) install with pkgadd after a fetch, as root:
+  ufetch -o /tmp/ttycity.pkg https://github.com/slaapliedje/asv-games/releases/download/v3/ttycity-2026.08.23.fd84313.pkg
+  pkgadd -d /tmp/ttycity.pkg TTYCITY
+`pkgrm TTYCITY` removes it.  ufetch wants the certificate store (Manx
+above) for an https address.
 
 Source and notes: github.com/slaapliedje/atari-sysv-sp1 (GPL-2.0).
