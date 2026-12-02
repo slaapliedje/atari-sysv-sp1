@@ -1,0 +1,6 @@
+{
+  "title": "Build identity",
+  "description": "Writes /etc/asvbuild: the features this image was built with and when. Also the smallest test of the in-ASV install path.",
+  "requires": [],
+  "guest": "install.sh"
+}

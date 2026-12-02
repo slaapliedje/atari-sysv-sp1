@@ -56,6 +56,11 @@ def main():
     ap.add_argument("--features", default="", help="comma-separated feature names")
     ap.add_argument("--set", action="append", default=[], metavar="FEATURE.OPTION=VALUE")
     ap.add_argument("--work", help="scratch directory (default: next to --out)")
+    ap.add_argument("--hatari", default=os.path.expanduser("~/dev/hatari-tt/build/src/hatari"),
+                    help="Hatari (the fork with --scsi-net) for the in-ASV steps")
+    ap.add_argument("--tos", default="/usr/share/hatari/tos306us.img", help="TOS 3.06 ROM image")
+    ap.add_argument("--display", default="auto", help="xvfb | dummy | window | :N (where Hatari shows)")
+    ap.add_argument("--deadline", type=int, default=3600, help="seconds for the in-ASV steps")
     a = ap.parse_args()
     features = load_features()
     if a.list:
@@ -100,8 +105,11 @@ def main():
             fw = os.path.join(work, n)
             os.makedirs(fw, exist_ok=True)
             mod.run(img, fw, log, **o)
-        if f.get("guest"):
-            sys.exit("%s: guest install steps are not wired up yet" % n)
+    if any(features[n].get("guest") for n in order):
+        import guestrun
+        log("== in-ASV steps: %s" % ", ".join(n for n in order if features[n].get("guest")))
+        guestrun.run_guest(img, features, order, work, log, a.hatari, a.tos,
+                           display=a.display, deadline=a.deadline)
     log("done:", a.out)
 
 
