@@ -58,8 +58,10 @@ refused, not damaged.
 import struct
 import sys
 
-KVM = 0x15900                  # kvm_init in /boot/KERNEL's .text
-AT = KVM + 0x392               # the patched range: 92 bytes
+KVM = 0x15900                  # kvm_init in UE12's /boot/KERNEL .text (the
+                               # symbol table is read first: 1.1-06 has it
+                               # at 0x17470 with the same code)
+AT_IN_KVM = 0x392              # the patched range in kvm_init: 92 bytes
 
 OLD = bytes.fromhex(
     "42a7 2f05 4878 0001 2f02 4eb9 0000 0000"   # push args, jsr sptalloc
@@ -180,21 +182,33 @@ def patch_kernel(src, dst):
     if d[:4] != b"\x7fELF":
         sys.exit("%s: not an ELF object" % src)
     text, relocs = text_and_relocs(d, ".text")
+    kvm = symbol(d, "kvm_init")
+    if kvm is None:
+        kvm = KVM
+    AT = kvm + AT_IN_KVM
     o = text + AT
-    if d[o:o + len(OLD)] != OLD:
-        if d[o:o + len(NEW)] == NEW:
+    # the five relocation slots may hold an addend (1.1-06's object keeps
+    # the panic string's offset in place): compare around them, keep them
+    slots = sorted(RELOCS)
+    spans = list(zip([0] + [r + 4 for r in slots], slots + [len(OLD)]))
+    same = lambda pat: all(d[o + a:o + b] == pat[a:b] for a, b in spans)
+    if not same(OLD):
+        if same(NEW):
             sys.exit("%s: already patched" % src)
-        sys.exit("%s: not the KERNEL this was made for (kvm_init+0x392 "
-                 "reads %s)" % (src, d[o:o + 16].hex()))
+        sys.exit("%s: not the KERNEL this was made for (kvm_init 0x%x, +0x392 "
+                 "reads %s)" % (src, kvm, d[o:o + 16].hex()))
     inside = sorted(r - AT for r in relocs if AT <= r < AT + len(OLD))
     if inside != sorted(RELOCS):
         sys.exit("%s: relocations in the range are at %s, expected %s"
                  % (src, [hex(x) for x in inside],
                     [hex(x) for x in sorted(RELOCS)]))
-    d[o:o + len(NEW)] = NEW
+    new = bytearray(NEW)
+    for r in slots:
+        new[r:r + 4] = d[o + r:o + r + 4]
+    d[o:o + len(new)] = new
     open(dst, "wb").write(d)
     print("KERNEL: kvm_init's page structures now go to TT-RAM "
-          "(0x%x, %d bytes)" % (o, len(NEW)))
+          "(kvm_init 0x%x, file 0x%x, %d bytes)" % (kvm, o, len(NEW)))
 
 
 def patch_platform(src, dst, mb):
