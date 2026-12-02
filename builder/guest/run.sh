@@ -6,7 +6,7 @@
 # writable by any user
 umask 022
 REL=/home/rel; STATE=$REL/state; export REL STATE
-mkdir -p $STATE
+[ -d $STATE ] || mkdir $STATE
 echo "== asvbuild boot `cat $STATE/boots 2>/dev/null || echo 0` `date`"
 expr `cat $STATE/boots 2>/dev/null || echo 0` + 1 > $STATE/boots
 for f in `cat $REL/features.list`; do
