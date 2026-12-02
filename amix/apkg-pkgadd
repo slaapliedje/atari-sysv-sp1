@@ -129,6 +129,15 @@ then
 	bye 1
 fi
 
+# A directory the package declares that is a symbolic link here (/opt/amix
+# on a system that keeps it on /home) is given to the engine as that
+# link: it verifies the object's type, and "d" against a link stops it.
+for p in `nawk '$2 == "d" { print $4 }' pkgmap`
+do
+	[ -h $p ] || continue
+	t=`ls -ld $p | sed 's/.* -> //'`
+	nawk -v p="$p" -v t="$t" '$2 == "d" && $4 == p { $2 = "s"; $4 = p "=" t; NF = 4 } { print }' pkgmap > pkgmap.ln && mv pkgmap.ln pkgmap
+done
 # amixify the regular files, and record the new checksums (SysV sum)
 : > $tmp/sums
 for p in `nawk '$2 == "f" || $2 == "e" || $2 == "v" { print $4 }' pkgmap`
