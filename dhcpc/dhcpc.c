@@ -41,11 +41,21 @@
 #define DHCP_ACK	5
 #define DHCP_NAK	6
 
-#define HOSTS		"/etc/inet/hosts.net"
+/* the node's line is in hosts.net on UE12 (rc.inet reads it there) and
+ * in hosts itself on 1.1-06, which has no hosts.net */
+#define HOSTS		hostsfile()
+#define HOSTS_UE12	"/etc/inet/hosts.net"
+#define HOSTS_11	"/etc/inet/hosts"
 #define DHCPSH		"/etc/inet/dhcp.sh"
 #define RESOLV		"/etc/resolv.conf"
 
 static int verbose;
+
+static const char *
+hostsfile(void)
+{
+	return access(HOSTS_UE12, 0) == 0 ? HOSTS_UE12 : HOSTS_11;
+}
 static int fd;
 static unsigned char mac[6];
 static unsigned char xid[4];

@@ -1,0 +1,40 @@
+# net: the network configuration of a 1.1-06 (or UE12) system for en0.
+# Options come in $FEAT/payload/options (NAME=VALUE lines).
+. $FEAT/payload/options
+echo "hostname=$hostname mode=$mode ip=$ip netmask=$netmask gateway=$gateway dns=$dns root_login=$root_login"
+H=/etc/inet/hosts; [ -f /etc/inet/hosts.net ] && H=/etc/inet/hosts.net   # UE12 keeps the node's line there
+# the node's name
+echo $hostname > /etc/nodename
+for t in ticlts ticots ticotsord; do
+	[ -d /etc/net/$t ] && echo "$hostname	$hostname" > /etc/net/$t/hosts
+done
+# the node's line: dhcpc rewrites it at boot in dhcp mode; static keeps it
+grep -v "	$hostname\$" $H | grep -v "^$ip	" > /tmp/hosts.new
+echo "$ip	$hostname" >> /tmp/hosts.new
+cp /tmp/hosts.new $H && chmod 644 $H
+# rc.inet: the netmask on the ifconfig line; the default route in static mode
+[ -f /etc/inet/rc.inet.pre-net ] || cp /etc/inet/rc.inet /etc/inet/rc.inet.pre-net
+sed -e "s|^/usr/sbin/ifconfig en0 \`uname -n\`.*|/usr/sbin/ifconfig en0 \`uname -n\` netmask $netmask up -trailers|" \
+    -e "/^\/usr\/sbin\/route add default/d" /etc/inet/rc.inet.pre-net > /tmp/rc.inet.new
+if [ "$mode" = static ]; then
+	echo "/usr/sbin/route add default $gateway 1" >> /tmp/rc.inet.new
+	echo "nameserver $dns" > /etc/resolv.conf
+fi
+cp /tmp/rc.inet.new /etc/inet/rc.inet && chmod 744 /etc/inet/rc.inet
+# inetd under the service access controller, as the stock set-up does it
+grep '^inetd:' /etc/saf/_sactab > /dev/null || echo 'inetd:inetd::0:/usr/sbin/inetd	#internet daemon' >> /etc/saf/_sactab
+[ -d /etc/saf/inetd ] || mkdir /etc/saf/inetd
+[ -f /etc/saf/inetd/_pmtab ] || echo '# VERSION=1' > /etc/saf/inetd/_pmtab
+chmod 755 /etc/saf/inetd; chmod 644 /etc/saf/inetd/_pmtab
+# root over the network: login's CONSOLE line commented out
+if [ "$root_login" = yes ]; then
+	sed 's|^CONSOLE=|#CONSOLE=|' /etc/default/login > /tmp/login.new && cp /tmp/login.new /etc/default/login
+else
+	sed 's|^#CONSOLE=|CONSOLE=|' /etc/default/login > /tmp/login.new && cp /tmp/login.new /etc/default/login
+fi
+chmod 644 /etc/default/login
+if [ "$mode" = dhcp ]; then
+	sh $FEAT/payload/dhcpc/install.sh /dev/en0 || exit 1
+fi
+rm -f /tmp/hosts.new /tmp/rc.inet.new /tmp/login.new
+echo "--- $H"; cat $H; echo "--- nodename: `cat /etc/nodename`"; grep 'ifconfig en0\|route add' /etc/inet/rc.inet
