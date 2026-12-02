@@ -37,4 +37,7 @@ if [ "$mode" = dhcp ]; then
 	sh $FEAT/payload/dhcpc/install.sh /dev/en0 || exit 1
 fi
 rm -f /tmp/hosts.new /tmp/rc.inet.new /tmp/login.new
+# rc.inet has run already this boot: the features after this one get the
+# network at the next boot
+touch $STATE/reboot
 echo "--- $H"; cat $H; echo "--- nodename: `cat /etc/nodename`"; grep 'ifconfig en0\|route add' /etc/inet/rc.inet

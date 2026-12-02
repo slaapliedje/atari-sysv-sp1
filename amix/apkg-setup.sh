@@ -25,7 +25,10 @@ case $apkg in /*) ;; *) apkg=$here/$apkg ;; esac
 
 echo "== amixify, apkg-pkgadd, apkg-pkgrm -> /usr/amx/bin"
 [ -d /usr/amx/bin ] || mkdir /usr/amx/bin || exit 1	# ASV's mkdir -p fails on an existing directory
-cc -O -o /usr/amx/bin/amixify amixify.c || exit 1
+if [ -x amixify ]
+then	cp amixify /usr/amx/bin/amixify || exit 1	# built on the PC (no cc on a runtime-only system)
+else	cc -O -o /usr/amx/bin/amixify amixify.c || exit 1
+fi
 cp apkg-pkgadd apkg-pkgrm /usr/amx/bin/ || exit 1
 chmod 755 /usr/amx/bin/amixify /usr/amx/bin/apkg-pkgadd /usr/amx/bin/apkg-pkgrm
 

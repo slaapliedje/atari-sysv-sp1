@@ -1,0 +1,8 @@
+{
+  "title": "apkg: the AMIX package client",
+  "description": "apkg and its package engine from pkg.amigaux.org, installed through sp1's hooks (packages are refused unless they stay in /opt/amix, and their programs are pointed at /usr/amx). The build runs 'apkg update' over the network. Afterwards: apkg install gzip less grep ...",
+  "requires": ["amx", "net"],
+  "host": "host.py",
+  "guest": "install.sh",
+  "options": {"pkgdir": "~/dev/asv-release/dl/apkg", "apkg": "APKG-0.3.18.pkg", "apkgeng": "APKGENG-1.12.10.pkg"}
+}
