@@ -49,6 +49,11 @@ then
 	exit 1
 fi
 
+# the unpacked copy: $TMPDIR, else /home/tmp where a system keeps its room
+# on /home (the vanilla 1.1-06 root and /var are small), else /var/tmp
+if [ -z "$TMPDIR" ] && [ -d /home/tmp ]
+then	TMPDIR=/home/tmp
+fi
 tmp=${TMPDIR:-/var/tmp}/apkg-pkgadd.$$
 mkdir $tmp || exit 1
 # (no trap on 0: in ASV's sh the trap's own status would replace the exit
@@ -94,8 +99,14 @@ fi
 cd $tmp/$inst || bye 1
 
 # Only /opt/amix and apkg's own files; directories on the way are fine.
+# /etc/apkg.allow adds exceptions, one a line: a path, or a directory
+# prefix ending in / (the shared X11R6.3, Motif and CDE packages put a
+# few links and an init script outside /opt/amix).
 # (The check fails closed: if nawk cannot run it, nothing is installed.)
-nawk '$1 != ":" && $2 != "i" {
+allow=/etc/apkg.allow
+[ -f $allow ] || allow=/dev/null
+nawk 'FNR == NR { if ($0 != "" && $0 !~ /^#/) allow[$0] = 1; next }
+$1 != ":" && $2 != "i" {
 	p = $4
 	sub("=.*", "", p)
 	if (p ~ /^\/opt\/amix(\/|$)/ || p ~ /^\/usr\/apkg(\/|$)/ ||
@@ -103,8 +114,13 @@ nawk '$1 != ":" && $2 != "i" {
 		next
 	if ($2 == "d" && (p == "/opt" || p == "/usr" || p == "/var" || p == "/etc"))
 		next
+	if (p in allow)
+		next
+	for (a in allow)
+		if (a ~ /\/$/ && substr(p, 1, length(a)) == a)
+			next
 	print p
-}' pkgmap > $tmp/outside || { echo "apkg-pkgadd: cannot check $inst's pkgmap"; bye 1; }
+}' $allow pkgmap > $tmp/outside || { echo "apkg-pkgadd: cannot check $inst's pkgmap"; bye 1; }
 if [ -s $tmp/outside ] && [ "$APKG_ANYWHERE" != 1 ]
 then
 	echo "apkg-pkgadd: $inst would install outside /opt/amix, over Atari System V's own files:"

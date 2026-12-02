@@ -6,7 +6,7 @@ AMIX = os.path.join(SP1, "amix")
 CC = os.path.join(SP1, "rsync", "asv-static-cc")
 
 
-def run(img, work, log, pkgdir="~/dev/asv-release/dl/apkg", apkg="APKG-0.3.18.pkg", apkgeng="APKGENG-1.12.10.pkg"):
+def run(img, work, log, pkgdir="~/dev/asv-release/dl/apkg", apkg="APKG-0.3.18.pkg", apkgeng="APKGENG-1.12.10.pkg", amix_base_stub="yes"):
     pkgdir = os.path.expanduser(pkgdir)
     pay = os.path.join(work, "payload")
     shutil.rmtree(pay, ignore_errors=True); os.makedirs(pay)
@@ -26,4 +26,6 @@ def run(img, work, log, pkgdir="~/dev/asv-release/dl/apkg", apkg="APKG-0.3.18.pk
     if r.returncode:
         raise SystemExit("apkg: amixify build failed, see %s/cc.out" % work)
     open(os.path.join(pay, "names"), "w").write("%s %s\n" % (apkgeng, apkg))
+    shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), "apkg.allow"), pay)
+    open(os.path.join(pay, "options"), "w").write("amix_base_stub=%s\n" % amix_base_stub)
     log("apkg payload: %s, %s, the hooks, amixify" % (apkgeng, apkg))

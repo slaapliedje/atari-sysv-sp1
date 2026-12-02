@@ -1,0 +1,16 @@
+# /etc/apkg.allow - what apkg-pkgadd lets a package install outside
+# /opt/amix on Atari System V (asvbuild apkg feature). A path, or a
+# directory prefix ending in /. The shared X11R6.3, Motif and CDE
+# packages from pkg.amigaux.org need these; nothing here replaces an
+# ASV file.
+/usr/X11R6
+/usr/dt
+/usr/lib/libamixrt.so.1
+/etc/profile.d/
+/etc/init.d/cde-rpc
+/etc/rc0.d/K38cde-rpc
+/etc/rc1.d/K38cde-rpc
+/etc/rc2.d/S78cde-rpc
+/usr/share/lib/terminfo/d/dtterm
+/var/spool/calendar/
+/var/opt/
