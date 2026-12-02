@@ -1,0 +1,7 @@
+{
+  "title": "Kernel: all the TT-RAM",
+  "description": "Lifts the ~128 MB ceiling: the per-page structures move from ST-RAM to TT-RAM (sp1/kernel/patch-ttram.py) in /boot/KERNEL, /stand/unix and the loader's mini kernel, and the TT-RAM probe limit in /boot/PLATFORM is set. Needed for a TT with 256 MB; harmless with less.",
+  "requires": [],
+  "host": "host.py",
+  "options": {"ttram_mb": 256}
+}
