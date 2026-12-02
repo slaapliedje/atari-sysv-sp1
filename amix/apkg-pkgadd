@@ -183,6 +183,15 @@ rc=$?
 # files and on the directories it created.
 case $rc in
 0|10|20)
+	# AMIX's dynamic linker, patched to look in /usr/amx instead of
+	# /usr/lib, finds a package's shared libraries only through a link
+	# there (libstdc++ and libamixrt go to /usr/lib, the X and Motif
+	# libraries to /opt/amix/*/lib)
+	for p in `nawk '$2 == "f" && $4 ~ /\.so(\.|$)/ { print $4 }' $tmp/$inst/pkgmap`
+	do
+		b=`basename $p`
+		[ -r /usr/amx/$b ] || ln -s $p /usr/amx/$b
+	done
 	nawk 'NR == FNR { old[$1] = 1; next }
 	($2 == "f" || $2 == "e" || $2 == "v") ||
 	(($2 == "d" || $2 == "x") && !($4 in old)) { print $6, $7, $4 }' \

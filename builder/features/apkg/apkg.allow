@@ -6,6 +6,7 @@
 /usr/X11R6
 /usr/dt
 /usr/lib/libamixrt.so.1
+/usr/lib/libstdc++.so.6
 /etc/profile.d/
 /etc/init.d/cde-rpc
 /etc/rc0.d/K38cde-rpc
