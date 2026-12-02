@@ -1,0 +1,24 @@
+"""x11: the X trees and sp1's programs from the release directory, the
+xdm files from sp1/xserver-r6, the init pieces from sp1/release"""
+import os, shutil
+
+SP1 = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+
+
+def run(img, work, log, rel="~/dev/asv-release", default_wm="olvwm"):
+    rel = os.path.expanduser(rel)
+    pay = os.path.join(work, "payload")
+    shutil.rmtree(pay, ignore_errors=True); os.makedirs(pay)
+    for f in ("xtrees.cpio", "Xatw", "wmchooser", "atwconf", "ttpanel", "jwm"):
+        src = os.path.join(rel, f)
+        if not os.path.exists(src):
+            raise SystemExit("x11: %s is missing (the release directory; xtrees.cpio comes from the TT's /usr)" % src)
+        shutil.copy(src, pay)
+    xdm = os.path.join(SP1, "xserver-r6", "xdm")
+    for f in ("Xstartup", "Xservers", "xdm-config", "Xsetup_0", "Xsession", "wms", "setwm.sh", "atwkbd.sh", "system.twmrc"):
+        shutil.copy(os.path.join(xdm, f), pay)
+    shutil.copy(os.path.join(SP1, "xserver-r6", "jwm", "system.jwmrc"), pay)
+    for f in ("xdm.sh", "console.sh"):
+        shutil.copy(os.path.join(SP1, "release", f), pay)
+    open(os.path.join(pay, "default_wm"), "w").write(default_wm + "\n")
+    log("x11 payload: xtrees.cpio %d MB, Xatw, wmchooser, atwconf, ttpanel, jwm, xdm files" % (os.path.getsize(os.path.join(rel, "xtrees.cpio")) >> 20))

@@ -1,0 +1,8 @@
+{
+  "title": "X11R6.3 on the ATW800/2 (Xatw)",
+  "description": "sp1's X11R6.3 tree with the Xatw server for the ATW800/2 graphics card, XView/OpenWindows, xdm with the window-manager chooser (olvwm, twm, jwm), ttpanel and atwconf. Installed under /home/sp1 (the vanilla root is small) with /usr/x11r6 and /usr/openwin links. At boot, S06atw asks the tlk module whether the card is there: with it, init's xd line starts X11R6.3's xdm on Xatw and the TT's own screen keeps a console login; without it the stock xdm runs as before. Hatari: --vme atw800.",
+  "requires": ["tlk"],
+  "host": "host.py",
+  "guest": "install.sh",
+  "options": {"rel": "~/dev/asv-release", "default_wm": "olvwm"}
+}
