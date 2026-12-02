@@ -1,6 +1,7 @@
 /*
  * atwIo.c - input for the ATW800/2 ddx (X11R6.3): the raw IKBD byte stream from
- * /dev/ikbd, split into keyboard make/break codes and relative mouse
+ * /dev/ikbd, split into keyboard make/break codes, relative mouse packets
+ * and absolute position reports (atwAbsPacket)
  * packets, fed to dix as X events. The software cursor is mi's.
  *
  * IKBD packets (Atari ST/TT): a byte < 0xF6 is a key scan code, bit 7 set
@@ -299,6 +300,33 @@ atwMousePacket(hdr, dx, dy)
     atwButtons = b;
 }
 
+/*
+ * An absolute position report (0xF7): the IKBD sends one only when asked,
+ * which nothing on ASV can do (the ikbd driver has no write path), so a
+ * report here comes from a host that knows the pointer's place - Hatari's
+ * absolute pointer mode (touch, a tablet): header, the button changes
+ * (0x01 right down, 0x02 right up, 0x04 left down, 0x08 left up), then X
+ * and Y as 16-bit values over 0..65535 of the screen. The pointer is
+ * warped there; relative packets keep working alongside.
+ */
+static void
+atwAbsPacket(chg, ax, ay)
+    int chg, ax, ay;
+{
+    int x, y;
+
+    atwFlushMotion();
+    x = (ax * (atwScreen.mode->width - 1) + 32767) / 65535;
+    y = (ay * (atwScreen.mode->height - 1) + 32767) / 65535;
+    if (getenv("ATW_DEBUG"))
+	ErrorF("atw: abs %d,%d -> %d,%d chg %02x\n", ax, ay, x, y, chg);
+    miPointerAbsoluteCursor(x, y, atwLastEventTime);
+    if (chg & 0x04) { atwButton(1, 1); atwButtons |= 2; }
+    if (chg & 0x08) { atwButton(1, 0); atwButtons &= ~2; }
+    if (chg & 0x01) { atwButton(3, 1); atwButtons |= 1; }
+    if (chg & 0x02) { atwButton(3, 0); atwButtons &= ~1; }
+}
+
 /* Leaving the screen: release, to the clients, every key and button they
  * were told is down - their real releases will go to the next server. */
 int
@@ -374,6 +402,9 @@ atwReadInput()
 	    if (c >= 0xF8 && c <= 0xFB)
 		atwMousePacket(c, (int)(signed char)buf[i + 1],
 			       (int)(signed char)buf[i + 2]);
+	    else if (c == IKBD_ABSMOUSE)
+		atwAbsPacket(buf[i + 1], (buf[i + 2] << 8) | buf[i + 3],
+			     (buf[i + 4] << 8) | buf[i + 5]);
 	    i += len;
 	}
     }
