@@ -40,4 +40,8 @@ rm -f /tmp/hosts.new /tmp/rc.inet.new /tmp/login.new
 # rc.inet has run already this boot: the features after this one get the
 # network at the next boot
 touch $STATE/reboot
-echo "--- $H"; cat $H; echo "--- nodename: `cat /etc/nodename`"; grep 'ifconfig en0\|route add' /etc/inet/rc.inet
+echo "--- $H"; cat $H; echo "--- nodename: `cat /etc/nodename`"
+# (the 1992 grep has no \| alternation: egrep)
+egrep 'ifconfig en0|route add' /etc/inet/rc.inet
+grep 'ifconfig en0 .*netmask' /etc/inet/rc.inet > /dev/null || { echo "rc.inet: the ifconfig line was not rewritten"; exit 1; }
+exit 0
