@@ -77,10 +77,12 @@ class Hatari:
                "--cpu-exact", "off", "--compatible", "off", "--data-cache", "off",
                "--memsize", "4096", "--ttram", str(ttram), "--monitor", "mono",
                "--harddrive", "none", "--fast-boot", "on", "--fast-forward", "on",
-               "--sound", "off", "--statusbar", "off", "--confirm-quit", "no",
-               "--rtc-year", str(time.localtime().tm_year)]
+               "--sound", "off", "--statusbar", "off", "--confirm-quit", "no"]
         for i, d in sorted(disks.items()):
             cmd += ["--scsi", "%d=%s" % (i, d)]
+        # a DaynaPORT on SCSI 4 with user-mode NAT: harmless without the
+        # driver, the network for the features that fetch things
+        cmd += ["--scsi-net", "4=slirp", "--rtc-year", str(time.localtime().tm_year)]
         cmd += list(extra)
         self.display = None; self.xauth = None
         if display == "auto":

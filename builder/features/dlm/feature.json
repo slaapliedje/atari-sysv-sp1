@@ -1,0 +1,7 @@
+{
+  "title": "Loadable kernel modules (DLM)",
+  "description": "The module loader (sp1/dlm, Ash Nazag's DLM) linked into the kernel: drivers load when their hardware answers instead of being relinked in. Built on the PC against this image's kernel; the kernel is relinked at the next boot (the build reboots once).",
+  "requires": [],
+  "host": "host.py",
+  "guest": "install.sh"
+}
