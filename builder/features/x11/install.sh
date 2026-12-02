@@ -6,7 +6,7 @@ X=/usr/x11r6; OW=/usr/openwin
 chmod 755 /home/sp1
 (cd /home/sp1 && cpio -icdum < $P/xtrees.cpio) || exit 1
 for d in x11r6 openwin; do
-	[ -e /usr/$d ] || ln -s /home/sp1/$d /usr/$d || exit 1
+	[ -d /usr/$d ] || ln -s /home/sp1/$d /usr/$d || exit 1
 done
 ls $X/bin/Xatw $X/bin/xdm $OW/bin/olwm || exit 1
 cp $P/Xstartup $X/lib/X11/xdm/Xstartup && chmod 775 $X/lib/X11/xdm/Xstartup || exit 1
