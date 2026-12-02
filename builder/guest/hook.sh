@@ -9,7 +9,7 @@ start)
 	[ -f /home/rel/run.sh ] || exit 0
 	[ -f /home/rel/log ] || cp /dev/null /home/rel/log
 	sh /home/rel/run.sh >> /home/rel/log 2>&1
-	cat /home/rel/log > /dev/dsk/c3d0sf
+	[ -f /home/rel/log ] && cat /home/rel/log > /dev/dsk/c3d0sf
 	;;
 esac
 exit 0
