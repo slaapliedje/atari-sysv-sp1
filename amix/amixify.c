@@ -7,6 +7,11 @@
  * Programs: the interpreter and any NEEDED /usr/lib/libc.so.1 become
  * /usr/amx/libc.so.1. AMIX's libc.so.1 and ld.so.1 also get their default
  * library directory, /usr/lib, changed to /usr/amx (see amixify.py).
+ * Every file: the login records /var/adm/utmp, utmpx, wtmp and wtmpx become
+ * /var/amx/... . AMIX's struct utmp is 36 bytes, ASV's 40: an AMIX xterm
+ * writing its record in ASV's utmp made every later login fail ("No utmpx
+ * entry"). The functions are linked into each program (they are not in
+ * libc.so.1), so it has to be done in the programs.
  *
  * Files are patched in place with same-length strings, so the inode, owner
  * and mode stay as they were; a file that is already done is left alone.
@@ -29,6 +34,11 @@ static const char OLD[] = "/usr/lib/libc.so.1";	/* compared with its NUL */
 static const char NEW[] = "/usr/amx/libc.so.1";
 static const char DIR_OLD[] = "\0/usr/lib";		/* NUL on both sides */
 static const char DIR_NEW[] = "\0/usr/amx";
+/* the prefixes of utmp, utmpx, wtmp and wtmpx: without the NUL */
+static const char UT_OLD[] = "/var/adm/utmp";
+static const char UT_NEW[] = "/var/amx/utmp";
+static const char WT_OLD[] = "/var/adm/wtmp";
+static const char WT_NEW[] = "/var/amx/wtmp";
 
 /* replace every occurrence of old (n bytes) with new; returns the count */
 static long patch(unsigned char *d, long len, const char *old, const char *new, long n)
@@ -55,7 +65,7 @@ static int amixify(const char *path, int quiet)
 {
 	struct stat st;
 	unsigned char *d;
-	long n, lib, dir = 0;
+	long n, lib, dir = 0, ut;
 	int fd;
 
 	if ((fd = open(path, O_RDWR)) < 0 || fstat(fd, &st) < 0) {
@@ -93,7 +103,9 @@ static int amixify(const char *path, int quiet)
 	lib = patch(d, n, OLD, NEW, sizeof OLD);
 	if (strcmp(base(path), "libc.so.1") == 0 || strcmp(base(path), "ld.so.1") == 0)
 		dir = patch(d, n, DIR_OLD, DIR_NEW, sizeof DIR_OLD);
-	if (lib + dir > 0) {
+	ut = patch(d, n, UT_OLD, UT_NEW, sizeof UT_OLD - 1);
+	ut += patch(d, n, WT_OLD, WT_NEW, sizeof WT_OLD - 1);
+	if (lib + dir + ut > 0) {
 		if (lseek(fd, 0L, SEEK_SET) != 0 || write(fd, d, n) != n) {
 			perror(path);
 			free(d);
@@ -106,8 +118,8 @@ static int amixify(const char *path, int quiet)
 		perror(path);
 		return 1;
 	}
-	if (lib + dir > 0 || !quiet)
-		printf("%s: %ld libc reference(s), %ld library dir(s) rewritten\n", path, lib, dir);
+	if (lib + dir + ut > 0 || !quiet)
+		printf("%s: %ld libc reference(s), %ld library dir(s), %ld login record path(s) rewritten\n", path, lib, dir, ut);
 	return 0;
 }
 

@@ -17,5 +17,10 @@ def run(img, work, log, amx_tar="~/dev/asv-release/amix/amx.tar"):
     open(os.path.join(work, "mkmod.out"), "w").write(r.stdout + r.stderr)
     if r.returncode or not os.path.exists(os.path.join(pay, "amx")):
         raise SystemExit("amx module build failed: see %s/mkmod.out" % work)
-    shutil.copy(tar, os.path.join(pay, "amx.tar"))
+    # the libraries read AMIX's own login records (see amixify.py); same length,
+    # and a tar header's checksum does not cover the contents
+    d = open(tar, "rb").read()
+    for f in (b"utmp", b"wtmp"):
+        d = d.replace(b"/var/adm/" + f, b"/var/amx/" + f)
+    open(os.path.join(pay, "amx.tar"), "wb").write(d)
     log("amx module built: %d bytes; amx.tar %d bytes" % (os.path.getsize(os.path.join(pay, "amx")), os.path.getsize(tar)))

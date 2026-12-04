@@ -19,6 +19,13 @@ echo "== AMIX's shared libraries -> /usr/amx"
 # tar keeps the owner the archive was made by (a uid ASV doesn't have):
 # owned like the stock libraries in /usr/lib
 chown -R bin /usr/amx && chgrp -R bin /usr/amx && chmod 755 /usr/amx || die "amx owner"
+# AMIX programs' own login records (amixify points them here: AMIX's struct
+# utmp is 36 bytes, ASV's 40)
+[ -d /var/amx ] || mkdir /var/amx || die /var/amx
+for f in utmp utmpx wtmp wtmpx
+do	[ -f /var/amx/$f ] || cp /dev/null /var/amx/$f || die /var/amx
+done
+chmod 755 /var/amx; chmod 644 /var/amx/*
 ls /usr/amx
 echo "== apkg"
 cd /rel/sp1/amix || die "cd amix"

@@ -23,6 +23,14 @@ case $eng in /*) ;; *) eng=$here/$eng ;; esac
 case $apkg in /*) ;; *) apkg=$here/$apkg ;; esac
 [ -f /usr/amx/libc.so.1 ] || { echo "no /usr/amx/libc.so.1: install /usr/amx first"; exit 1; }
 
+# AMIX programs' own login records (amixify points them here: AMIX's struct
+# utmp is 36 bytes, ASV's 40)
+[ -d /var/amx ] || mkdir /var/amx || exit 1
+for f in utmp utmpx wtmp wtmpx
+do	[ -f /var/amx/$f ] || cp /dev/null /var/amx/$f || exit 1
+done
+chmod 755 /var/amx; chmod 644 /var/amx/*
+
 echo "== amixify, apkg-pkgadd, apkg-pkgrm -> /usr/amx/bin"
 [ -d /usr/amx/bin ] || mkdir /usr/amx/bin || exit 1	# ASV's mkdir -p fails on an existing directory
 if [ -x amixify ]
