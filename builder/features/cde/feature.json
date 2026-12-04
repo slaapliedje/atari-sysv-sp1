@@ -1,0 +1,7 @@
+{
+  "title": "CDE on X11 (dtwm in the window-manager chooser)",
+  "description": "The CDE 2.5 packages from pkg.amigaux.org (with Motif, X11R6.3's shared libraries and what else they need, about 75 MB downloaded during the build) installed by apkg into /opt/amix, and CDE's window manager and front panel as a choice on the xdm login screen. dtwm is started on its own: dtsession and dtlogin are not used (dtsession crashes under amx).",
+  "requires": ["apkg", "x11"],
+  "guest": "install.sh",
+  "options": {}
+}
