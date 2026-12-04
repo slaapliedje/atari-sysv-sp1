@@ -116,6 +116,8 @@ $1 != ":" && $2 != "i" {
 		next
 	if (p in allow)
 		next
+	if ($2 == "d" && (p "/") in allow)	# a prefix allows its directory too
+		next
 	for (a in allow)
 		if (a ~ /\/$/ && substr(p, 1, length(a)) == a)
 			next
