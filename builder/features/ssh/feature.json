@@ -1,0 +1,14 @@
+{
+  "title": "SSH server (Dropbear)",
+  "description": "Dropbear 2026.94 (~/dev/asv/dropbear, static AMIX programs run through amx) started by inetd on port 22: logins with a key in ~/.ssh/authorized_keys, ptys, scp -O (password logins not tried yet; dbclient on ASV not working yet). Key exchange X25519 and an Ed25519 host key, with crypt68k's 68030 arithmetic; a key login still takes about 25 s on a 32 MHz 68030. There is no /dev/urandom: a seed file in /etc/dropbear (made on the PC for each image) carries the random pool from one connection to the next. Logins are not in utmp (who does not show them) yet.",
+  "requires": [
+    "net",
+    "amx"
+  ],
+  "host": "host.py",
+  "guest": "install.sh",
+  "options": {
+    "dropbear": "~/dev/asv/dropbear/build/sysv4",
+    "port": "22"
+  }
+}
