@@ -29,13 +29,31 @@ One directory each under features/:
 - `host.py`: `run(img, work, log, **options)`, run on the PC with
   `asvlib.Image` (root UFS and /stand BFS read; same-size in-place
   writes). For patches that change bytes, not files.
-- an install script run inside ASV under Hatari (payload disk + rc hook,
-  as release/build.py does it): not wired up yet. Needed by every feature
-  that adds files.
+- `install.sh` (and `payload/`): run inside ASV under Hatari, once, as
+  root. guestrun.py swaps a hook into /etc/rc2.d/S75rpc, passes the
+  payload as a tar on SCSI 2 (unpacked under /home/rel) and reads the
+  log and the BUILD DONE / FAILED marker from SCSI 3; S75rpc is put back
+  afterwards whatever happens. A feature that touches $STATE/reboot gets
+  a reboot before the next one runs. The script's exit status is its
+  last command's (end with `exit 0`).
 
-Features so far:
+Features (`asvbuild.py --list` for options; all verified on tenox's
+vanilla 1.1-06 runtime image in Hatari):
 
-- `kernel-ttram`: the ~128 MB RAM ceiling lifted (kernel/patch-ttram.py)
-  in /boot/KERNEL, /boot/PLATFORM, /stand/unix and /stand/mUNIX. Verified
-  on the vanilla 1.1-06 runtime image: 4 MB ST-RAM + 256 MB TT-RAM boots
-  (272,621,568 bytes real memory) where the stock kernel reset-looped.
+- `kernel-ttram`: the ~128 MB RAM ceiling lifted; 4 MB ST + 256 MB TT
+  boots where the stock kernel reset-looped.
+- `ident`: /etc/asvbuild, the features and date of the build.
+- `dlm`: the loadable-module loader linked into the kernel (one reboot).
+- `dp`: the DaynaPORT SCSI/Link driver as a module, /dev/en0.
+- `net`: host name, hosts, rc.inet, resolver, inetd; DHCP (sp1's dhcpc)
+  or static.
+- `tlk`: the ATW800/2's transputer links as a module.
+- `x11`: sp1's X11R6.3 with Xatw, XView/OpenWindows, xdm and its
+  window-manager chooser (olvwm by default), under /home/sp1.
+- `amx`: runs AMIX 2.1 programs (the amx module, AMIX's libc in /usr/amx).
+- `apkg`: the AMIX package client and engine from pkg.amigaux.org,
+  limited to /opt/amix (on /home).
+- `cde`: CDE 2.5 from pkg.amigaux.org, dtwm in xdm's chooser.
+- `ssh`: Dropbear (~/dev/asv/dropbear) under inetd, Ed25519 host key.
+
+A build with every feature takes about 15 minutes from the runtime image.
