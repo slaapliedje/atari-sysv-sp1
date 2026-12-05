@@ -1,13 +1,13 @@
-"""amx: the module against the kernel symbols dlm exported, and amx.tar"""
+"""amx: the module against the kernel symbols the loader exports (drivers), and amx.tar"""
 import os, shutil, subprocess
 
 SP1 = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 
 def run(img, work, log, amx_tar="~/dev/asv-release/amix/amx.tar"):
-    exports = os.path.join(os.path.dirname(work), "dlm", "exports")
+    exports = os.path.join(os.path.dirname(work), "drivers", "exports")
     if not os.path.exists(exports):
-        raise SystemExit("amx: the dlm feature's exports are missing (%s)" % exports)
+        raise SystemExit("amx: the drivers feature's exports are missing (%s)" % exports)
     tar = os.path.expanduser(amx_tar)
     if not os.path.exists(tar):
         raise SystemExit("amx: %s is missing (sp1/amix/mksysroot.sh makes it from AMIX 2.1's core package)" % tar)

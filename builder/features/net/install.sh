@@ -37,6 +37,17 @@ if [ "$mode" = dhcp ]; then
 	sh $FEAT/payload/dhcpc/install.sh /dev/en0 || exit 1
 fi
 rm -f /tmp/hosts.new /tmp/rc.inet.new /tmp/login.new
+# netcard: at every boot, the card that answers (DaynaPORT, Riebl or
+# NetUSBee) gets strcf and rc.inet made from these masters; with none the
+# network runs on loopback only and the console says so
+S=/etc/inet/strcf
+[ -f /etc/inet/strcf.net ] || cp $S /etc/inet/strcf.net || exit 1
+cp /etc/inet/rc.inet /etc/inet/rc.inet.net || exit 1
+if [ "$mode" = dhcp ]; then touch /etc/inet/dhcpc.mode; else rm -f /etc/inet/dhcpc.mode; fi
+[ -f /etc/inet/netcard.conf ] || echo auto > /etc/inet/netcard.conf
+cp $FEAT/payload/netcard.init /etc/init.d/netcard && chmod 744 /etc/init.d/netcard || exit 1
+rm -f /etc/rc2.d/S06netcard; ln /etc/init.d/netcard /etc/rc2.d/S06netcard || exit 1
+chmod 644 /etc/inet/strcf.net /etc/inet/rc.inet.net /etc/inet/netcard.conf
 # rc.inet has run already this boot: the features after this one get the
 # network at the next boot
 touch $STATE/reboot

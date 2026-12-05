@@ -1,9 +1,0 @@
-{
-  "title": "USB: Lightning VME and NetUSBee (ub)",
-  "description": "USB through the ISP1160 on the Lightning VME card or the NetUSBee (sp1/driver-ub, FreeMiNT's USB stack): memory sticks as /dev/dsk/usbN and /dev/rdsk/usbN, USB keyboards and mice as a second IKBD, ubtool, and the daemon started at boot (/etc/init.d/ub). A loadable module that loads only where a host controller answers; the kernel gets an empty ub driver for its rows (one more reboot during the build). bus= picks the card when a TT has both (lightning or netusbee; empty: the Lightning). Hatari emulates the Lightning with --usb lightning --usb-disk IMAGE.",
-  "requires": ["dlm"],
-  "options": {"bus": ""},
-  "boot": "any",
-  "host": "host.py",
-  "guest": "install.sh"
-}

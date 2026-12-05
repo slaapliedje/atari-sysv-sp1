@@ -1,8 +1,0 @@
-{
-  "title": "NetUSBee Ethernet (nu)",
-  "description": "The NetUSBee's Ethernet (cartridge port) as a loadable module (sp1/driver-nu): /dev/nu0, loaded at its first open. Not linked under IP at boot: /usr/local/lib/netusbee/nuup.sh ADDR [NETMASK] brings nu0 up by hand. The NetUSBee's USB side is the ub feature.",
-  "requires": ["dlm"],
-  "boot": "any",
-  "host": "host.py",
-  "guest": "install.sh"
-}

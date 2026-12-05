@@ -43,15 +43,20 @@ vanilla 1.1-06 runtime image in Hatari):
 - `kernel-ttram`: the ~128 MB RAM ceiling lifted; 4 MB ST + 256 MB TT
   boots where the stock kernel reset-looped.
 - `ident`: /etc/asvbuild, the features and date of the build.
-- `dlm`: the loadable-module loader linked into the kernel (one reboot).
-- `dp`: the DaynaPORT SCSI/Link driver as a module, /dev/en0.
+- `drivers`: the loadable-module loader linked into the kernel and every
+  sp1 driver as a module: DaynaPORT (/dev/en0), NetUSBee Ethernet
+  (/dev/nu0, nuup.sh by hand), USB on the Lightning VME or the NetUSBee
+  (sticks on /dev/dsk/usbN, keyboards and mice, ubtool and its daemon),
+  the ATW800/2's transputer links, sound and MIDI. A module loads at the
+  first open of its device and only where its card answers, so the ones
+  for absent hardware cost nothing. Option `usb_bus=lightning|netusbee`
+  picks the USB card when a machine has both. The kernel relinks once, at
+  the next boot.
 - `net`: host name, hosts, rc.inet, resolver, inetd; DHCP (sp1's dhcpc)
-  or static.
-- `tlk`: the ATW800/2's transputer links as a module.
-- `ub`: USB on the Lightning VME or the NetUSBee as a module: sticks
-  (/dev/dsk/usbN), keyboards and mice, ubtool and its daemon (one more
-  reboot: the kernel gets ub's empty rows).
-- `nu`: the NetUSBee's Ethernet as a module, /dev/nu0 (nuup.sh by hand).
+  or static. /etc/init.d/netcard picks the card at every boot (DaynaPORT,
+  Riebl, NetUSBee; `/etc/inet/netcard.conf` can force one) and, with none,
+  says "no supported network device detected" and leaves the network on
+  loopback instead of failing on en0.
 - `x11`: sp1's X11R6.3 with Xatw, XView/OpenWindows, xdm and its
   window-manager chooser (olvwm by default), under /home/sp1.
 - `amx`: runs AMIX 2.1 programs (the amx module, AMIX's libc in /usr/amx).

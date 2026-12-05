@@ -1,0 +1,75 @@
+#!/sbin/sh
+# /etc/init.d/netcard - which network card answers, and the network set up
+# for it (sp1 builder, net feature; the boot-time half of the release
+# card's sp1hw).  Runs at every boot as /etc/rc2.d/S06netcard: after S02dlm
+# has registered the modules, before dhcpc (S68) and inet (S69).
+#
+# The cards, in this order: the DaynaPORT (dp module, /dev/en0 c 63 41),
+# a Riebl/Lance (the stock la driver, /dev/en0 c 63 5, when the loader
+# found it), the NetUSBee (nu module, /dev/nu0).  A module loads only where
+# its card answers.  The first one there is used: /etc/inet/strcf and
+# rc.inet are made from their masters (strcf.net, rc.inet.net) for it and
+# dhcpc is pointed at it.  With none, the network runs on loopback only
+# and the console says so, instead of slink failing (which would unlink
+# loopback too) and ifconfig complaining about en0.
+#
+# /etc/inet/netcard.conf: auto (the default), dp, la or nu for that card,
+# or static to leave strcf and rc.inet as they are.  /etc/inet/netcard
+# says what was chosen.
+PATH=/sbin:/usr/sbin:/usr/bin:/etc; export PATH
+[ "$1" = start ] || exit 0
+umask 022
+D=/etc/inet
+say() { echo "netcard: $*" > /dev/console; }
+[ -f $D/strcf.net -a -f $D/rc.inet.net ] || { say "no $D/strcf.net or rc.inet.net: left as it is"; exit 0; }
+devs=`prtconf 2>/dev/null | awk 'NF == 1 && $1 ~ /^[A-Z]+$/ { print $1 }'`
+have() { echo "$devs" | grep "^$1\$" > /dev/null; }
+present() {
+	case $1 in
+	la)	have LA ;;
+	*)	have `echo $1 | tr '[a-z]' '[A-Z]'` && return 0
+		[ -f /etc/conf/mod.d/$1 -a -x /sbin/modadmin ] || return 1
+		{ /sbin/modadmin -Q $1 || /sbin/modadmin -l $1; } > /dev/null 2>&1 ;;
+	esac
+}
+mode=`cat $D/netcard.conf 2>/dev/null`
+case "$mode" in
+static)	echo static > $D/netcard; exit 0 ;;
+dp|la|nu) net=$mode ;;
+*)	net=none
+	for c in dp la nu
+	do
+		if present $c; then net=$c; break; fi
+	done ;;
+esac
+echo $net > $D/netcard
+if [ $net = none ]
+then
+	# the card's line out of strcf (loopback stays), its ifconfig and the
+	# default route out of rc.inet, dhcpc idle
+	sed "s|^\([ 	]*\)cenet ip |\1# cenet ip |" $D/strcf.net > /tmp/strcf.$$
+	sed "s|^/usr/sbin/ifconfig en0 |#&|; s|^/usr/sbin/ifconfig nu0 |#&|; s|^/usr/sbin/route add default|#&|" $D/rc.inet.net > /tmp/rc.inet.$$
+	rm -f $D/dhcpc.dev
+	name="no supported network device detected (DaynaPORT, Riebl or NetUSBee): network on loopback only"
+else
+	case $net in
+	dp)	if=en0; node=41; name="DaynaPORT (en0)" ;;
+	la)	if=en0; node=5; name="Riebl (en0)" ;;
+	nu)	if=nu0; node=; name="NetUSBee (nu0)" ;;
+	esac
+	if [ -n "$node" ]
+	then
+		cur=`ls -l /dev/en0 2>/dev/null | awk '{print $5 $6}'`
+		[ "$cur" = "63,$node" ] || { rm -f /dev/en0; mknod /dev/en0 c 63 $node; chmod 644 /dev/en0; }
+	fi
+	dev=`echo $if | sed 's/0$//'`
+	sed "s|^\([ 	]*\)cenet ip /dev/[a-z]* [a-z]* 0|\1cenet ip /dev/$dev $dev 0|" $D/strcf.net > /tmp/strcf.$$
+	sed "s|ifconfig en0 |ifconfig $if |; s|ifconfig nu0 |ifconfig $if |" $D/rc.inet.net > /tmp/rc.inet.$$
+	[ -f $D/dhcpc.mode ] && echo /dev/$if > $D/dhcpc.dev
+fi
+cmp -s /tmp/strcf.$$ $D/strcf || cp /tmp/strcf.$$ $D/strcf
+cmp -s /tmp/rc.inet.$$ $D/rc.inet || cp /tmp/rc.inet.$$ $D/rc.inet
+chmod 644 $D/strcf; chmod 744 $D/rc.inet
+rm -f /tmp/strcf.$$ /tmp/rc.inet.$$
+say "$name"
+exit 0

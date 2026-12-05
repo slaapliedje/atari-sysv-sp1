@@ -1,7 +1,0 @@
-{
-  "title": "DaynaPORT SCSI/Link ethernet (dp)",
-  "description": "The DaynaPORT SCSI/Link driver as a loadable module (sp1/driver-dp): /dev/en0, loaded when the adapter answers on the SCSI bus. Hatari emulates one with --scsi-net.",
-  "requires": ["dlm"],
-  "host": "host.py",
-  "guest": "install.sh"
-}

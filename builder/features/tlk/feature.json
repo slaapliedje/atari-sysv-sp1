@@ -1,8 +1,0 @@
-{
-  "title": "ATW800/2 transputer links (tlk)",
-  "description": "The ATW800/2's two transputer links as a loadable module (sp1/driver-tlk): /dev/link0 and /dev/link1, group tlk. Loads only where the card answers, so it is also how the boot tells an ATW800/2 is there (the x11 feature's Xatw runs on it).",
-  "requires": ["dlm"],
-  "boot": "any",
-  "host": "host.py",
-  "guest": "install.sh"
-}
