@@ -4,3 +4,4 @@
 olvwm	/usr/openwin/bin/olvwm	OpenLook
 twm	/usr/x11r6/bin/twm	twm
 jwm	/usr/x11r6/bin/jwm	JWM
+mwm	/usr/bin/X11/mwm	Motif

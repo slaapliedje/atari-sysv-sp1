@@ -49,8 +49,9 @@ doubled, in the space above it, shaped (SHAPE extension) so that only the
 logo covers the root.
 
 Under the login box `wmchooser` (`xdm/wmchooser.c`, started by `Xsetup_0`
-and ended by `Xstartup`) shows a button for each window manager installed
-- the list is `/etc/X11/wms`: name, program, label - and "Usual". A click
+and ended by `Xstartup`) shows a button with the pick, which drops a list
+of the window managers installed - the list is `/etc/X11/wms`: name,
+program, label; the stock Motif mwm is on it - and "Usual". A pick
 leaves the name in `wmpick.0` in xdm's directory; `Xsession` starts that
 window manager and keeps the name in `~/.wm`, else takes `~/.wm`, else
 everyone's default in `/etc/X11/wm`. `setwm` (`xdm/setwm.sh`) shows and
