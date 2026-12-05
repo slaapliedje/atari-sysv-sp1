@@ -7,6 +7,6 @@ mknod /dev/nu0 c 63 45 && chmod 600 /dev/nu0 || exit 1
 [ -d /usr/local/lib/netusbee ] || mkdir -p /usr/local/lib/netusbee || exit 1
 cp $FEAT/payload/nuup.sh $FEAT/payload/strcf.nu /usr/local/lib/netusbee/ || exit 1
 chmod 755 /usr/local/lib/netusbee/nuup.sh && chmod 644 /usr/local/lib/netusbee/strcf.nu || exit 1
-/sbin/modadmin -r sdev nu 45
+# (registered at every boot by /etc/init.d/dlm from mod_register)
 ls -l /dev/nu0 /etc/conf/mod.d/nu /usr/local/lib/netusbee
 exit 0

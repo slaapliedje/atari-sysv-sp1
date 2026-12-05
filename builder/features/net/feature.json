@@ -2,6 +2,7 @@
   "title": "Network set-up (en0)",
   "description": "Host name, /etc/inet/hosts, the ifconfig/route lines in rc.inet, the resolver, inetd registered with the SAC (telnet, ftp, rsh come in), root login allowed over the network. mode=dhcp installs sp1's dhcpc (the address, netmask, route and resolver from the DHCP server at every boot; Hatari's SLIRP serves one); mode=static uses ip/netmask/gateway/dns. The card: dp (DaynaPORT) or a Riebl, both /dev/en0.",
   "requires": [],
+  "boot": "any",
   "host": "host.py",
   "guest": "install.sh",
   "options": {"hostname": "asv", "mode": "dhcp", "ip": "10.0.2.15", "netmask": "255.255.255.0", "gateway": "10.0.2.2", "dns": "10.0.2.3", "root_login": "yes"}
