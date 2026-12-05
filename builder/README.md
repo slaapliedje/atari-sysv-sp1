@@ -48,6 +48,10 @@ vanilla 1.1-06 runtime image in Hatari):
 - `net`: host name, hosts, rc.inet, resolver, inetd; DHCP (sp1's dhcpc)
   or static.
 - `tlk`: the ATW800/2's transputer links as a module.
+- `ub`: USB on the Lightning VME or the NetUSBee as a module: sticks
+  (/dev/dsk/usbN), keyboards and mice, ubtool and its daemon (one more
+  reboot: the kernel gets ub's empty rows).
+- `nu`: the NetUSBee's Ethernet as a module, /dev/nu0 (nuup.sh by hand).
 - `x11`: sp1's X11R6.3 with Xatw, XView/OpenWindows, xdm and its
   window-manager chooser (olvwm by default), under /home/sp1.
 - `amx`: runs AMIX 2.1 programs (the amx module, AMIX's libc in /usr/amx).
