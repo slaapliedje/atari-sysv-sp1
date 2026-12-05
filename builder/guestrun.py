@@ -93,6 +93,11 @@ class Hatari:
             n = free_display(); self.display = ":%d" % n
             self.xauth = os.path.join(work, "xauth"); open(self.xauth, "w").close()
             cmd = ["xvfb-run", "-n", str(n), "-f", self.xauth, "-s", "-screen 0 1280x1024x24"] + cmd
+            # On a Wayland desktop SDL opens its window there, not in the
+            # Xvfb: the user's pointer then reaches the guest as IKBD mouse
+            # packets, the boot loader drops its autoboot and waits at
+            # "Boot:", and the screenshots come out black.
+            env.pop("WAYLAND_DISPLAY", None); env["SDL_VIDEODRIVER"] = "x11"
         elif display == "dummy":
             env["SDL_VIDEODRIVER"] = "dummy"
         elif display.startswith(":"):
