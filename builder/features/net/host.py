@@ -13,6 +13,8 @@ def run(img, work, log, hostname="asv", mode="dhcp", ip="10.0.2.15", netmask="25
         raise SystemExit("net: mode must be dhcp or static")
     pay = os.path.join(work, "payload")
     shutil.rmtree(pay, ignore_errors=True); os.makedirs(os.path.join(pay, "dhcpc"))
+    # in.rwhod stopped before the network goes at shutdown (sp1 release)
+    shutil.copy(os.path.join(SP1, "release", "rwhod.init"), pay)
     with open(os.path.join(pay, "options"), "w") as f:
         for k, v in (("hostname", hostname), ("mode", mode), ("ip", ip), ("netmask", netmask),
                      ("gateway", gateway), ("dns", dns), ("root_login", root_login)):

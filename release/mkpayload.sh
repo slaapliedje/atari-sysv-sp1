@@ -81,7 +81,7 @@ for d in dp nu tlk snd midi amix ub; do sh "$sp1/driver-$d/mkmod.sh" "$b/exports
 printf 'sdev dp 41\nsdev nu 45\ncdev tlk 42\ncdev snd 43\ncdev midi 44\n' > "$p/sp1/mod.d/mod_register"
 printf 'snd\namx\n' > "$p/sp1/mod.d/mod_load"
 # what the first boot finds out, and the pieces it switches on
-cp "$here/sp1hw" "$here/swapfile.init" "$here/xdm.sh" "$p/files/"
+cp "$here/sp1hw" "$here/swapfile.init" "$here/rwhod.init" "$here/xdm.sh" "$p/files/"
 cp "$sp1/xserver-r6/xdm/Xstartup" "$p/files/Xstartup"
 cp "$sp1/xserver-r6/xdm/Xservers" "$p/files/Xservers"
 cp "$sp1/xserver-r6/xdm/xdm-config" "$p/files/xdm-config"

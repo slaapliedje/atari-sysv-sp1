@@ -46,6 +46,9 @@ cp /etc/inet/rc.inet /etc/inet/rc.inet.net || exit 1
 if [ "$mode" = dhcp ]; then touch /etc/inet/dhcpc.mode; else rm -f /etc/inet/dhcpc.mode; fi
 [ -f /etc/inet/netcard.conf ] || echo auto > /etc/inet/netcard.conf
 cp $FEAT/payload/netcard.init /etc/init.d/netcard && chmod 744 /etc/init.d/netcard || exit 1
+# in.rwhod (rc.inet) stopped before K69inet, or it keeps /var busy at umountall
+cp $FEAT/payload/rwhod.init /etc/init.d/rwhod && chmod 744 /etc/init.d/rwhod || exit 1
+rm -f /etc/rc0.d/K68rwhod; ln /etc/init.d/rwhod /etc/rc0.d/K68rwhod || exit 1
 rm -f /etc/rc2.d/S06netcard; ln /etc/init.d/netcard /etc/rc2.d/S06netcard || exit 1
 chmod 644 /etc/inet/strcf.net /etc/inet/rc.inet.net /etc/inet/netcard.conf
 # rc.inet has run already this boot: the features after this one get the

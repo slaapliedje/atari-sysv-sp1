@@ -1,0 +1,16 @@
+#!/sbin/sh
+# /etc/init.d/rwhod (sp1) - stops in.rwhod, which /etc/inet/rc.inet
+# starts, while the network is still up: K68rwhod runs before K69inet.
+# Left to rc0's killall it outlives the network's removal and keeps /var
+# busy (its directory is /var/spool/rwho): umountall then fails on /var
+# ("umount: /dev/dsk/c0d0s5 busy") and the next boot checks it.
+case "$1" in
+stop)
+	pid=`/usr/bin/ps -e | /usr/bin/sed -n 's/^ *\([0-9]*\) .*in\.rwhod$/\1/p'`
+	if [ -n "$pid" ]; then
+		kill $pid
+		/usr/bin/sleep 2
+	fi
+	;;
+esac
+exit 0

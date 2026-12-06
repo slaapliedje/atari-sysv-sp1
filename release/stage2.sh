@@ -118,6 +118,9 @@ rm -f /etc/rc2.d/S06sp1hw; ln /etc/init.d/sp1hw /etc/rc2.d/S06sp1hw
 cp /rel/files/swapfile.init /etc/init.d/swapfile && chmod 744 /etc/init.d/swapfile || die swapfile
 rm -f /etc/rc2.d/S03swapfile /etc/rc0.d/K99swapfile
 ln /etc/init.d/swapfile /etc/rc2.d/S03swapfile; ln /etc/init.d/swapfile /etc/rc0.d/K99swapfile
+# in.rwhod stopped before the network goes, or it keeps /var busy at umountall
+cp /rel/files/rwhod.init /etc/init.d/rwhod && chmod 744 /etc/init.d/rwhod || die rwhod
+rm -f /etc/rc0.d/K68rwhod; ln /etc/init.d/rwhod /etc/rc0.d/K68rwhod || die rwhod
 # the swap file for the most memory the kernel takes (260 MB), made here
 # and not at the first boot; swapfile removes it on a smaller machine.
 # Every block written: a swap file can have no holes
