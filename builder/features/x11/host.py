@@ -5,7 +5,7 @@ import os, shutil
 SP1 = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 
-def run(img, work, log, rel="~/dev/asv-release", default_wm="olvwm"):
+def run(img, work, log, rel="~/dev/asv-release", default_wm="olvwm", mwm_colour="yes"):
     rel = os.path.expanduser(rel)
     pay = os.path.join(work, "payload")
     shutil.rmtree(pay, ignore_errors=True); os.makedirs(pay)
@@ -15,10 +15,14 @@ def run(img, work, log, rel="~/dev/asv-release", default_wm="olvwm"):
             raise SystemExit("x11: %s is missing (the release directory; xtrees.cpio comes from the TT's /usr)" % src)
         shutil.copy(src, pay)
     xdm = os.path.join(SP1, "xserver-r6", "xdm")
-    for f in ("Xstartup", "Xservers", "xdm-config", "Xsetup_0", "Xsession", "wms", "setwm.sh", "atwkbd.sh", "system.twmrc"):
+    for f in ("Xstartup", "Xservers", "xdm-config", "Xsetup_0", "Xsession", "wms", "setwm.sh", "atwkbd.sh", "system.twmrc",
+              "Mwm.colour", "mwm.sh", "mwmcolour.sh", "mwminstall.sh"):
         shutil.copy(os.path.join(xdm, f), pay)
     shutil.copy(os.path.join(SP1, "xserver-r6", "jwm", "system.jwmrc"), pay)
     for f in ("xdm.sh", "console.sh"):
         shutil.copy(os.path.join(SP1, "release", f), pay)
     open(os.path.join(pay, "default_wm"), "w").write(default_wm + "\n")
+    if mwm_colour not in ("yes", "no"):
+        raise SystemExit("x11: mwm_colour is yes or no")
+    open(os.path.join(pay, "mwm_colour"), "w").write(("colour" if mwm_colour == "yes" else "mono") + "\n")
     log("x11 payload: xtrees.cpio %d MB, Xatw, wmchooser, atwconf, ttpanel, jwm, xdm files" % (os.path.getsize(os.path.join(rel, "xtrees.cpio")) >> 20))

@@ -28,6 +28,10 @@ cp $P/system.twmrc $X/lib/X11/twm/system.twmrc && chmod 644 $X/lib/X11/twm/syste
 cp $P/jwm $X/bin/jwm && chmod 755 $X/bin/jwm || exit 1
 [ -d $X/lib/X11/jwm ] || mkdir $X/lib/X11/jwm
 cp $P/system.jwmrc $X/lib/X11/jwm/system.jwmrc && chmod 644 $X/lib/X11/jwm/system.jwmrc || exit 1
+# Motif's mwm: the chooser's entry (stock 1.1.1, or 2.3.8 with the motif
+# feature) and its resources, colour or the stock monochrome set
+[ -d /usr/local/lib/sp1 ] || mkdir -p /usr/local/lib/sp1
+sh $P/mwminstall.sh $P `cat $P/mwm_colour` || exit 1
 for f in x11r6/bin/Xatw.acc x11r6/bin/Xatw.new x11r6/bin/Xatw.pre-bib x11r6/bin/Xatw.pre-vt x11r6/bin/Xatw.vt1 \
 	 x11r6/bin/ttpanel.old x11r6/bin/ttpanel.old2 x11r6/bin/xterm.dupecho openwin/bin/olvwm.pre-panel openwin/lib/openwin-menu.pre-panel; do
 	rm -f /home/sp1/$f

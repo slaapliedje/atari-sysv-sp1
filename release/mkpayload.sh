@@ -86,7 +86,7 @@ cp "$sp1/xserver-r6/xdm/Xstartup" "$p/files/Xstartup"
 cp "$sp1/xserver-r6/xdm/Xservers" "$p/files/Xservers"
 cp "$sp1/xserver-r6/xdm/xdm-config" "$p/files/xdm-config"
 cp "$sp1/xserver-r6/xdm/Xsetup_0" "$p/files/Xsetup_0"
-for f in Xsession wms setwm.sh atwkbd.sh system.twmrc; do cp "$sp1/xserver-r6/xdm/$f" "$p/files/$f"; done
+for f in Xsession wms setwm.sh atwkbd.sh system.twmrc Mwm.colour mwm.sh mwmcolour.sh mwminstall.sh; do cp "$sp1/xserver-r6/xdm/$f" "$p/files/$f"; done
 cp "$here/console.sh" "$p/files/console.sh"
 need "$REL/Xatw"; cp "$REL/Xatw" "$p/files/Xatw"
 need "$REL/wmchooser"; cp "$REL/wmchooser" "$p/files/wmchooser"

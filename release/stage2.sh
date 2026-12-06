@@ -99,6 +99,10 @@ cp /rel/files/wmchooser /usr/x11r6/lib/X11/xdm/wmchooser && chmod 755 /usr/x11r6
 cp /rel/files/wms /etc/X11/wms && chmod 644 /etc/X11/wms || die wms
 echo olvwm > /etc/X11/wm && chmod 644 /etc/X11/wm || die "default wm"
 cp /rel/files/setwm.sh /usr/bin/setwm && chmod 755 /usr/bin/setwm || die setwm
+# Motif's mwm: /usr/local/lib/sp1/mwm for the chooser, and colour
+# resources (the stock monochrome file kept beside them; mwmcolour switches)
+[ -d /usr/local/lib/sp1 ] || mkdir -p /usr/local/lib/sp1
+sh /rel/files/mwminstall.sh /rel/files colour || die "mwm resources"
 [ -d /usr/x11r6/lib/X11/twm ] || mkdir /usr/x11r6/lib/X11/twm
 cp /rel/files/system.twmrc /usr/x11r6/lib/X11/twm/system.twmrc && chmod 644 /usr/x11r6/lib/X11/twm/system.twmrc || die twmrc
 # JWM (xserver-r6/jwm): a taskbar along the top, the same menu as twm

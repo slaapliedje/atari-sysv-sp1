@@ -57,9 +57,13 @@ case "$prog" in
 *)	xterm -geometry 80x24+30+30 & ;;
 esac
 ttpanel &
-# the stock X11R4 clients (Motif's mwm) reach Xatw only over TCP: it has no
-# local connection their library knows
+# Motif's mwm (stock 1.1.1 or the AMIX 2.3.8, see /usr/local/lib/sp1/mwm)
+# reaches Xatw only over TCP: it has no local connection their libraries
+# know. Its resources come from sp1's app-defaults first (mwmcolour picks
+# colour or the stock monochrome set), then the X trees' own
 case "$prog" in
-*/X11/mwm)	DISPLAY=127.0.0.1:$d; export DISPLAY ;;
+*/mwm)	DISPLAY=127.0.0.1:$d
+	XFILESEARCHPATH=/usr/local/lib/sp1/app-defaults/%N:/opt/amix/X11R6/lib/X11/%T/%N%S:/usr/x11r6/lib/X11/%T/%N%S:/usr/lib/X11/%T/%N%S
+	export DISPLAY XFILESEARCHPATH ;;
 esac
 exec $prog

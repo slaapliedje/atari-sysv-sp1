@@ -106,6 +106,14 @@ desktop, JWM's on the left or right one; JWM's taskbar runs along the
 top, and OpenLook and twm put their icons there, clear of the panel
 along the bottom.  A ~/.xsession of your own replaces all of this.
 
+Motif's mwm on the card gets colours: its stock settings were made for
+the TT's black-and-white screen.  Both sets are kept in
+/usr/local/lib/sp1/app-defaults (Mwm.colour, and Mwm.mono = the stock
+file); as root, `mwmcolour mono` goes back to the stock look and
+`mwmcolour colour` to the colours, from the next login (`mwmcolour`
+alone says which is in use).  The X server on the TT's own screen is
+not affected.
+
 Time
 ----
 The clock is read as TOS sets it (the stock driver was two years

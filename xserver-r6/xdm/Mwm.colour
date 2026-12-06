@@ -1,0 +1,51 @@
+! Mwm.colour - colour resources for Motif's mwm in sp1's X session on the
+! ATW800/2 (Xatw). The stock app-defaults file (OSF/Motif 1.1.1) was made
+! for the TT's monochrome screen: black and white, shading by stipple
+! patterns. Xsession points mwm's XFILESEARCHPATH at
+! /usr/local/lib/sp1/app-defaults, where Mwm is a copy of this file or of
+! Mwm.mono (the stock file); copy either over Mwm to switch. Motif 1.1 does
+! not derive shadow colours from the background, so every colour is given;
+! without pixmap resources mwm draws no stipples.
+
+Mwm*fontList:				*helvetica*bold*-r-*--14-*
+Mwm*icon*fontList:			fixed
+Mwm*saveUnder:				true
+Mwm*buttonBindings:			DefaultButtonBindings
+Mwm*keyBindings:			DefaultKeyBindings
+Mwm*shadowThickness:			2
+
+! inactive frames, icons, menus and the feedback box
+Mwm*background:				#b4bccc
+Mwm*foreground:				black
+Mwm*topShadowColor:			#e4e8f0
+Mwm*bottomShadowColor:			#646c80
+
+! the frame with the focus
+Mwm*activeBackground:			#4a6a94
+Mwm*activeForeground:			white
+Mwm*activeTopShadowColor:		#8aa4c8
+Mwm*activeBottomShadowColor:		#24344c
+
+! title bars follow their frame
+Mwm*title*fontList:			*helvetica*bold*-r-*--14-*
+Mwm*title*marginHeight:			2
+Mwm*title*marginWidth:			2
+Mwm*title*background:			#b4bccc
+Mwm*title*foreground:			black
+Mwm*title*activeBackground:		#4a6a94
+Mwm*title*activeForeground:		white
+Mwm*title*activeTopShadowColor:		#8aa4c8
+Mwm*title*activeBottomShadowColor:	#24344c
+
+! menus
+Mwm*menu*fontList:			*helvetica*bold*-r-*--14-*
+Mwm*menu*background:			#b4bccc
+Mwm*menu*foreground:			black
+Mwm*menu*topShadowColor:		#e4e8f0
+Mwm*menu*bottomShadowColor:		#646c80
+
+! icons
+Mwm*icon*background:			#b4bccc
+Mwm*icon*foreground:			black
+Mwm*icon*activeBackground:		#4a6a94
+Mwm*icon*activeForeground:		white
