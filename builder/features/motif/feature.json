@@ -1,0 +1,7 @@
+{
+  "title": "Motif 2.3.8 (mwm in the window-manager chooser)",
+  "description": "Open Motif 2.3.8 as the AMIX package from pkg.amigaux.org (libXm, Mrm, Uil, mwm, xmbind, with X11R6.3's shared libraries; about 35 MB downloaded during the build), installed by apkg into /opt/amix and run through amx. The chooser's Motif entry then starts its mwm (/opt/amix/X11R6/bin/mwm) in place of the stock OSF/Motif 1.1.1 one, which stays and is used again if the package goes. x11's mwm_colour covers it too.",
+  "requires": ["apkg", "x11"],
+  "guest": "install.sh",
+  "options": {}
+}
