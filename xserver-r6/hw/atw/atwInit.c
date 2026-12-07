@@ -47,6 +47,18 @@ static struct atwVesa {
     {  800,  600, 60,  40000, 40, 128,  88,  1, 4, 23, 1, 1 },
     { 1024,  768, 60,  65000, 24, 136, 160,  3, 6, 29, 0, 0 },
     { 1280, 1024, 60, 108000, 48, 112, 248,  1, 3, 38, 1, 1 },
+    /* Wide screens: a flat panel's own size, or a tablet under Hatari.
+     * Not tried on a real card yet.  16:10, VESA CVT reduced blanking
+     * (+h -v); 1680x1050 runs the pixel clock past 1280x1024's. */
+    { 1280,  800, 60,  71000, 48,  32,  80,  3, 6, 14, 1, 0 },
+    { 1440,  900, 60,  88750, 48,  32,  80,  3, 6, 17, 1, 0 },
+    { 1680, 1050, 60, 119000, 48,  32,  80,  3, 6, 21, 1, 0 },
+    /* 16:9: 1280x720 as CEA-861 (HDMI's 720p), 1360x768 and 1600x900
+     * (reduced blanking) as VESA DMT.  1920x1080's 148.5 MHz puts the
+     * PLL past its range (atwPll), so it is not offered. */
+    { 1280,  720, 60,  74250, 110, 40, 220,  5, 5, 20, 1, 1 },
+    { 1360,  768, 60,  85500, 64, 112, 256,  3, 6, 18, 1, 1 },
+    { 1600,  900, 60, 108000, 24,  80,  96,  1, 3, 96, 1, 1 },
 };
 
 /*
