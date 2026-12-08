@@ -1,8 +1,18 @@
 {
   "title": "AMIX programs (amx)",
   "description": "Runs Amiga UNIX (AMIX 2.1) binaries on ASV: the amx kernel module (sp1/driver-amix, a loadable module) translates the system-call ABI, and AMIX's shared C library goes to /usr/amx. Needed by apkg and everything it installs.",
-  "requires": ["drivers"],
+  "requires": [
+    "drivers"
+  ],
   "host": "host.py",
   "guest": "install.sh",
-  "options": {"amx_tar": "~/dev/asv-release/amix/amx.tar"}
+  "options": {
+    "amx_tar": "~/dev/asv-release/amix/amx.tar"
+  },
+  "advanced": [
+    "amx_tar"
+  ],
+  "labels": {
+    "amx_tar": "amx archive"
+  }
 }

@@ -3,7 +3,19 @@
   "description": "The module loader (sp1/dlm, Ash Nazag's DLM) linked into the kernel, with every sp1 driver as a module that loads only where its hardware answers: dp (DaynaPORT SCSI/Link, /dev/en0), nu (NetUSBee Ethernet, /dev/nu0), tlk (the ATW800/2's transputer links, /dev/link0-1), ub (USB on the Lightning VME or the NetUSBee: sticks, keyboards, mice; ubtool and its daemon), snd (/dev/audio, loaded at boot: 64 KB of ST-RAM for its DMA ring) and midi (/dev/midi). A card that is not there costs nothing. usb_bus= picks the USB card when a TT has both (lightning or netusbee; empty: the Lightning). Hatari: --scsi-net for the DaynaPORT, --usb lightning --usb-disk IMAGE for USB.",
   "requires": [],
   "boot": "any",
-  "options": {"usb_bus": ""},
+  "options": {
+    "usb_bus": ""
+  },
   "host": "host.py",
-  "guest": "install.sh"
+  "guest": "install.sh",
+  "choices": {
+    "usb_bus": [
+      "",
+      "lightning",
+      "netusbee"
+    ]
+  },
+  "labels": {
+    "usb_bus": "USB card"
+  }
 }

@@ -11,5 +11,38 @@
     "default_wm": "olvwm",
     "mwm_colour": "yes",
     "mode": "1024x768"
+  },
+  "choices": {
+    "mode": [
+      "1024x768",
+      "640x480",
+      "800x600",
+      "1280x1024",
+      "1280x800",
+      "1440x900",
+      "1680x1050",
+      "1280x720",
+      "1360x768",
+      "1600x900"
+    ],
+    "default_wm": [
+      "olvwm",
+      "twm",
+      "jwm",
+      "mwm"
+    ],
+    "mwm_colour": [
+      "yes",
+      "no"
+    ]
+  },
+  "advanced": [
+    "rel"
+  ],
+  "labels": {
+    "mode": "Screen size",
+    "default_wm": "Window manager",
+    "mwm_colour": "Colour Motif",
+    "rel": "Release folder"
   }
 }

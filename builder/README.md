@@ -9,6 +9,24 @@ driver, or everything.
     python3 asvbuild.py --base asv-vanilla-runtime.img --out mytt.img \
         --features kernel-ttram --set kernel-ttram.ttram_mb=256
 
+Or in a window (Qt, through PySide6: `pip install PySide6`, or the
+system's pyside6 package):
+
+    python3 asvgui.py
+
+It lists the features with their descriptions, ticks the ones a pick
+needs (greyed, with a tooltip saying why), offers each option as a
+drop-down where feature.json lists `choices` (with `labels` for the
+names; `advanced` options, paths to build inputs, are tucked away), and
+runs asvbuild.py with the build's log in the window. The command line it
+runs is shown, so the same image can be built again from a terminal. It
+remembers the last picks.
+
+On Linux, Hatari runs hidden in an Xvfb (xvfb-run) if there is one; on a
+Mac or Windows "hidden" means SDL's dummy video driver. Hatari has to be
+our fork with SCSI networking (github slaapliedje/hatari, branch tt-dev),
+built for that system with libslirp; the TOS 3.06 ROM is your own.
+
 The base image is left untouched; `--out` is a copy with the features
 applied. The build log and the files each feature worked on are in
 `--out`.work/.

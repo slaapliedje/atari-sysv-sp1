@@ -103,7 +103,8 @@ class Hatari:
         elif display.startswith(":"):
             env["DISPLAY"] = display; self.display = display
         log("hatari:", " ".join(cmd))
-        self.p = subprocess.Popen(cmd, stdout=self.out, stderr=subprocess.STDOUT, env=env, start_new_session=True)
+        self.p = subprocess.Popen(cmd, stdout=self.out, stderr=subprocess.STDOUT, env=env,
+                                  start_new_session=hasattr(os, "killpg"))
 
     def alive(self):
         return self.p.poll() is None
@@ -118,7 +119,10 @@ class Hatari:
 
     def stop(self):
         if self.alive():
-            os.killpg(self.p.pid, 9)
+            if hasattr(os, "killpg"):
+                os.killpg(self.p.pid, 9)    # xvfb-run and the Hatari under it
+            else:
+                self.p.kill()               # Windows: no process groups, no xvfb-run
         self.p.wait(); self.out.close()
 
 

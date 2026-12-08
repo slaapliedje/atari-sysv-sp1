@@ -1,14 +1,13 @@
 """x11: the X trees and sp1's programs from the release directory, the
 xdm files from sp1/xserver-r6, the init pieces from sp1/release"""
-import os, shutil
+import json, os, shutil
 
 SP1 = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 
-# Xatw's built-in modes (xserver-r6/hw/atw/atwInit.c), all at 8 bpp
-MODES = ("640x480", "800x600", "1024x768", "1280x1024",
-         "1280x800", "1440x900", "1680x1050",       # 16:10
-         "1280x720", "1360x768", "1600x900")        # 16:9
+# the screen sizes Xatw has built in (xserver-r6/hw/atw/atwInit.c), all at
+# 8 bpp: feature.json's choices, which the patcher's window offers too
+MODES = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "feature.json")))["choices"]["mode"]
 
 
 def run(img, work, log, rel="~/dev/asv-release", default_wm="olvwm", mwm_colour="yes", mode="1024x768"):

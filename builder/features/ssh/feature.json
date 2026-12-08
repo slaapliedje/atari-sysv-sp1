@@ -10,5 +10,12 @@
   "options": {
     "dropbear": "~/dev/asv/dropbear/build/sysv4",
     "port": "22"
+  },
+  "advanced": [
+    "dropbear"
+  ],
+  "labels": {
+    "dropbear": "Dropbear build",
+    "port": "Port"
   }
 }

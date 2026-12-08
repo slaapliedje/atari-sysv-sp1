@@ -1,8 +1,33 @@
 {
   "title": "apkg: the AMIX package client",
   "description": "apkg and its package engine from pkg.amigaux.org, installed through sp1's hooks (packages are refused unless they stay in /opt/amix, and their programs are pointed at /usr/amx). /opt/amix, the package cache and the unpacking space live on /home (the vanilla root is small). /etc/apkg.allow lets the shared X11R6.3, Motif and CDE packages put their few links and init script outside /opt/amix; amix_base_stub=yes registers amix-base as installed so CDE's dependency is met without AMIX's init scripts. The build runs 'apkg update' over the network. Afterwards: apkg install gzip grep ... cde",
-  "requires": ["amx", "net"],
+  "requires": [
+    "amx",
+    "net"
+  ],
   "host": "host.py",
   "guest": "install.sh",
-  "options": {"pkgdir": "~/dev/asv-release/dl/apkg", "apkg": "APKG-0.3.18.pkg", "apkgeng": "APKGENG-1.12.10.pkg", "amix_base_stub": "yes"}
+  "options": {
+    "pkgdir": "~/dev/asv-release/dl/apkg",
+    "apkg": "APKG-0.3.18.pkg",
+    "apkgeng": "APKGENG-1.12.10.pkg",
+    "amix_base_stub": "yes"
+  },
+  "choices": {
+    "amix_base_stub": [
+      "yes",
+      "no"
+    ]
+  },
+  "advanced": [
+    "pkgdir",
+    "apkg",
+    "apkgeng"
+  ],
+  "labels": {
+    "amix_base_stub": "Register amix-base",
+    "pkgdir": "Package folder",
+    "apkg": "apkg package",
+    "apkgeng": "Engine package"
+  }
 }

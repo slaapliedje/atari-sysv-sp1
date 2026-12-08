@@ -1,0 +1,356 @@
+#!/usr/bin/env python3
+"""asvgui.py - the sp1 patcher in a window (Qt, through PySide6).
+
+    pip install PySide6        # or the system's pyside6 package
+    python3 asvgui.py
+
+Pick a base image and where the new one goes, tick the features, set
+their options, press Build. Features another one needs are ticked for
+you. The build itself is asvbuild.py, run as a separate process; the
+window shows its log and the command line it ran, which can be pasted
+into a terminal to build the same image again.
+"""
+import os, shlex, sys
+from math import gcd
+
+from PySide6.QtCore import QProcess, QSettings, Qt
+from PySide6.QtGui import QFont, QTextCursor
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFileDialog, QFormLayout,
+                               QGroupBox, QHBoxLayout, QLabel, QLineEdit, QListWidget,
+                               QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit,
+                               QPushButton, QSplitter, QTextBrowser, QVBoxLayout, QWidget)
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from asvbuild import load_features      # noqa: E402
+
+ASPECTS = {(4, 3): "4:3", (5, 4): "5:4", (16, 10): "16:10", (8, 5): "16:10", (16, 9): "16:9",
+           (85, 48): "16:9", (683, 384): "16:9"}
+
+
+def choice_label(feature, option, value):
+    """what a drop-down shows for one of an option's values"""
+    if value == "":
+        return "(automatic)"
+    if feature == "x11" and option == "mode" and "x" in value:
+        w, h = (int(x) for x in value.split("x"))
+        g = gcd(w, h)
+        a = ASPECTS.get((w // g, h // g))
+        return "%s  (%s)" % (value, a) if a else value
+    if feature == "kernel-ttram" and option == "ttram_mb":
+        return value + " MB"
+    if feature == "drivers" and option == "usb_bus":
+        return {"lightning": "Lightning VME", "netusbee": "NetUSBee"}.get(value, value)
+    if feature == "x11" and option == "default_wm":
+        return {"olvwm": "OpenLook (olvwm)", "twm": "twm", "jwm": "JWM", "mwm": "Motif (mwm)"}.get(value, value)
+    return value
+
+
+class Patcher(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("ASV patcher - build an Atari System V disk image")
+        self.features = load_features()
+        self.settings = QSettings("sp1", "asvpatcher")
+        self.values = {n: {k: str(v) for k, v in f.get("options", {}).items()}
+                       for n, f in self.features.items()}
+        saved = self.settings.value("values")
+        if isinstance(saved, dict):
+            for n, opts in saved.items():
+                for k, v in (opts or {}).items():
+                    if n in self.values and k in self.values[n]:
+                        self.values[n][k] = str(v)
+        self.proc = None
+        self.current = None
+
+        central = QWidget(); self.setCentralWidget(central)
+        top = QVBoxLayout(central)
+
+        # the images
+        files = QFormLayout()
+        self.base = self.path_row(files, "Base image:", "base", self.pick_base,
+                                  "An ASV disk image: tenox's vanilla 1.1-06 images or the sp1 card. It is not changed.")
+        self.out = self.path_row(files, "New image:", "out", self.pick_out,
+                                 "Where the built image goes (a copy of the base with the features applied).")
+        top.addLayout(files)
+
+        # features | details
+        split = QSplitter(Qt.Horizontal)
+        self.list = QListWidget()
+        self.list.setMinimumWidth(340)
+        picked = self.settings.value("picked") or []
+        if isinstance(picked, str):
+            picked = [picked]
+        for n, f in self.features.items():
+            it = QListWidgetItem(f["title"])
+            it.setData(Qt.UserRole, n)
+            it.setFlags(it.flags() | Qt.ItemIsUserCheckable)
+            it.setCheckState(Qt.Checked if n in picked else Qt.Unchecked)
+            self.list.addItem(it)
+        self.list.itemChanged.connect(self.on_check)
+        self.list.currentItemChanged.connect(lambda cur, prev: self.show_feature(cur))
+        split.addWidget(self.list)
+
+        right = QWidget(); rl = QVBoxLayout(right); rl.setContentsMargins(0, 0, 0, 0)
+        self.desc = QTextBrowser()
+        rl.addWidget(self.desc, 2)
+        self.opt_box = QGroupBox("Options"); self.opt_form = QFormLayout(self.opt_box)
+        rl.addWidget(self.opt_box)
+        self.adv_box = QGroupBox("Advanced (build inputs on this computer)")
+        self.adv_box.setCheckable(True); self.adv_box.setChecked(False)
+        self.adv_form = QFormLayout(self.adv_box)
+        self.adv_box.toggled.connect(lambda on: self.show_feature(self.list.currentItem()))
+        rl.addWidget(self.adv_box)
+        split.addWidget(right)
+        split.setStretchFactor(1, 1)
+        top.addWidget(split, 3)
+
+        # how the build runs
+        run = QGroupBox("Build tools"); rf = QFormLayout(run)
+        self.tos = self.path_row(rf, "TOS 3.06 ROM:", "tos", self.pick_tos,
+                                 "Your own TOS 3.06 ROM image; Hatari boots ASV with it for the steps that run inside ASV.",
+                                 default="/usr/share/hatari/tos306us.img")
+        self.hatari = self.path_row(rf, "Hatari:", "hatari", self.pick_hatari,
+                                    "The Hatari with SCSI networking (github slaapliedje/hatari, branch tt-dev).",
+                                    default=os.path.expanduser("~/dev/hatari-tt/build/src/hatari"))
+        self.display = QComboBox()
+        for d, label in (("auto", "hidden (automatic)"), ("window", "in a window"), ("dummy", "no screen at all")):
+            self.display.addItem(label, d)
+        i = self.display.findData(self.settings.value("display", "auto"))
+        self.display.setCurrentIndex(max(i, 0))
+        self.display.currentIndexChanged.connect(self.update_command)
+        rf.addRow("Hatari's screen:", self.display)
+        top.addWidget(run)
+
+        # command, buttons, log
+        self.cmd = QLineEdit(); self.cmd.setReadOnly(True)
+        self.cmd.setToolTip("The same build from a terminal")
+        top.addWidget(self.cmd)
+        bl = QHBoxLayout()
+        self.status = QLabel("")
+        bl.addWidget(self.status, 1)
+        self.build_btn = QPushButton("Build"); self.build_btn.clicked.connect(self.build)
+        self.stop_btn = QPushButton("Stop"); self.stop_btn.clicked.connect(self.stop); self.stop_btn.setEnabled(False)
+        bl.addWidget(self.build_btn); bl.addWidget(self.stop_btn)
+        top.addLayout(bl)
+        self.log = QPlainTextEdit(); self.log.setReadOnly(True)
+        self.log.setFont(QFont("monospace")); self.log.setMaximumBlockCount(20000)
+        top.addWidget(self.log, 2)
+
+        self.resize(1000, 860)
+        self.apply_requires()
+        self.list.setCurrentRow(0)
+        self.update_command()
+
+    # --- helpers -------------------------------------------------------
+    def path_row(self, form, label, key, picker, tip, default=""):
+        row = QHBoxLayout(); e = QLineEdit(self.settings.value(key, default) or default)
+        e.setToolTip(tip); e.textChanged.connect(self.update_command)
+        b = QPushButton("Browse..."); b.clicked.connect(picker)
+        row.addWidget(e, 1); row.addWidget(b)
+        form.addRow(label, row)
+        return e
+
+    def pick(self, edit, title, save=False, filt="Disk images (*.img *.bin *.hda);;All files (*)"):
+        start = edit.text() or os.path.expanduser("~")
+        if save:
+            p, _ = QFileDialog.getSaveFileName(self, title, start, filt)
+        else:
+            p, _ = QFileDialog.getOpenFileName(self, title, start, filt)
+        if p:
+            edit.setText(p)
+
+    def pick_base(self): self.pick(self.base, "Base image")
+    def pick_out(self): self.pick(self.out, "New image", save=True)
+    def pick_tos(self): self.pick(self.tos, "TOS 3.06 ROM", filt="ROM images (*.img *.rom);;All files (*)")
+    def pick_hatari(self): self.pick(self.hatari, "Hatari", filt="All files (*)")
+
+    def items(self):
+        return [self.list.item(i) for i in range(self.list.count())]
+
+    def picked(self):
+        """the features ticked by the user (not the ones only needed)"""
+        return [it.data(Qt.UserRole) for it in self.items()
+                if it.checkState() == Qt.Checked and it.data(Qt.UserRole + 1) is None]
+
+    def needed(self):
+        """every feature the build will apply, in dependency order"""
+        order = []
+        def add(n):
+            if n in order:
+                return
+            for r in self.features[n].get("requires", []):
+                add(r)
+            order.append(n)
+        for n in self.picked():
+            add(n)
+        return order
+
+    def apply_requires(self):
+        """tick and lock what the user's picks need; free the rest"""
+        need = set(self.needed()) - set(self.picked())
+        why = {}
+        for n in self.needed():
+            for r in self.features[n].get("requires", []):
+                why.setdefault(r, []).append(self.features[n]["title"])
+        self.list.blockSignals(True)
+        for it in self.items():
+            n = it.data(Qt.UserRole)
+            if n in need:
+                it.setData(Qt.UserRole + 1, "needed")
+                it.setCheckState(Qt.Checked)
+                it.setFlags(it.flags() & ~Qt.ItemIsUserCheckable)
+                it.setToolTip("Needed by: " + ", ".join(why.get(n, [])))
+                it.setForeground(Qt.darkGray)
+            else:
+                if it.data(Qt.UserRole + 1) is not None:
+                    it.setCheckState(Qt.Unchecked)
+                it.setData(Qt.UserRole + 1, None)
+                it.setFlags(it.flags() | Qt.ItemIsUserCheckable)
+                it.setToolTip(n)
+                it.setForeground(self.list.palette().text())
+        self.list.blockSignals(False)
+
+    def on_check(self, it):
+        self.apply_requires()
+        self.update_command()
+
+    # --- the feature on the right --------------------------------------
+    def clear_form(self, form):
+        while form.rowCount():
+            form.removeRow(0)
+
+    def show_feature(self, it):
+        if it is None:
+            return
+        n = it.data(Qt.UserRole); f = self.features[n]
+        self.current = n
+        req = f.get("requires", [])
+        html = "<h3>%s</h3><p>%s</p>" % (f["title"], f["description"])
+        if req:
+            html += "<p><i>Needs: %s</i></p>" % ", ".join(self.features[r]["title"] for r in req)
+        self.desc.setHtml(html)
+        self.clear_form(self.opt_form); self.clear_form(self.adv_form)
+        adv = set(f.get("advanced", []))
+        labels = f.get("labels", {})
+        choices = f.get("choices", {})
+        for k in f.get("options", {}):
+            v = self.values[n][k]
+            if k in choices:
+                w = QComboBox()
+                vals = list(choices[k])
+                if v not in vals:
+                    vals.append(v)
+                for c in vals:
+                    w.addItem(choice_label(n, k, c), c)
+                w.setCurrentIndex(vals.index(v))
+                w.currentIndexChanged.connect(lambda i, n=n, k=k, w=w: self.set_value(n, k, w.itemData(i)))
+            else:
+                w = QLineEdit(v)
+                w.textChanged.connect(lambda t, n=n, k=k: self.set_value(n, k, t))
+            w.setToolTip("%s.%s" % (n, k))
+            label = labels.get(k, k.replace("_", " ")) + ":"
+            if k in adv:
+                if self.adv_box.isChecked():
+                    self.adv_form.addRow(label, w)
+            else:
+                self.opt_form.addRow(label, w)
+        self.opt_box.setVisible(self.opt_form.rowCount() > 0)
+        self.adv_box.setVisible(bool(adv))
+
+    def set_value(self, n, k, v):
+        self.values[n][k] = v
+        self.update_command()
+
+    # --- the build -----------------------------------------------------
+    def args(self):
+        a = [os.path.join(HERE, "asvbuild.py"), "--base", self.base.text(), "--out", self.out.text(),
+             "--features", ",".join(self.picked()),
+             "--tos", self.tos.text(), "--hatari", self.hatari.text(),
+             "--display", self.display.currentData()]
+        for n in self.needed():
+            for k, default in self.features[n].get("options", {}).items():
+                if self.values[n][k] != str(default):
+                    a += ["--set", "%s.%s=%s" % (n, k, self.values[n][k])]
+        return a
+
+    def update_command(self, *_):
+        self.cmd.setText(" ".join(shlex.quote(x) for x in ["python3"] + self.args()))
+
+    def save(self):
+        s = self.settings
+        for k, e in (("base", self.base), ("out", self.out), ("tos", self.tos), ("hatari", self.hatari)):
+            s.setValue(k, e.text())
+        s.setValue("picked", self.picked())
+        s.setValue("values", self.values)
+        s.setValue("display", self.display.currentData())
+
+    def build(self):
+        base, out = self.base.text(), self.out.text()
+        problems = []
+        if not os.path.isfile(base):
+            problems.append("The base image does not exist.")
+        if not out:
+            problems.append("Say where the new image goes.")
+        elif os.path.abspath(out) == os.path.abspath(base):
+            problems.append("The new image must not be the base image.")
+        elif not os.path.isdir(os.path.dirname(os.path.abspath(out))):
+            problems.append("The new image's folder does not exist.")
+        if not self.picked():
+            problems.append("Pick at least one feature.")
+        if any(self.features[n].get("guest") for n in self.needed()):
+            if not os.path.isfile(self.tos.text()):
+                problems.append("The TOS 3.06 ROM is needed (some features run inside ASV).")
+            if not os.path.isfile(self.hatari.text()):
+                problems.append("Hatari is needed (some features run inside ASV).")
+        if problems:
+            QMessageBox.warning(self, "Can't build yet", "\n".join(problems))
+            return
+        if os.path.exists(out) and QMessageBox.question(
+                self, "Replace?", "%s exists. Replace it?" % out) != QMessageBox.Yes:
+            return
+        self.save()
+        self.log.clear()
+        self.proc = QProcess(self)
+        self.proc.setProcessChannelMode(QProcess.MergedChannels)
+        self.proc.readyReadStandardOutput.connect(self.read_output)
+        self.proc.finished.connect(self.finished)
+        self.proc.start(sys.executable, ["-u"] + self.args())
+        self.build_btn.setEnabled(False); self.stop_btn.setEnabled(True)
+        self.status.setText("Building: %s" % ", ".join(self.needed()))
+
+    def read_output(self):
+        text = bytes(self.proc.readAllStandardOutput()).decode("utf-8", "replace")
+        self.log.moveCursor(QTextCursor.End); self.log.insertPlainText(text); self.log.moveCursor(QTextCursor.End)
+        for line in text.splitlines():
+            if line.startswith("== feature ") or "BUILD DONE" in line or "FAILED" in line:
+                self.status.setText(line.strip("= "))
+
+    def finished(self, code, status):
+        self.build_btn.setEnabled(True); self.stop_btn.setEnabled(False)
+        ok = code == 0 and status == QProcess.NormalExit
+        self.status.setText("Done: %s" % self.out.text() if ok else "The build stopped (exit %d): see the log" % code)
+        self.proc = None
+
+    def stop(self):
+        if self.proc and QMessageBox.question(
+                self, "Stop?", "Stop the build? The new image will be incomplete.") == QMessageBox.Yes:
+            self.proc.kill()
+
+    def closeEvent(self, ev):
+        if self.proc:
+            if QMessageBox.question(self, "Quit?", "A build is running. Stop it and quit?") != QMessageBox.Yes:
+                ev.ignore(); return
+            self.proc.kill(); self.proc.waitForFinished(5000)
+        self.save()
+        ev.accept()
+
+
+def main():
+    app = QApplication(sys.argv)
+    w = Patcher(); w.show()
+    sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()

@@ -1,9 +1,38 @@
 {
   "title": "Network set-up (en0)",
   "description": "Host name, /etc/inet/hosts, the ifconfig/route lines in rc.inet, the resolver, inetd registered with the SAC (telnet, ftp, rsh come in), root login allowed over the network. mode=dhcp installs sp1's dhcpc (the address, netmask, route and resolver from the DHCP server at every boot; Hatari's SLIRP serves one); mode=static uses ip/netmask/gateway/dns. The card is picked at every boot by /etc/init.d/netcard: DaynaPORT (/dev/en0), Riebl (/dev/en0) or NetUSBee (/dev/nu0), or the one /etc/inet/netcard.conf names; with none it says \"no supported network device detected\" and the network stays on loopback.",
-  "requires": ["drivers"],
+  "requires": [
+    "drivers"
+  ],
   "boot": "any",
   "host": "host.py",
   "guest": "install.sh",
-  "options": {"hostname": "asv", "mode": "dhcp", "ip": "10.0.2.15", "netmask": "255.255.255.0", "gateway": "10.0.2.2", "dns": "10.0.2.3", "root_login": "yes"}
+  "options": {
+    "hostname": "asv",
+    "mode": "dhcp",
+    "ip": "10.0.2.15",
+    "netmask": "255.255.255.0",
+    "gateway": "10.0.2.2",
+    "dns": "10.0.2.3",
+    "root_login": "yes"
+  },
+  "choices": {
+    "mode": [
+      "dhcp",
+      "static"
+    ],
+    "root_login": [
+      "yes",
+      "no"
+    ]
+  },
+  "labels": {
+    "hostname": "Host name",
+    "mode": "Address",
+    "ip": "IP address",
+    "netmask": "Netmask",
+    "gateway": "Gateway",
+    "dns": "Name server",
+    "root_login": "Root login over the network"
+  }
 }
