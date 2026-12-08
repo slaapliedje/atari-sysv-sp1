@@ -27,6 +27,26 @@ Mac or Windows "hidden" means SDL's dummy video driver. Hatari has to be
 our fork with SCSI networking (github slaapliedje/hatari, branch tt-dev),
 built for that system with libslirp; the TOS 3.06 ROM is your own.
 
+## The release bundle
+
+    python3 mkbundle.py --out DIR --platform linux-x86_64 --hatari HATARI-DIR --zip
+
+makes a folder (and zip) that builds images on a computer with only
+Python: the patcher, the few sp1 files its steps read, every feature's
+prebuilt payload in builder/bundle/ (the drivers and amx modules, dhcpc,
+amixify, the apkg packages, Dropbear, the X11 trees and Xatw), Hatari for
+that system, the licences, and a MANIFEST.json with the sp1, Dropbear and
+Hatari versions and every file's SHA-256. When asvbuild.py finds
+bundle/MANIFEST.json beside itself, each feature.json's "bundle" map points
+options at the prebuilt files and nothing is compiled.
+
+The drivers and amx modules are the same whichever kernel their export
+list came from (they link on ASV at load time), so one build serves every
+base image. AMIX 2.1's libraries are Commodore's and never in the bundle:
+with amx_tar empty, the amx step fetches core-2.1.pkg from pkg.amigaux.org
+(MD5-checked against the catalog, cached in ~/.cache/asv-patcher) and makes
+amx.tar on the user's computer with amix/amxtar.py.
+
 The base image is left untouched; `--out` is a copy with the features
 applied. The build log and the files each feature worked on are in
 `--out`.work/.

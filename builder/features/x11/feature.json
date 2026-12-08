@@ -44,5 +44,8 @@
     "default_wm": "Window manager",
     "mwm_colour": "Colour Motif",
     "rel": "Release folder"
+  },
+  "bundle": {
+    "rel": "."
   }
 }

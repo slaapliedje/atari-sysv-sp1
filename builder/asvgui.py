@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFileDialog, 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from asvbuild import load_features      # noqa: E402
+from asvbuild import load_features, default_hatari      # noqa: E402
 
 ASPECTS = {(4, 3): "4:3", (5, 4): "5:4", (16, 10): "16:10", (8, 5): "16:10", (16, 9): "16:9",
            (85, 48): "16:9", (683, 384): "16:9"}
@@ -112,7 +112,7 @@ class Patcher(QMainWindow):
                                  default="/usr/share/hatari/tos306us.img")
         self.hatari = self.path_row(rf, "Hatari:", "hatari", self.pick_hatari,
                                     "The Hatari with SCSI networking (github slaapliedje/hatari, branch tt-dev).",
-                                    default=os.path.expanduser("~/dev/hatari-tt/build/src/hatari"))
+                                    default=default_hatari())
         self.display = QComboBox()
         for d, label in (("auto", "hidden (automatic)"), ("window", "in a window"), ("dummy", "no screen at all")):
             self.display.addItem(label, d)

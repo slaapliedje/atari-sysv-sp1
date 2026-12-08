@@ -1,0 +1,222 @@
+#!/usr/bin/env python3
+"""mkbundle.py - the patcher's release bundle: the patcher, the sp1 files it
+reads, every feature's prebuilt payload and Hatari, in one folder (and zip)
+that builds images with nothing compiled on the user's computer.
+
+    mkbundle.py --out DIR [--name NAME] [--hatari DIR] [--platform P] [--zip]
+                [--kernel IMG]
+
+Run on the development machine (it needs the cross-compiler, the release
+directory and Dropbear's build). --hatari is a folder holding Hatari for
+the target system (hatari, hatari.exe with its DLLs, or Hatari.app) and
+nothing else; it lands in builder/bundle/hatari/. --kernel: the image whose
+/stand/unix the drivers are checked against (the payload is the same for
+every kernel; see features/drivers/host.py).
+
+Not in the bundle: the TOS ROM, the base image, and AMIX 2.1's libraries
+(Commodore's: the amx step fetches AMIX's core package from pkg.amigaux.org
+and makes amx.tar on the user's computer).
+"""
+import argparse, hashlib, importlib.util, json, os, shutil, struct, subprocess, sys, time, zipfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SP1 = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+import asvlib                                    # noqa: E402
+
+REL = os.path.expanduser("~/dev/asv-release")
+DROPBEAR = os.path.expanduser("~/dev/asv/dropbear")
+VANILLA = os.path.expanduser("~/dev/asv/dl/vanilla-2026-12/asv-vanilla-runtime.img")
+
+# sp1 files the host steps read while building (with a bundle)
+SP1_FILES = ["LICENSE", "tools/ufs.py", "release/bfs.py", "release/rwhod.init", "release/xdm.sh",
+             "release/console.sh", "kernel/patch-ttram.py", "dhcpc/dhcpc.init", "dhcpc/install.sh",
+             "amix/apkg-pkgadd", "amix/apkg-pkgrm", "amix/apkg-setup.sh", "amix/amixify.c",
+             "xserver-r6/jwm/system.jwmrc", "amix/amxtar.py", "amix/amixify.py"] + \
+            ["xserver-r6/xdm/" + f for f in ("Xstartup", "Xservers", "xdm-config", "Xsetup_0", "Xsession", "wms",
+                                              "setwm.sh", "atwkbd.sh", "system.twmrc", "Mwm.colour", "mwm.sh",
+                                              "mwmcolour.sh", "mwminstall.sh")]
+BUILDER_FILES = ["asvbuild.py", "asvgui.py", "asvlib.py", "guestrun.py", "README.md"]
+X11_FILES = ("Xatw", "wmchooser", "atwconf", "ttpanel", "jwm")
+# old test copies in the release xtrees.cpio, left out of the bundle's (the
+# tree keeps Xatw and ttpanel: install.sh checks for Xatw before it copies
+# the payload's over them)
+XTREES_SKIP = {"x11r6/bin/" + f for f in ("Xatw.acc", "Xatw.new", "Xatw.pre-bib", "Xatw.pre-vt",
+                                          "Xatw.vt1", "ttpanel.old", "ttpanel.old2", "xterm.dupecho")} | \
+              {"openwin/bin/olvwm.pre-panel"}
+LICENSES = {
+    "sp1.txt": os.path.join(SP1, "LICENSE"),
+    "dlm.txt": os.path.join(SP1, "dlm", "upstream", "LICENSE"),
+    "driver-nu.txt": os.path.join(SP1, "driver-nu", "LICENSE.ashnazag"),
+    "dropbear.txt": os.path.join(DROPBEAR, "LICENSE.dropbear"),
+    "x11r6.3.txt": os.path.expanduser("~/dev/asv/x11r63/xc/LABEL"),
+    "x11r6.3-amix.txt": os.path.expanduser("~/dev/asv/x11r63/x11r6.3-amix/LICENSE"),
+    "xview-openlook.txt": os.path.expanduser("~/dev/asv/xview/xview-3.2p1.4/LEGAL_NOTICE"),
+    "olvwm.txt": os.path.expanduser("~/dev/asv/xview/xview-3.2p1.4/clients/olvwm-4.1/LEGAL_NOTICE"),
+    "jwm.txt": os.path.expanduser("~/dev/asv/jwm/src/jwm-2.4.6/LICENSE"),
+}
+
+
+def feature_module(name):
+    spec = importlib.util.spec_from_file_location("feat_" + name, os.path.join(HERE, "features", name, "host.py"))
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    return m
+
+
+def git_rev(path):
+    r = subprocess.run(["git", "-C", path, "describe", "--always", "--dirty"], capture_output=True, text=True)
+    return r.stdout.strip() or "?"
+
+
+def filter_newc(src, dst, skip):
+    """copy an SVR4 newc cpio archive record by record without the names in
+    skip (owners, modes and times kept as they are)"""
+    data = open(src, "rb").read(); out = bytearray(); i = 0; dropped = []
+    pad = lambda n: (4 - n % 4) % 4
+    while True:
+        hdr = data[i:i + 110]
+        if hdr[:6] != b"070701":
+            raise SystemExit("%s: not newc at offset %d" % (src, i))
+        size = int(hdr[54:62], 16); nlen = int(hdr[94:102], 16)
+        name = data[i + 110:i + 110 + nlen - 1].decode("latin1")
+        end = i + 110 + nlen; end += pad(110 + nlen)
+        end += size; end += pad(size)
+        if name in skip:
+            dropped.append(name)
+        else:
+            out += data[i:end]
+        i = end
+        if name == "TRAILER!!!":
+            break
+    out += b"\0" * ((512 - len(out) % 512) % 512)
+    open(dst, "wb").write(out)
+    return dropped
+
+
+def unpack_hatari(src, dest, work):
+    """a folder copied as it is; a .tar.gz or .zip unpacked (unzip keeps a
+    Mac app's symlinks and modes, Python's zipfile does not) and its single
+    top folder dropped"""
+    if os.path.isdir(src):
+        shutil.copytree(src, dest, symlinks=True); return
+    tmp = os.path.join(work, "hatari-unpack"); os.makedirs(tmp)
+    if src.endswith((".tar.gz", ".tgz")):
+        import tarfile
+        with tarfile.open(src) as t:
+            t.extractall(tmp)
+    elif src.endswith(".zip"):
+        if shutil.which("unzip"):
+            subprocess.run(["unzip", "-q", src, "-d", tmp], check=True)
+        else:
+            zipfile.ZipFile(src).extractall(tmp)
+    else:
+        raise SystemExit("--hatari: a folder, .tar.gz or .zip")
+    top = os.listdir(tmp)
+    root = os.path.join(tmp, top[0]) if len(top) == 1 and os.path.isdir(os.path.join(tmp, top[0])) else tmp
+    shutil.copytree(root, dest, symlinks=True)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--out", required=True, help="folder to make the bundle in")
+    ap.add_argument("--name", default="asv-patcher-" + time.strftime("%Y-%m-%d"))
+    ap.add_argument("--platform", default="", help="e.g. linux-x86_64, windows-x86_64, macos (in the zip's name)")
+    ap.add_argument("--hatari", help="Hatari for the target system: a folder, or the fork's release "
+                    "archive (.tar.gz or .zip, its top folder dropped)")
+    ap.add_argument("--kernel", default=VANILLA, help="image whose kernel the drivers are built against")
+    ap.add_argument("--zip", action="store_true", help="also make NAME[-PLATFORM].zip beside the folder")
+    a = ap.parse_args()
+
+    top = os.path.join(a.out, a.name)
+    if os.path.exists(top):
+        shutil.rmtree(top)
+    bld = os.path.join(top, "builder"); B = os.path.join(bld, "bundle")
+    work = os.path.join(a.out, a.name + ".work")
+    shutil.rmtree(work, ignore_errors=True); os.makedirs(work)
+    log = lambda *m: print(time.strftime("%H:%M:%S"), *m)
+
+    # the patcher and the sp1 files it reads
+    for f in BUILDER_FILES:
+        os.makedirs(bld, exist_ok=True); shutil.copy2(os.path.join(HERE, f), bld)
+    shutil.copytree(os.path.join(HERE, "guest"), os.path.join(bld, "guest"))
+    shutil.copytree(os.path.join(HERE, "features"), os.path.join(bld, "features"),
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    for f in SP1_FILES:
+        d = os.path.join(top, f); os.makedirs(os.path.dirname(d), exist_ok=True); shutil.copy2(os.path.join(SP1, f), d)
+
+    # drivers: built once (any kernel gives the same payload)
+    img = asvlib.Image(a.kernel)
+    dw = os.path.join(work, "drivers"); os.makedirs(dw)
+    feature_module("drivers").build(img.stand.read("unix"), dw, os.path.join(B, "drivers", "payload"), log)
+    shutil.copy(os.path.join(dw, "exports"), os.path.join(B, "drivers", "exports"))
+    # amx: its module against those exports (it reads ../drivers/exports)
+    aw = os.path.join(work, "amx"); os.makedirs(aw)
+    os.makedirs(os.path.join(B, "amx"))
+    feature_module("amx").build_module(aw, os.path.join(B, "amx"))
+    # net and apkg: their static programs
+    os.makedirs(os.path.join(B, "net"))
+    feature_module("net").build_dhcpc(work, os.path.join(B, "net", "dhcpc"))
+    os.makedirs(os.path.join(B, "apkg"))
+    feature_module("apkg").build_amixify(work, os.path.join(B, "apkg", "amixify"))
+    apkg_opts = json.load(open(os.path.join(HERE, "features", "apkg", "feature.json")))["options"]
+    for k in ("apkg", "apkgeng"):
+        shutil.copy(os.path.join(REL, "dl", "apkg", apkg_opts[k]), os.path.join(B, "apkg"))
+    # ssh: Dropbear's build
+    os.makedirs(os.path.join(B, "ssh"))
+    for p in feature_module("ssh").PROGS:
+        shutil.copy(os.path.join(DROPBEAR, "build", "sysv4", p), os.path.join(B, "ssh"))
+    # x11: the release directory's, the trees without the old test copies
+    os.makedirs(os.path.join(B, "x11"))
+    for f in X11_FILES:
+        shutil.copy(os.path.join(REL, f), os.path.join(B, "x11"))
+    dropped = filter_newc(os.path.join(REL, "xtrees.cpio"), os.path.join(B, "x11", "xtrees.cpio"), XTREES_SKIP)
+    log("xtrees.cpio: left out", len(dropped), "old copies")
+    # Hatari
+    if a.hatari:
+        unpack_hatari(a.hatari, os.path.join(B, "hatari"), work)
+
+    # licences
+    L = os.path.join(top, "LICENSES"); os.makedirs(L)
+    for name, src in LICENSES.items():
+        shutil.copy(src, os.path.join(L, name))
+    if a.hatari:
+        open(os.path.join(L, "hatari.txt"), "w").write(
+            "Hatari is GPL version 2 (gpl.txt). The bundle's is sp1's fork, source at\n"
+            "https://github.com/slaapliedje/hatari (branch tt-dev), commit %s.\n" % git_rev(os.path.expanduser("~/dev/hatari-tt")))
+        shutil.copy(os.path.expanduser("~/dev/hatari-tt/gpl.txt"), os.path.join(L, "gpl.txt"))
+
+    # the manifest: versions and checksums of everything prebuilt
+    files = {}
+    for root, _, names in os.walk(B):
+        for n in names:
+            p = os.path.join(root, n)
+            files[os.path.relpath(p, B).replace(os.sep, "/")] = hashlib.sha256(open(p, "rb").read()).hexdigest()
+    m = {"name": a.name, "platform": a.platform, "made": time.strftime("%Y-%m-%d %H:%M"),
+         "sp1": git_rev(SP1), "dropbear": git_rev(DROPBEAR), "hatari": git_rev(os.path.expanduser("~/dev/hatari-tt")) if a.hatari else None,
+         "drivers_kernel": os.path.basename(a.kernel), "files": dict(sorted(files.items()))}
+    json.dump(m, open(os.path.join(B, "MANIFEST.json"), "w"), indent=1)
+    shutil.copy(os.path.join(HERE, "BUNDLE-README.txt"), os.path.join(top, "README.txt"))
+    shutil.rmtree(work)
+    log("bundle:", top, "(%d prebuilt files)" % len(files))
+
+    if a.zip:
+        z = os.path.join(a.out, a.name + ("-" + a.platform if a.platform else "") + ".zip")
+        with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+            for root, dirs, names in os.walk(top):
+                dirs.sort()
+                for n in sorted(names):
+                    p = os.path.join(root, n)
+                    arc = os.path.relpath(p, a.out).replace(os.sep, "/")
+                    if os.path.islink(p):       # stored as a link, as unzip and Finder expect
+                        zi = zipfile.ZipInfo(arc); zi.create_system = 3
+                        zi.external_attr = (0o120777 << 16)
+                        zf.writestr(zi, os.readlink(p)); continue
+                    zi = zipfile.ZipInfo.from_file(p, arc)
+                    zi.compress_type = zipfile.ZIP_DEFLATED
+                    with open(p, "rb") as fh:
+                        zf.writestr(zi, fh.read())
+        log("zip:", z, "%d MB" % (os.path.getsize(z) >> 20))
+
+
+if __name__ == "__main__":
+    main()

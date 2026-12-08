@@ -8,25 +8,58 @@ the features you pick (the sp1 patcher).
 
 A feature is a directory under features/ with feature.json (title,
 description, requires, options), an optional host.py (run(img, work,
-log, **options): patches the image from the host through asvlib) and,
-later, an install script that runs inside ASV under Hatari.
+log, **options): patches the image from the host through asvlib) and
+an install script that runs inside ASV under Hatari.
+
+With a release bundle (bundle/ beside this script, made by mkbundle.py)
+nothing is compiled: a feature.json's "bundle" map points options at the
+bundle's prebuilt files, and Hatari comes from bundle/hatari/.
 """
-import argparse, json, os, shutil, sys, time
+import argparse, json, os, shutil, subprocess, sys, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import asvlib                                    # noqa: E402
 
 FEATURES = os.path.join(HERE, "features")
+BUNDLE = os.path.join(HERE, "bundle")
 
 
-def load_features():
+def bundle_dir():
+    """the release bundle beside this script, or None (a development tree)"""
+    return BUNDLE if os.path.isfile(os.path.join(BUNDLE, "MANIFEST.json")) else None
+
+
+def default_hatari():
+    b = bundle_dir()
+    if b:
+        for name in ("hatari.exe", "hatari", os.path.join("Hatari.app", "Contents", "MacOS", "Hatari")):
+            p = os.path.join(b, "hatari", name)
+            if os.path.isfile(p):
+                if os.name == "posix" and not os.access(p, os.X_OK):
+                    os.chmod(p, 0o755)      # unpacked by a tool that drops the mode bits
+                if sys.platform == "darwin":
+                    # a downloaded zip's files carry the quarantine mark, and
+                    # macOS refuses to start the unsigned Hatari from a script
+                    subprocess.run(["xattr", "-dr", "com.apple.quarantine", os.path.join(b, "hatari")],
+                                   capture_output=True)
+                return p
+    return os.path.expanduser("~/dev/hatari-tt/build/src/hatari")
+
+
+def load_features(bundle=None):
+    """feature.json for every feature; with a bundle, the options its
+    "bundle" map names default to the bundle's prebuilt files"""
+    bundle = bundle_dir() if bundle is None else bundle
     out = {}
     for name in sorted(os.listdir(FEATURES)):
         f = os.path.join(FEATURES, name, "feature.json")
         if os.path.exists(f):
-            out[name] = json.load(open(f))
-            out[name]["dir"] = os.path.join(FEATURES, name)
+            out[name] = d = json.load(open(f))
+            d["dir"] = os.path.join(FEATURES, name)
+            if bundle:
+                for opt, rel in d.get("bundle", {}).items():
+                    d["options"][opt] = os.path.normpath(os.path.join(bundle, name, rel))
     return out
 
 
@@ -56,7 +89,7 @@ def main():
     ap.add_argument("--features", default="", help="comma-separated feature names")
     ap.add_argument("--set", action="append", default=[], metavar="FEATURE.OPTION=VALUE")
     ap.add_argument("--work", help="scratch directory (default: next to --out)")
-    ap.add_argument("--hatari", default=os.path.expanduser("~/dev/hatari-tt/build/src/hatari"),
+    ap.add_argument("--hatari", default=default_hatari(),
                     help="Hatari (the fork with --scsi-net) for the in-ASV steps")
     ap.add_argument("--tos", default="/usr/share/hatari/tos306us.img", help="TOS 3.06 ROM image")
     ap.add_argument("--display", default="auto", help="xvfb | dummy | window | :N (where Hatari shows)")
@@ -85,6 +118,9 @@ def main():
         line = time.strftime("%H:%M:%S ") + " ".join(str(x) for x in m)
         print(line); logf.write(line + "\n"); logf.flush()
     log("base", a.base, "->", a.out)
+    if bundle_dir():
+        m = json.load(open(os.path.join(bundle_dir(), "MANIFEST.json")))
+        log("bundle:", m.get("name", "?"), "sp1", m.get("sp1", "?"))
     if os.path.exists(a.out) and os.path.samefile(a.base, a.out):
         sys.exit("--out must not be the base image")
     shutil.copyfile(a.base, a.out)

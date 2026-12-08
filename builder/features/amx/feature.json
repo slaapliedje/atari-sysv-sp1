@@ -1,18 +1,24 @@
 {
   "title": "AMIX programs (amx)",
-  "description": "Runs Amiga UNIX (AMIX 2.1) binaries on ASV: the amx kernel module (sp1/driver-amix, a loadable module) translates the system-call ABI, and AMIX's shared C library goes to /usr/amx. Needed by apkg and everything it installs.",
+  "description": "Runs Amiga UNIX (AMIX 2.1) binaries on ASV: the amx kernel module (sp1/driver-amix, a loadable module) translates the system-call ABI, and AMIX's shared C library goes to /usr/amx. Needed by apkg and everything it installs. AMIX's libraries are Commodore's, so they are not in the patcher: with amx_tar empty, the build downloads AMIX 2.1's core package from pkg.amigaux.org (MD5-checked, cached in ~/.cache/asv-patcher) and makes amx.tar from it on your computer; or give an amx.tar or core-2.1.pkg.",
   "requires": [
     "drivers"
   ],
   "host": "host.py",
   "guest": "install.sh",
   "options": {
-    "amx_tar": "~/dev/asv-release/amix/amx.tar"
+    "amx_tar": "",
+    "module": ""
   },
   "advanced": [
-    "amx_tar"
+    "amx_tar",
+    "module"
   ],
   "labels": {
-    "amx_tar": "amx archive"
+    "amx_tar": "amx.tar or core-2.1.pkg",
+    "module": "Prebuilt module"
+  },
+  "bundle": {
+    "module": "amx"
   }
 }

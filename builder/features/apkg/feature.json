@@ -11,7 +11,8 @@
     "pkgdir": "~/dev/asv-release/dl/apkg",
     "apkg": "APKG-0.3.18.pkg",
     "apkgeng": "APKGENG-1.12.10.pkg",
-    "amix_base_stub": "yes"
+    "amix_base_stub": "yes",
+    "amixify": ""
   },
   "choices": {
     "amix_base_stub": [
@@ -22,12 +23,18 @@
   "advanced": [
     "pkgdir",
     "apkg",
-    "apkgeng"
+    "apkgeng",
+    "amixify"
   ],
   "labels": {
     "amix_base_stub": "Register amix-base",
     "pkgdir": "Package folder",
     "apkg": "apkg package",
-    "apkgeng": "Engine package"
+    "apkgeng": "Engine package",
+    "amixify": "Prebuilt amixify"
+  },
+  "bundle": {
+    "pkgdir": ".",
+    "amixify": "amixify"
   }
 }

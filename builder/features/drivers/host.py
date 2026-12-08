@@ -20,15 +20,30 @@ def sh(work, name, args, env=None):
         raise SystemExit("drivers: %s failed: see %s/%s.out" % (name, work, name))
 
 
-def run(img, work, log, usb_bus=""):
+def run(img, work, log, usb_bus="", prebuilt=""):
+    """prebuilt: a release bundle's drivers directory (payload/ and exports):
+    the loader and modules come out byte-identical whichever kernel the
+    exports came from (they link on ASV at load time), so one serves all"""
     if usb_bus not in ("", "lightning", "netusbee"):
         raise SystemExit("drivers: usb_bus is lightning, netusbee or empty, not %r" % usb_bus)
     pay = os.path.join(work, "payload")
     shutil.rmtree(pay, ignore_errors=True)
+    if prebuilt:
+        shutil.copytree(os.path.join(prebuilt, "payload"), pay)
+        shutil.copy(os.path.join(prebuilt, "exports"), os.path.join(work, "exports"))
+        open(os.path.join(pay, "usb_bus"), "w").write(usb_bus + "\n")
+        log("loader + modules from %s" % prebuilt)
+        return
+    build(img.stand.read("unix"), work, pay, log)
+    open(os.path.join(pay, "usb_bus"), "w").write(usb_bus + "\n")
+
+
+def build(kernel, work, pay, log):
+    """the loader and every module, with the cross-compiler, against kernel
+    (a /stand/unix's bytes): payload in pay, the export list in work"""
     os.makedirs(os.path.join(pay, "dlm", "master.d"))
-    # the loader, against this image's kernel
     unix = os.path.join(work, "unix")
-    open(unix, "wb").write(img.stand.read("unix"))
+    open(unix, "wb").write(kernel)
     sh(work, "dlm-build", [os.path.join(DLM, "build.sh")], env=dict(os.environ, ASV_KERNEL=unix))
     b = os.path.join(DLM, "build")
     for f in ("DLM.o", "spare.o", "mkksym", "modadmin", "install.sh"):
@@ -60,5 +75,4 @@ def run(img, work, log, usb_bus=""):
     # nu: bringing nu0 up by hand
     for f in ("nuup.sh", "strcf.nu"):
         shutil.copy(os.path.join(SP1, "driver-nu", f), pay)
-    open(os.path.join(pay, "usb_bus"), "w").write(usb_bus + "\n")
     log("loader + modules built (%s)" % ", ".join(sizes))

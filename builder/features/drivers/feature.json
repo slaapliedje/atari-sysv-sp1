@@ -4,7 +4,8 @@
   "requires": [],
   "boot": "any",
   "options": {
-    "usb_bus": ""
+    "usb_bus": "",
+    "prebuilt": ""
   },
   "host": "host.py",
   "guest": "install.sh",
@@ -16,6 +17,13 @@
     ]
   },
   "labels": {
-    "usb_bus": "USB card"
-  }
+    "usb_bus": "USB card",
+    "prebuilt": "Prebuilt drivers"
+  },
+  "bundle": {
+    "prebuilt": "."
+  },
+  "advanced": [
+    "prebuilt"
+  ]
 }

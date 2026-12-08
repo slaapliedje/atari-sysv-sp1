@@ -14,7 +14,8 @@
     "netmask": "255.255.255.0",
     "gateway": "10.0.2.2",
     "dns": "10.0.2.3",
-    "root_login": "yes"
+    "root_login": "yes",
+    "dhcpc": ""
   },
   "choices": {
     "mode": [
@@ -33,6 +34,13 @@
     "netmask": "Netmask",
     "gateway": "Gateway",
     "dns": "Name server",
-    "root_login": "Root login over the network"
-  }
+    "root_login": "Root login over the network",
+    "dhcpc": "Prebuilt dhcpc"
+  },
+  "bundle": {
+    "dhcpc": "dhcpc"
+  },
+  "advanced": [
+    "dhcpc"
+  ]
 }

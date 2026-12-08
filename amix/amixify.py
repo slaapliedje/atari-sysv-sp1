@@ -23,18 +23,26 @@ import os, sys
 OLD, NEW = b'/usr/lib/libc.so.1\0', b'/usr/amx/libc.so.1\0'
 LIBDIR_OLD, LIBDIR_NEW = b'\0/usr/lib\0', b'\0/usr/amx\0'
 LOGREC = ((b'/var/adm/utmp', b'/var/amx/utmp'), (b'/var/adm/wtmp', b'/var/amx/wtmp'))  # and utmpx, wtmpx
-for p in sys.argv[1:]:
-    d = bytearray(open(p, 'rb').read())
-    assert d[:4] == b'\x7fELF', p
+def amixify(d, name):
+    """d (an ELF file's bytes) patched for /usr/amx; name: its file name
+    (libc.so.1 and ld.so.1 also get the library directory). Returns the new
+    bytes and the counts of libc references, library dirs and login paths."""
+    assert d[:4] == b'\x7fELF', name
     n = d.count(OLD)
     d = d.replace(OLD, NEW)
     m = 0
-    if os.path.basename(p) in ('libc.so.1', 'ld.so.1'):
+    if os.path.basename(name) in ('libc.so.1', 'ld.so.1'):
         m = d.count(LIBDIR_OLD)
         d = d.replace(LIBDIR_OLD, LIBDIR_NEW)
     u = 0
     for old, new in LOGREC:
         u += d.count(old)
         d = d.replace(old, new)
-    open(p, 'wb').write(d)
-    print('%s: %d libc reference(s), %d library dir(s), %d login record path(s) rewritten' % (p, n, m, u))
+    return d, n, m, u
+
+
+if __name__ == '__main__':
+    for p in sys.argv[1:]:
+        d, n, m, u = amixify(open(p, 'rb').read(), p)
+        open(p, 'wb').write(d)
+        print('%s: %d libc reference(s), %d library dir(s), %d login record path(s) rewritten' % (p, n, m, u))
