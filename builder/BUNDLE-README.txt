@@ -14,9 +14,12 @@ bundled Hatari, out of sight.
 
 What you need
 -------------
-1. Python 3.8 or newer.
+1. Python 3.10 to 3.15 (the window's Qt library, PySide6, supports those;
+   the command line alone works from Python 3.8).
      Windows and Mac: https://www.python.org/downloads/
-       (Windows: tick "Add python.exe to PATH" in the installer.)
+       (Windows: tick "Add python.exe to PATH" in the installer.
+        Mac: the python3 that comes with macOS is 3.9, too old; install
+        python.org's or Homebrew's, and the launcher finds it.)
      Linux: your system's python3 package.
    The patcher's window also needs PySide6 (Qt for Python). The launcher
    offers to install it for you the first time; it's about 200 MB.
@@ -25,7 +28,7 @@ What you need
    included because it's Atari's.
 
 3. A stock ASV disk image to start from. The 1.1-06 images at
-     https://osarchive.ftp.sh/os/asv/diskimages/
+     http://osarchive.ftp.sh/os/asv/diskimages/  (http only)
    work: asv-vanilla-runtime.img.lz is the smallest. The patcher reads the
    .lz file directly, and it never changes the image you start from; it
    always writes a new one.

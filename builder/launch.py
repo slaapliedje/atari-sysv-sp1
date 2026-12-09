@@ -17,8 +17,9 @@ def pause(msg):
 
 
 def main():
-    if sys.version_info < (3, 8):
-        pause("The ASV patcher needs Python 3.8 or newer; this is %s." % sys.version.split()[0])
+    if sys.version_info < (3, 10):
+        pause("The patcher's window needs Python 3.10 or newer (PySide6 needs it); this is %s.\n"
+              "The command line still works: python3 builder/asvbuild.py --help" % sys.version.split()[0])
         return 1
     try:
         import PySide6  # noqa: F401
