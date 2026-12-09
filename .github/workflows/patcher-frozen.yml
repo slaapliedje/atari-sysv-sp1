@@ -1,0 +1,59 @@
+# The frozen "ASV Patcher" program (builder/freeze.sh: PyInstaller, Python and
+# Qt inside) for Linux, Windows and the Mac. The artifacts go into the release
+# bundles with builder/mkbundle.py --frontend; the bundles themselves are made
+# on a machine with the ASV cross tools (see builder/README.md).
+name: patcher-frozen
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['builder/frozen.py', 'builder/asvpatcher.spec', 'builder/freeze.sh',
+            '.github/workflows/patcher-frozen.yml']
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    container: ubuntu:22.04          # glibc 2.35: runs on 22.04 and newer
+    steps:
+    - run: apt-get update -q && apt-get install -y -q --no-install-recommends git ca-certificates
+    - uses: actions/checkout@v4
+    - run: sh builder/freeze.sh dist
+    - name: Check it starts (offscreen, scripts mode)
+      run: |
+        "dist/ASV Patcher/ASV Patcher" -u builder/asvbuild.py --list | head -3
+    - run: tar -C dist -czf asv-patcher-frozen-linux-x86_64.tar.gz "ASV Patcher"
+    - uses: actions/upload-artifact@v4
+      with: {name: frozen-linux-x86_64, path: asv-patcher-frozen-linux-x86_64.tar.gz}
+
+  windows:
+    runs-on: windows-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with: {python-version: '3.12'}
+    - shell: bash
+      run: PYTHON=python sh builder/freeze.sh dist
+    - name: Check it starts (scripts mode)
+      shell: bash
+      run: |
+        "dist/ASV Patcher/ASV Patcher.exe" -u builder/asvbuild.py --list > list.txt 2>&1 || true
+        head -3 list.txt; grep -q kernel-ttram list.txt
+    - shell: pwsh
+      run: Compress-Archive -Path "dist/ASV Patcher" -DestinationPath asv-patcher-frozen-win64.zip
+    - uses: actions/upload-artifact@v4
+      with: {name: frozen-win64, path: asv-patcher-frozen-win64.zip}
+
+  macos:
+    runs-on: macos-15                # arm64; macos-latest runners are often not given
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with: {python-version: '3.12'}
+    - run: PYTHON=python3 sh builder/freeze.sh dist
+    - name: Check it starts (scripts mode)
+      run: |
+        "dist/ASV Patcher.app/Contents/MacOS/ASV Patcher" -u builder/asvbuild.py --list | head -3
+    - run: cd dist && ditto -c -k --keepParent "ASV Patcher.app" ../asv-patcher-frozen-macos-arm64.zip
+    - uses: actions/upload-artifact@v4
+      with: {name: frozen-macos-arm64, path: asv-patcher-frozen-macos-arm64.zip}

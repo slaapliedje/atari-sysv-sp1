@@ -7,36 +7,28 @@ the TT-RAM, the loadable drivers (network cards, USB, transputer links),
 networking with DHCP, X11R6.3 on the ATW800/2 graphics card (modern 16:9
 and 16:10 screen sizes included), SSH, AMIX programs, Motif and CDE.
 
-Nothing is compiled on your computer. The ASV programs come prebuilt in
-this bundle, and the patcher installs them by running ASV itself in the
-bundled Hatari, out of sight.
+Nothing is compiled or installed on your computer. The ASV programs come
+prebuilt in this bundle, and the patcher installs them by running ASV
+itself in the bundled Hatari, out of sight.
 
 
 What you need
 -------------
-1. Python 3.10 to 3.15 (the window's Qt library, PySide6, supports those;
-   the command line alone works from Python 3.8).
-     Windows and Mac: https://www.python.org/downloads/
-       (Windows: tick "Add python.exe to PATH" in the installer.
-        Mac: the python3 that comes with macOS is 3.9, too old; install
-        python.org's or Homebrew's, and the launcher finds it.)
-     Linux: your system's python3 package.
-   The patcher's window also needs PySide6 (Qt for Python). The launcher
-   offers to install it for you the first time; it's about 200 MB.
-
-2. Your own TOS 3.06 ROM image (TT TOS), e.g. tos306us.img. It isn't
+1. Your own TOS 3.06 ROM image (TT TOS), e.g. tos306us.img. It isn't
    included because it's Atari's.
 
-3. A stock ASV disk image to start from. The 1.1-06 images at
+2. A stock ASV disk image to start from. The 1.1-06 images at
      http://osarchive.ftp.sh/os/asv/diskimages/  (http only)
    work: asv-vanilla-runtime.img.lz is the smallest. The patcher reads the
    .lz file directly, and it never changes the image you start from; it
    always writes a new one.
 
-4. An internet connection, if you pick AMIX programs or anything that
+3. An internet connection, if you pick AMIX programs or anything that
    needs them (SSH, apkg, Motif, CDE). AMIX's libraries are Commodore's, so
    they aren't included. The patcher downloads AMIX 2.1's core package from
    pkg.amigaux.org once (11 MB), checks it, and keeps it for later builds.
+
+Nothing else: the patcher carries its own Python and Qt.
 
 
 Making an image
@@ -44,10 +36,20 @@ Making an image
 1. Unzip this bundle anywhere.
 
 2. Start the patcher:
-     Windows: double-click "ASV Patcher.bat"
-     Mac:     double-click "ASV Patcher.command". If macOS says it can't
-              be opened, right-click it, choose Open, then Open again.
-     Linux:   run ./asv-patcher.sh
+     Windows: double-click "ASV Patcher.exe". If SmartScreen says "Windows
+              protected your PC", click "More info", then "Run anyway".
+     Mac:     macOS blocks programs downloaded from the web that Apple
+              hasn't notarised ("Apple could not verify ..."). Before the
+              first start, open Terminal and clear the download flag on the
+              whole unzipped folder (type the start, then drag the folder
+              onto the Terminal window to fill in its path):
+                  xattr -dr com.apple.quarantine ~/Downloads/asv-patcher-DATE
+              (DATE being this bundle's date, as in the folder's name.)
+              Then double-click "ASV Patcher". (If it was blocked already,
+              System Settings > Privacy & Security may offer "Open Anyway"
+              for it, but the bundled Hatari would be blocked next, so the
+              xattr command is the reliable way.)
+     Linux:   double-click "ASV Patcher", or run ./"ASV Patcher".
 
 3. In the window:
      - Base image: the stock ASV image (.img or .img.lz).
@@ -64,11 +66,13 @@ Making an image
    log ends with "done", your image is ready.
 
 The window shows the matching command line, so you can repeat a build from
-a terminal:
-     python3 builder/asvbuild.py --list
+a terminal. The patcher program runs the builder's scripts itself, or use
+your own Python 3.8 or newer:
+     "./ASV Patcher" -u builder/asvbuild.py --list
      python3 builder/asvbuild.py --base asv-vanilla-runtime.img.lz \
          --out asv-mytt.img --tos tos306us.img --features x11,ssh \
          --set x11.mode=1280x800
+(On a Mac the program is "ASV Patcher.app/Contents/MacOS/ASV Patcher".)
 
 
 Using the image

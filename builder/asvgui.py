@@ -275,7 +275,8 @@ class Patcher(QMainWindow):
         return a
 
     def update_command(self, *_):
-        self.cmd.setText(" ".join(shlex.quote(x) for x in ["python3"] + self.args()))
+        self.cmd.setText(" ".join(shlex.quote(x) for x in
+                              ([sys.executable] if getattr(sys, "frozen", False) else ["python3"]) + self.args()))
 
     def save(self):
         s = self.settings

@@ -99,7 +99,7 @@ def unpack_hatari(src, dest, work):
     top folder dropped"""
     if os.path.isdir(src):
         shutil.copytree(src, dest, symlinks=True); return
-    tmp = os.path.join(work, "hatari-unpack"); os.makedirs(tmp)
+    tmp = os.path.join(work, "unpack-" + os.path.basename(dest)); os.makedirs(tmp)
     if src.endswith((".tar.gz", ".tgz")):
         import tarfile
         with tarfile.open(src) as t:
@@ -110,7 +110,7 @@ def unpack_hatari(src, dest, work):
         else:
             zipfile.ZipFile(src).extractall(tmp)
     else:
-        raise SystemExit("--hatari: a folder, .tar.gz or .zip")
+        raise SystemExit("%s: a folder, .tar.gz or .zip" % src)
     top = os.listdir(tmp)
     root = os.path.join(tmp, top[0]) if len(top) == 1 and os.path.isdir(os.path.join(tmp, top[0])) else tmp
     shutil.copytree(root, dest, symlinks=True)
@@ -124,6 +124,9 @@ def main():
     ap.add_argument("--hatari", help="Hatari for the target system: a folder, or the fork's release "
                     "archive (.tar.gz or .zip, its top folder dropped)")
     ap.add_argument("--kernel", default=VANILLA, help="image whose kernel the drivers are built against")
+    ap.add_argument("--frontend", help="the frozen ASV Patcher program for the target system "
+                    "(freeze.sh's output folder, or CI's archive of it): put at the top of the "
+                    "bundle in place of the script launchers")
     ap.add_argument("--zip", action="store_true", help="also make NAME[-PLATFORM].zip beside the folder")
     a = ap.parse_args()
 
@@ -196,13 +199,27 @@ def main():
          "drivers_kernel": os.path.basename(a.kernel), "files": dict(sorted(files.items()))}
     json.dump(m, open(os.path.join(B, "MANIFEST.json"), "w"), indent=1)
     shutil.copy(os.path.join(HERE, "BUNDLE-README.txt"), os.path.join(top, "README.txt"))
-    # the double-click launcher for the target system (all three when none is named)
+    if a.frontend:
+        # the frozen program: "ASV Patcher.app" on a Mac, else the program and its
+        # _internal folder, at the top of the bundle
+        fe = os.path.join(work, "frontend")
+        unpack_hatari(a.frontend, fe, work)
+        if os.path.isdir(os.path.join(fe, "ASV Patcher.app")):
+            shutil.copytree(os.path.join(fe, "ASV Patcher.app"), os.path.join(top, "ASV Patcher.app"), symlinks=True)
+        else:
+            src = os.path.join(fe, "ASV Patcher") if os.path.isdir(os.path.join(fe, "ASV Patcher", "_internal")) else fe
+            for n in os.listdir(src):
+                (shutil.copytree if os.path.isdir(os.path.join(src, n)) else shutil.copy2)(
+                    os.path.join(src, n), os.path.join(top, n), **({"symlinks": True} if os.path.isdir(os.path.join(src, n)) else {}))
+        if not any(os.path.exists(os.path.join(top, n)) for n in ("ASV Patcher", "ASV Patcher.exe", "ASV Patcher.app")):
+            raise SystemExit("--frontend: no ASV Patcher program in " + a.frontend)
+        log("frontend:", ", ".join(n for n in ("ASV Patcher", "ASV Patcher.exe", "ASV Patcher.app") if os.path.exists(os.path.join(top, n))))
     plat = (a.platform or "").lower()
     pick = (["ASV Patcher.bat"] if plat.startswith("win") else
             ["ASV Patcher.command"] if plat.startswith(("mac", "darwin")) else
             ["asv-patcher.sh"] if plat.startswith("linux") else
             sorted(os.listdir(os.path.join(HERE, "launchers"))))
-    for n in pick:
+    for n in ([] if a.frontend else pick):     # the script launchers, without a frozen program
         shutil.copy2(os.path.join(HERE, "launchers", n), os.path.join(top, n))
     shutil.rmtree(work)
     log("bundle:", top, "(%d prebuilt files)" % len(files))
