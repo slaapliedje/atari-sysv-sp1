@@ -151,7 +151,7 @@ class Patcher(QMainWindow):
         form.addRow(label, row)
         return e
 
-    def pick(self, edit, title, save=False, filt="Disk images (*.img *.bin *.hda);;All files (*)"):
+    def pick(self, edit, title, save=False, filt="Disk images (*.img *.bin *.hda *.lz);;All files (*)"):
         start = edit.text() or os.path.expanduser("~")
         if save:
             p, _ = QFileDialog.getSaveFileName(self, title, start, filt)

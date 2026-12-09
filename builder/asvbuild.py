@@ -81,6 +81,38 @@ def resolve(features, picked):
     return order
 
 
+
+def lunzip(src, dst):
+    """Unpack an lzip file (osarchive's .img.lz) with Python's lzma module, so a
+    user needs no lzip program. Member = 'LZIP', version, dict-size byte, a raw
+    LZMA1 stream (lc=3 lp=0 pb=2) and a trailer: CRC32, data size, member size."""
+    import lzma, struct, zlib
+    data = open(src, "rb").read()
+    pos = members = total = 0
+    with open(dst, "wb") as o:
+        while pos < len(data):
+            if data[pos:pos + 4] != b"LZIP":
+                if not data[pos:].strip(b"\0"):
+                    break
+                sys.exit("%s: not an lzip file at byte %d" % (src, pos))
+            dsb = data[pos + 5]
+            ds = 1 << (dsb & 0x1f); ds -= (ds // 16) * ((dsb >> 5) & 7)
+            dec = lzma.LZMADecompressor(format=lzma.FORMAT_RAW, filters=[
+                {"id": lzma.FILTER_LZMA1, "dict_size": ds, "lc": 3, "lp": 0, "pb": 2}])
+            crc = size = 0
+            chunk = dec.decompress(data[pos + 6:], 1 << 22)
+            while True:
+                o.write(chunk); crc = zlib.crc32(chunk, crc); size += len(chunk)
+                if dec.eof:
+                    break
+                chunk = dec.decompress(b"", 1 << 22)
+            p = len(data) - len(dec.unused_data)
+            tcrc, tsize, msize = struct.unpack("<IQQ", data[p:p + 20])
+            if tcrc != crc or tsize != size:
+                sys.exit("%s: member %d is damaged (CRC or size mismatch)" % (src, members))
+            pos += msize; members += 1; total += size
+    return "%s: %d bytes from %d lzip member(s), CRC OK" % (dst, total, members)
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--list", action="store_true", help="list the features and exit")
@@ -123,7 +155,11 @@ def main():
         log("bundle:", m.get("name", "?"), "sp1", m.get("sp1", "?"))
     if os.path.exists(a.out) and os.path.samefile(a.base, a.out):
         sys.exit("--out must not be the base image")
-    shutil.copyfile(a.base, a.out)
+    if open(a.base, "rb").read(4) == b"LZIP":
+        log("unpacking the lzip base")
+        log(lunzip(a.base, a.out))
+    else:
+        shutil.copyfile(a.base, a.out)
     img = asvlib.Image(a.out)
     log("image:", img.describe())
     log("features:", ", ".join(order) or "(none)")

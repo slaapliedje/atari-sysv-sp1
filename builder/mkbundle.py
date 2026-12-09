@@ -36,7 +36,7 @@ SP1_FILES = ["LICENSE", "tools/ufs.py", "release/bfs.py", "release/rwhod.init", 
             ["xserver-r6/xdm/" + f for f in ("Xstartup", "Xservers", "xdm-config", "Xsetup_0", "Xsession", "wms",
                                               "setwm.sh", "atwkbd.sh", "system.twmrc", "Mwm.colour", "mwm.sh",
                                               "mwmcolour.sh", "mwminstall.sh")]
-BUILDER_FILES = ["asvbuild.py", "asvgui.py", "asvlib.py", "guestrun.py", "README.md"]
+BUILDER_FILES = ["asvbuild.py", "asvgui.py", "asvlib.py", "guestrun.py", "launch.py", "README.md"]
 X11_FILES = ("Xatw", "wmchooser", "atwconf", "ttpanel", "jwm")
 # old test copies in the release xtrees.cpio, left out of the bundle's (the
 # tree keeps Xatw and ttpanel: install.sh checks for Xatw before it copies
@@ -196,6 +196,14 @@ def main():
          "drivers_kernel": os.path.basename(a.kernel), "files": dict(sorted(files.items()))}
     json.dump(m, open(os.path.join(B, "MANIFEST.json"), "w"), indent=1)
     shutil.copy(os.path.join(HERE, "BUNDLE-README.txt"), os.path.join(top, "README.txt"))
+    # the double-click launcher for the target system (all three when none is named)
+    plat = (a.platform or "").lower()
+    pick = (["ASV Patcher.bat"] if plat.startswith("win") else
+            ["ASV Patcher.command"] if plat.startswith(("mac", "darwin")) else
+            ["asv-patcher.sh"] if plat.startswith("linux") else
+            sorted(os.listdir(os.path.join(HERE, "launchers"))))
+    for n in pick:
+        shutil.copy2(os.path.join(HERE, "launchers", n), os.path.join(top, n))
     shutil.rmtree(work)
     log("bundle:", top, "(%d prebuilt files)" % len(files))
 
