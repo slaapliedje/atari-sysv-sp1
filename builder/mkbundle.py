@@ -111,8 +111,9 @@ def unpack_hatari(src, dest, work):
             zipfile.ZipFile(src).extractall(tmp)
     else:
         raise SystemExit("%s: a folder, .tar.gz or .zip" % src)
-    top = os.listdir(tmp)
-    root = os.path.join(tmp, top[0]) if len(top) == 1 and os.path.isdir(os.path.join(tmp, top[0])) else tmp
+    top = os.listdir(tmp)                   # (a lone Mac app is kept whole)
+    root = (os.path.join(tmp, top[0]) if len(top) == 1 and os.path.isdir(os.path.join(tmp, top[0]))
+            and not top[0].endswith(".app") else tmp)
     shutil.copytree(root, dest, symlinks=True)
 
 
@@ -229,7 +230,9 @@ def main():
         with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
             for root, dirs, names in os.walk(top):
                 dirs.sort()
-                for n in sorted(names):
+                links = [d for d in dirs if os.path.islink(os.path.join(root, d))]
+                dirs[:] = [d for d in dirs if d not in links]   # a link to a folder: stored, not walked
+                for n in sorted(names + links):
                     p = os.path.join(root, n)
                     arc = os.path.relpath(p, a.out).replace(os.sep, "/")
                     if os.path.islink(p):       # stored as a link, as unzip and Finder expect
