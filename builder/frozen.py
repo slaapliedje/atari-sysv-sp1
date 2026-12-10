@@ -78,6 +78,16 @@ def main():
     if not top:
         msg = ("ASV Patcher: can't find builder/asvgui.py. Keep this program in the "
                "unzipped bundle folder, beside the builder folder.")
+        if "/AppTranslocation/" in sys.executable:
+            # macOS ran a quarantined copy from a hidden folder, away from the bundle
+            msg = ("macOS started ASV Patcher from a hidden copy, because the bundle "
+                   "still carries the \"downloaded from the internet\" flag, so it "
+                   "can't see the rest of the bundle.\n\n"
+                   "Quit, delete the unzipped folder, unzip the download again, and "
+                   "before opening anything run this in Terminal (drag the new folder "
+                   "onto the Terminal window to fill in its path):\n\n"
+                   "    xattr -dr com.apple.quarantine <folder>\n\n"
+                   "Then double-click ASV Patcher. See README.txt.")
         try:
             from PySide6.QtWidgets import QApplication, QMessageBox
             QApplication(sys.argv); QMessageBox.critical(None, "ASV Patcher", msg)

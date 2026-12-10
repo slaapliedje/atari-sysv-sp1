@@ -45,10 +45,11 @@ Making an image
               onto the Terminal window to fill in its path):
                   xattr -dr com.apple.quarantine ~/Downloads/asv-patcher-DATE
               (DATE being this bundle's date, as in the folder's name.)
-              Then double-click "ASV Patcher". (If it was blocked already,
-              System Settings > Privacy & Security may offer "Open Anyway"
-              for it, but the bundled Hatari would be blocked next, so the
-              xattr command is the reliable way.)
+              Then double-click "ASV Patcher".
+              Run xattr BEFORE opening anything. Once macOS has blocked
+              the program, it protects it and xattr may answer "Operation
+              not permitted"; then delete the unzipped folder, unzip the
+              download again, and run xattr on the fresh folder first.
      Linux:   double-click "ASV Patcher", or run ./"ASV Patcher".
 
 3. In the window:
