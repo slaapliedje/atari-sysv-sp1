@@ -13,7 +13,7 @@ into a terminal to build the same image again.
 import os, shlex, sys
 from math import gcd
 
-from PySide6.QtCore import QProcess, QSettings, Qt
+from PySide6.QtCore import QProcess, QProcessEnvironment, QSettings, Qt
 from PySide6.QtGui import QFont, QTextCursor
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFileDialog, QFormLayout,
                                QGroupBox, QHBoxLayout, QLabel, QLineEdit, QListWidget,
@@ -70,9 +70,32 @@ class Patcher(QMainWindow):
         files = QFormLayout()
         self.base = self.path_row(files, "Base image:", "base", self.pick_base,
                                   "An ASV disk image: tenox's vanilla 1.1-06 images or the sp1 card. It is not changed.")
+        self.target = QComboBox()
+        for t, label in (("image", "a disk image file"),
+                         ("zuluscsi", "an SD card for a ZuluSCSI"),
+                         ("bluescsi", "an SD card for a BlueSCSI")):
+            self.target.addItem(label, t)
+        self.target.setToolTip("A disk image file for Hatari, the MiSTer or any adapter; or the files "
+                               "a ZuluSCSI or BlueSCSI wants on its SD card, network device and WiFi included.")
+        files.addRow("Write to:", self.target)
+        self.out_paths = {"image": self.settings.value("out", "") or "",
+                          "card": self.settings.value("card_out", "") or ""}
         self.out = self.path_row(files, "New image:", "out", self.pick_out,
                                  "Where the built image goes (a copy of the base with the features applied).")
+        self.out_label = files.labelForField(files.itemAt(files.rowCount() - 1, QFormLayout.FieldRole).layout())
+        self.ssid = QLineEdit(self.settings.value("wifi_ssid", "") or "")
+        self.ssid.setToolTip("Your WiFi network's name (2.4 GHz networks only). Leave empty to fill it in later in the .ini file.")
+        self.ssid.textChanged.connect(self.update_command)
+        files.addRow("WiFi network:", self.ssid)
+        self.password = QLineEdit(); self.password.setEchoMode(QLineEdit.Password)
+        self.password.setToolTip("Its password. It goes only into the .ini file on the card; the patcher does not keep it.")
+        files.addRow("WiFi password:", self.password)
+        self.files_form = files
         top.addLayout(files)
+        i = self.target.findData(self.settings.value("target", "image"))
+        self.target.setCurrentIndex(max(i, 0))
+        self.target_kind = None
+        self.target.currentIndexChanged.connect(self.on_target)
 
         # features | details
         split = QSplitter(Qt.Horizontal)
@@ -138,6 +161,7 @@ class Patcher(QMainWindow):
         top.addWidget(self.log, 2)
 
         self.resize(1000, 860)
+        self.on_target()
         self.apply_requires()
         self.list.setCurrentRow(0)
         self.update_command()
@@ -161,7 +185,34 @@ class Patcher(QMainWindow):
             edit.setText(p)
 
     def pick_base(self): self.pick(self.base, "Base image")
-    def pick_out(self): self.pick(self.out, "New image", save=True)
+    def card(self):
+        """the adapter for an SD card, or None for an image file"""
+        t = self.target.currentData()
+        return None if t == "image" else t
+
+    def on_target(self, *_):
+        kind = "card" if self.card() else "image"
+        if self.target_kind and self.target_kind != kind:
+            self.out_paths[self.target_kind] = self.out.text()
+        if self.target_kind != kind:
+            self.out.setText(self.out_paths[kind])
+        self.target_kind = kind
+        card = kind == "card"
+        self.out_label.setText("SD card:" if card else "New image:")
+        self.out.setToolTip("The SD card for the adapter (FAT32 or exFAT), or a folder to copy onto it. "
+                            "HD0.bin, NE4.img and the .ini go there." if card else
+                            "Where the built image goes (a copy of the base with the features applied).")
+        self.files_form.setRowVisible(self.ssid, card)
+        self.files_form.setRowVisible(self.password, card)
+        self.update_command()
+
+    def pick_out(self):
+        if self.card():
+            p = QFileDialog.getExistingDirectory(self, "The SD card (or a folder)", self.out.text() or os.path.expanduser("~"))
+            if p:
+                self.out.setText(p)
+        else:
+            self.pick(self.out, "New image", save=True)
     def pick_tos(self): self.pick(self.tos, "TOS 3.06 ROM", filt="ROM images (*.img *.rom);;All files (*)")
     def pick_hatari(self): self.pick(self.hatari, "Hatari", filt="All files (*)")
 
@@ -268,6 +319,10 @@ class Patcher(QMainWindow):
              "--features", ",".join(self.picked()),
              "--tos", self.tos.text(), "--hatari", self.hatari.text(),
              "--display", self.display.currentData()]
+        if self.card():
+            a += ["--card", self.card()]
+            if self.ssid.text():
+                a += ["--wifi-ssid", self.ssid.text()]
         for n in self.needed():
             for k, default in self.features[n].get("options", {}).items():
                 if self.values[n][k] != str(default):
@@ -280,7 +335,10 @@ class Patcher(QMainWindow):
 
     def save(self):
         s = self.settings
-        for k, e in (("base", self.base), ("out", self.out), ("tos", self.tos), ("hatari", self.hatari)):
+        self.out_paths[self.target_kind] = self.out.text()
+        s.setValue("out", self.out_paths["image"]); s.setValue("card_out", self.out_paths["card"])
+        s.setValue("target", self.target.currentData()); s.setValue("wifi_ssid", self.ssid.text())
+        for k, e in (("base", self.base), ("tos", self.tos), ("hatari", self.hatari)):
             s.setValue(k, e.text())
         s.setValue("picked", self.picked())
         s.setValue("values", self.values)
@@ -291,7 +349,13 @@ class Patcher(QMainWindow):
         problems = []
         if not os.path.isfile(base):
             problems.append("The base image does not exist.")
-        if not out:
+        card = self.card()
+        if card:
+            if not out:
+                problems.append("Choose the SD card (or a folder to copy onto it).")
+            elif not os.path.isdir(out):
+                problems.append("The SD card folder does not exist: is the card in?")
+        elif not out:
             problems.append("Say where the new image goes.")
         elif os.path.abspath(out) == os.path.abspath(base):
             problems.append("The new image must not be the base image.")
@@ -307,8 +371,9 @@ class Patcher(QMainWindow):
         if problems:
             QMessageBox.warning(self, "Can't build yet", "\n".join(problems))
             return
-        if os.path.exists(out) and QMessageBox.question(
-                self, "Replace?", "%s exists. Replace it?" % out) != QMessageBox.Yes:
+        target = os.path.join(out, "HD0.bin") if card else out
+        if os.path.exists(target) and QMessageBox.question(
+                self, "Replace?", "%s exists. Replace it?" % target) != QMessageBox.Yes:
             return
         self.save()
         self.log.clear()
@@ -316,6 +381,11 @@ class Patcher(QMainWindow):
         self.proc.setProcessChannelMode(QProcess.MergedChannels)
         self.proc.readyReadStandardOutput.connect(self.read_output)
         self.proc.finished.connect(self.finished)
+        env = QProcessEnvironment.systemEnvironment()
+        env.remove("ASV_WIFI_PASSWORD")
+        if card and self.password.text():
+            env.insert("ASV_WIFI_PASSWORD", self.password.text())    # not on the command line
+        self.proc.setProcessEnvironment(env)
         self.proc.start(sys.executable, ["-u"] + self.args())
         self.build_btn.setEnabled(False); self.stop_btn.setEnabled(True)
         self.status.setText("Building: %s" % ", ".join(self.needed()))
@@ -330,7 +400,8 @@ class Patcher(QMainWindow):
     def finished(self, code, status):
         self.build_btn.setEnabled(True); self.stop_btn.setEnabled(False)
         ok = code == 0 and status == QProcess.NormalExit
-        self.status.setText("Done: %s" % self.out.text() if ok else "The build stopped (exit %d): see the log" % code)
+        done = ("Done: the SD card is ready (%s)" % self.out.text() if self.card() else "Done: %s" % self.out.text())
+        self.status.setText(done if ok else "The build stopped (exit %d): see the log" % code)
         self.proc = None
 
     def stop(self):

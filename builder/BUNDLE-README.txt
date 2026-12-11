@@ -54,6 +54,10 @@ Making an image
 
 3. In the window:
      - Base image: the stock ASV image (.img or .img.lz).
+     - Write to: "a disk image file", or "an SD card for a ZuluSCSI" or
+       "for a BlueSCSI". With an SD card, pick the card itself (or a folder
+       to copy onto it) and type your WiFi network and password; the
+       patcher puts everything the adapter needs on it (see below).
      - New image: where to write yours, e.g. asv-mytt.img.
      - TOS ROM: your TOS 3.06 image.
      - Tick the features you want. Anything a feature needs is ticked
@@ -85,14 +89,35 @@ as SCSI ID 0, the boot disk.
       hatari --machine tt --tos tos306us.img --scsi 0=asv-mytt.img
   MiSTer TT core: copy the image to the SD card and choose it as the
       SCSI 0 hard disk in the core's menu.
-  BlueSCSI / ZuluSCSI and similar SD-card SCSI adapters: copy the image
-      onto the adapter's card, named as its manual says for SCSI ID 0
-      (for example HD00_512.hda).
+  ZuluSCSI / BlueSCSI: choose "Write to: an SD card for a ZuluSCSI" (or
+      BlueSCSI) and pick the adapter's SD card (FAT32 or exFAT). The
+      patcher writes there:
+          HD0.bin        the system disk, SCSI ID 0
+          NE4.img        an empty file that makes the adapter's network
+                         device (DaynaPORT, over WiFi) appear at SCSI ID 4;
+                         only with the Network feature
+          zuluscsi.ini   (or bluescsi.ini) with your WiFi network and
+                         password; 2.4 GHz networks only, and the adapter
+                         needs its WiFi model (ZuluSCSI with the radio
+                         module, BlueSCSI on a Pico W or Pico 2 W)
+      An .ini already on the card keeps its other settings. Remove any
+      other HD0... image from the card, or the adapter may pick that one.
+      Put the card in the adapter and switch on the TT.
+      From the command line: --card zuluscsi --out /path/to/card
+      --wifi-ssid NAME, and the password in ASV_WIFI_PASSWORD.
+  Other SD-card SCSI adapters: copy the image onto the card, named as the
+      adapter's manual says for SCSI ID 0 (for example HD00_512.hda).
   SCSI2SD, or a real SCSI disk: write the image to the start of the card
       or disk with a raw disk writer: balenaEtcher or Raspberry Pi Imager
       (any OS), Win32 Disk Imager (Windows), or dd (Linux/Mac). The disk
       must be at least as big as the image. This replaces everything on
       it, so double-check you picked the right disk.
+
+The TT must be set to boot "Atari System V" (or have no preference). If
+it comes up on the TOS desktop with no hard disk, its NVRAM prefers TOS:
+set it with BOOTCONF.APP ("TT SVR4") or Atari's SETBOOT.PRG from a TOS
+floppy, then switch the TT off and on. Once ASV runs, `setboot unix`
+(sp1 card) does the same.
 
 Log in as root; on the osarchive images root has no password, so set one
 with passwd before the machine goes on a network. The X11 feature starts a
@@ -103,8 +128,9 @@ off or closing Hatari.
 
 If something goes wrong
 -----------------------
-The build folder next to your image (asv-mytt.img.work) has the full log
-(build.log) and ASV's own install log (guest/guest.log). Please include
+The build folder next to your image (asv-mytt.img.work; for an SD card,
+the folder the log names at the start) has the full log (build.log) and
+ASV's own install log (guest/guest.log). Please include
 both when you report a problem:
     https://github.com/slaapliedje/atari-sysv-sp1/issues
 

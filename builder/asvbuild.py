@@ -5,6 +5,14 @@ the features you pick (the sp1 patcher).
     asvbuild.py --list
     asvbuild.py --base BASE.img --out NEW.img --features kernel-ttram[,...]
                 [--set kernel-ttram.ttram_mb=128] [--work DIR]
+    asvbuild.py --base BASE.img --card zuluscsi --out /media/SDCARD \
+                --wifi-ssid NAME --features ...
+
+With --card (zuluscsi or bluescsi), --out is the SD card (or a folder to
+copy onto one): the image goes there as HD0.bin (SCSI ID 0), with an
+empty NE4.img (the adapter's DaynaPORT at SCSI ID 4) when the net feature
+is picked, and the adapter's .ini with the WiFi name and password
+(--wifi-password, or the ASV_WIFI_PASSWORD environment variable).
 
 A feature is a directory under features/ with feature.json (title,
 description, requires, options), an optional host.py (run(img, work,
@@ -15,7 +23,7 @@ With a release bundle (bundle/ beside this script, made by mkbundle.py)
 nothing is compiled: a feature.json's "bundle" map points options at the
 bundle's prebuilt files, and Hatari comes from bundle/hatari/.
 """
-import argparse, json, os, shutil, subprocess, sys, time
+import argparse, json, os, re, shutil, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -113,6 +121,78 @@ def lunzip(src, dst):
             pos += msize; members += 1; total += size
     return "%s: %d bytes from %d lzip member(s), CRC OK" % (dst, total, members)
 
+CARD_INI = {"zuluscsi": "zuluscsi.ini", "bluescsi": "bluescsi.ini"}
+
+
+def ini_quote(v):
+    return '"%s"' % v           # the adapters' minIni strips only the outer quotes
+
+
+def write_card_ini(path, card, ssid, password, log):
+    """the adapter's .ini: a new one, or WiFiSSID/WiFiPassword set in the
+    [SCSI] section of the one already on the card (its other settings kept)"""
+    if '"' in ssid + password:
+        log("card: WARNING: the WiFi name or password has a double quote (\"); the adapter "
+            "may read it wrongly. Check %s if the network does not come up." % os.path.basename(path))
+    want = {}
+    if ssid:
+        want["WiFiSSID"] = ini_quote(ssid)
+    if password:
+        want["WiFiPassword"] = ini_quote(password)
+    if not os.path.exists(path):
+        name = {"zuluscsi": "ZuluSCSI", "bluescsi": "BlueSCSI"}[card]
+        lines = ["# %s - %s settings for Atari System V, written by the ASV patcher." % (os.path.basename(path), name),
+                 "# HD0.bin is the system disk (SCSI ID 0); NE4.img makes the network",
+                 "# device (DaynaPORT, WiFi, 2.4 GHz networks only) appear at SCSI ID 4.",
+                 "[SCSI]"]
+        lines += ["%s = %s" % kv for kv in want.items()] or ['#WiFiSSID = "your network name"',
+                                                             '#WiFiPassword = "your network password"']
+        open(path, "w", newline="\r\n").write("\n".join(lines) + "\n")
+        log("card:", os.path.basename(path), "written" + (" with the WiFi network" if ssid else " (no WiFi network given)"))
+        return
+    if not want:
+        log("card:", os.path.basename(path), "already there, left as it is")
+        return
+    lines = open(path, encoding="utf-8", errors="replace").read().splitlines()
+    sect, start, end = None, None, len(lines)
+    for i, l in enumerate(lines):
+        m = re.match(r"\s*\[([^\]]+)\]", l)
+        if m:
+            if sect == "scsi" and end == len(lines):
+                end = i
+            sect = m.group(1).strip().lower()
+            if sect == "scsi" and start is None:
+                start = i
+    if start is None:
+        lines += ["[SCSI]"]; start = len(lines) - 1; end = len(lines)
+    while end - 1 > start and not lines[end - 1].strip():
+        end -= 1                # new keys go before the section's trailing blank lines
+    for k, v in want.items():
+        for i in range(start + 1, end):
+            if re.match(r"\s*%s\s*=" % k, lines[i], re.I):
+                lines[i] = "%s = %s" % (k, v); break
+        else:
+            lines.insert(end, "%s = %s" % (k, v)); end += 1
+    open(path, "w", newline="\r\n").write("\n".join(lines) + "\n")
+    log("card:", os.path.basename(path), "already there; WiFi network set, its other settings kept")
+
+
+def finish_card(a, built, order, log):
+    """put the built image and the adapter's files on the card"""
+    d = a.out
+    others = [n for n in os.listdir(d) if re.match(r"(?i)hd0", n) and n != "HD0.bin"]
+    if others:
+        log("card: WARNING: %s also claim SCSI ID 0; the adapter may use one of them in "
+            "place of HD0.bin. Remove or rename them." % ", ".join(sorted(others)))
+    log("card: copying the image to", os.path.join(d, "HD0.bin"), "(a minute or more on an SD card)")
+    shutil.copyfile(built, os.path.join(d, "HD0.bin"))
+    if "net" in order:
+        open(os.path.join(d, "NE4.img"), "wb").close()
+        log("card: NE4.img (the network device at SCSI ID 4)")
+    write_card_ini(os.path.join(d, CARD_INI[a.card]), a.card, a.wifi_ssid,
+                   a.wifi_password or os.environ.get("ASV_WIFI_PASSWORD", ""), log)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--list", action="store_true", help="list the features and exit")
@@ -125,6 +205,9 @@ def main():
                     help="Hatari (the fork with --scsi-net) for the in-ASV steps")
     ap.add_argument("--tos", default="/usr/share/hatari/tos306us.img", help="TOS 3.06 ROM image")
     ap.add_argument("--display", default="auto", help="xvfb | dummy | window | :N (where Hatari shows)")
+    ap.add_argument("--card", choices=sorted(CARD_INI), help="--out is an SD card (folder) for this adapter")
+    ap.add_argument("--wifi-ssid", default="", help="with --card: the WiFi network's name")
+    ap.add_argument("--wifi-password", default="", help="with --card: its password (or $ASV_WIFI_PASSWORD)")
     ap.add_argument("--deadline", type=int, default=3600, help="seconds for the in-ASV steps")
     a = ap.parse_args()
     features = load_features()
@@ -143,13 +226,23 @@ def main():
         k, v = s.split("=", 1)
         feat, opt = k.split(".", 1)
         opts.setdefault(feat, {})[opt] = v
-    work = a.work or a.out + ".work"
+    card_out = None
+    if a.card:
+        if not os.path.isdir(a.out):
+            sys.exit("--card: %s is not a folder (give the SD card or a folder)" % a.out)
+        card_out = a.out
+        work = a.work or tempfile.mkdtemp(prefix="asv-patcher-")
+        a.out = os.path.join(work, "HD0.bin")      # built here, copied to the card at the end
+    else:
+        work = a.work or a.out + ".work"
     os.makedirs(work, exist_ok=True)
     logf = open(os.path.join(work, "build.log"), "a")
     def log(*m):
         line = time.strftime("%H:%M:%S ") + " ".join(str(x) for x in m)
         print(line); logf.write(line + "\n"); logf.flush()
-    log("base", a.base, "->", a.out)
+    log("base", a.base, "->", card_out or a.out)
+    if card_out:
+        log("build folder (logs; removed when the build succeeds):", work)
     if bundle_dir():
         m = json.load(open(os.path.join(bundle_dir(), "MANIFEST.json")))
         log("bundle:", m.get("name", "?"), "sp1", m.get("sp1", "?"))
@@ -182,6 +275,14 @@ def main():
         log("== in-ASV steps: %s" % ", ".join(n for n in order if features[n].get("guest")))
         guestrun.run_guest(img, features, order, work, log, a.hatari, a.tos,
                            display=a.display, deadline=a.deadline)
+    if card_out:
+        built, a.out = a.out, card_out
+        finish_card(a, built, order, log)
+        logf.close()
+        if not a.work:
+            shutil.rmtree(work, ignore_errors=True)
+        print(time.strftime("%H:%M:%S ") + "done: the SD card files are in " + card_out)
+        return
     log("done:", a.out)
 
 
