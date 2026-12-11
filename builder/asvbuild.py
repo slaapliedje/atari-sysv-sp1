@@ -256,7 +256,7 @@ def main():
     img = asvlib.Image(a.out)
     log("image:", img.describe())
     log("features:", ", ".join(order) or "(none)")
-    for n in order:
+    def host_step(n):
         f = features[n]
         o = dict(f.get("options", {}))
         o.update(opts.get(n, {}))
@@ -270,11 +270,17 @@ def main():
             fw = os.path.join(work, n)
             os.makedirs(fw, exist_ok=True)
             mod.run(img, fw, log, **o)
+    for n in order:
+        if not features[n].get("host_after_guest"):
+            host_step(n)
     if any(features[n].get("guest") for n in order):
         import guestrun
         log("== in-ASV steps: %s" % ", ".join(n for n in order if features[n].get("guest")))
         guestrun.run_guest(img, features, order, work, log, a.hatari, a.tos,
                            display=a.display, deadline=a.deadline)
+    for n in order:             # host steps that must not be in the way of the in-ASV boots
+        if features[n].get("host_after_guest"):
+            host_step(n)
     if card_out:
         built, a.out = a.out, card_out
         finish_card(a, built, order, log)

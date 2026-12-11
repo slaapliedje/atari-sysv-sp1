@@ -113,11 +113,22 @@ as SCSI ID 0, the boot disk.
       must be at least as big as the image. This replaces everything on
       it, so double-check you picked the right disk.
 
-The TT must be set to boot "Atari System V" (or have no preference). If
-it comes up on the TOS desktop with no hard disk, its NVRAM prefers TOS:
-set it with BOOTCONF.APP ("TT SVR4") or Atari's SETBOOT.PRG from a TOS
-floppy, then switch the TT off and on. Once ASV runs, `setboot unix`
-(sp1 card) does the same.
+Tick "Boot menu at power-up" and the disk asks at every power-up:
+
+    Atari System V:  1 System V   2 TOS
+    (System V in 5 s)
+
+System V starts when the countdown runs out, whatever the TT's NVRAM boot
+preference says; 2 goes on to the next disk (a TOS disk with its own
+hard-disk driver on another SCSI ID, for instance) or to the TOS desktop.
+If the NVRAM prefers TOS, TOS becomes the default instead, so BOOTCONF and
+setboot still choose what happens when nobody presses a key.
+
+Without the boot menu the TT must be set to boot "Atari System V" (or have
+no preference). If it comes up on the TOS desktop with no hard disk, its
+NVRAM prefers TOS: set it with BOOTCONF.APP ("TT SVR4") or Atari's
+SETBOOT.PRG from a TOS floppy, then switch the TT off and on, or rebuild
+the image with the boot menu.
 
 Log in as root; on the osarchive images root has no password, so set one
 with passwd before the machine goes on a network. The X11 feature starts a

@@ -1,0 +1,16 @@
+{
+  "title": "Boot menu at power-up",
+  "description": "A menu in the disk's root sector, shown when the TT starts from this disk: 1 System V, 2 TOS, with a countdown. System V starts when the countdown runs out, whatever the TT's NVRAM boot preference says, so a TT set to prefer TOS still boots this disk. 2 hands back to the TT, which goes on to the next disk (a TOS disk image with its own hard-disk driver on another SCSI ID, say) or to the TOS desktop. If the NVRAM preference is TOS (set with BOOTCONF.APP, SETBOOT.PRG or ASV's setboot), TOS is the default instead. Holding Alternate at power-up skips the disk. Needs TOS 2.0 or later (TT, Falcon030, Mega STE); EmuTOS never runs a disk's root sector, so it sees no change. The code is sp1's tools/rootmenu (GPL), in place of Atari's root-sector loader; the partition table is not changed.",
+  "requires": [],
+  "host": "host.py",
+  "host_after_guest": true,
+  "options": {
+    "seconds": 5
+  },
+  "choices": {
+    "seconds": ["5", "3", "9", "0"]
+  },
+  "labels": {
+    "seconds": "Countdown (seconds; 0: no menu)"
+  }
+}
