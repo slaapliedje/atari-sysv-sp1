@@ -89,6 +89,8 @@ cp "$sp1/xserver-r6/xdm/Xsetup_0" "$p/files/Xsetup_0"
 for f in Xsession wms setwm.sh atwkbd.sh system.twmrc Mwm.colour mwm.sh mwmcolour.sh mwminstall.sh; do cp "$sp1/xserver-r6/xdm/$f" "$p/files/$f"; done
 cp "$here/console.sh" "$p/files/console.sh"
 need "$REL/Xatw"; cp "$REL/Xatw" "$p/files/Xatw"
+# Xnova, for a Nova/Mach64 (release folders from 2026-12-10 on)
+[ -f "$REL/Xnova" ] && cp "$REL/Xnova" "$p/files/Xnova"
 need "$REL/wmchooser"; cp "$REL/wmchooser" "$p/files/wmchooser"
 need "$REL/atwconf"; cp "$REL/atwconf" "$p/files/atwconf"
 need "$REL/ttpanel"; cp "$REL/ttpanel" "$p/files/ttpanel"

@@ -19,6 +19,9 @@ def run(img, work, log, rel="~/dev/asv-release", default_wm="olvwm", mwm_colour=
         if not os.path.exists(src):
             raise SystemExit("x11: %s is missing (the release directory; xtrees.cpio comes from the TT's /usr)" % src)
         shutil.copy(src, pay)
+    # Xnova, the Nova/Mach64's server: in release directories from 2026-12-10 on
+    if os.path.exists(os.path.join(rel, "Xnova")):
+        shutil.copy(os.path.join(rel, "Xnova"), pay)
     xdm = os.path.join(SP1, "xserver-r6", "xdm")
     for f in ("Xstartup", "Xservers", "xdm-config", "Xsetup_0", "Xsession", "wms", "setwm.sh", "atwkbd.sh", "system.twmrc",
               "Mwm.colour", "mwm.sh", "mwmcolour.sh", "mwminstall.sh"):

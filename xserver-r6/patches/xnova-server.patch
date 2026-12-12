@@ -1,0 +1,24 @@
+--- a/programs/Xserver/Imakefile
++++ b/programs/Xserver/Imakefile
+@@ -217,6 +217,21 @@
+ #endif
+ #endif /* XAtwServer */
+ 
++#if XNovaServer
++XCOMM
++XCOMM Atari System V: a Nova card with an ATI Mach64 GX (hw/nova): cfb at
++XCOMM 8 bpp into main memory, sent to the card through its 32 KB pages.
++XCOMM
++MFBDIR   = mfb
++CFB8DIR  = cfb
++DDXDIR2  = hw/nova
++NOVADIRS = include dix os mi $(EXTDIRS) $(MFBDIR) $(CFB8DIR) \
++           $(DDXDIR2) $(DEPDIRS)
++NOVAOBJS = hw/nova/novaInit.o
++NOVALIBS = hw/nova/LibraryTargetName(nova) CFB8Libs
++ServerTarget(Xnova,$(NOVADIRS),$(NOVAOBJS),$(NOVALIBS),$(SYSLIBS))
++#endif /* XNovaServer */
++
+ #if XdecServer
+ XCOMM
+ XCOMM Digital MIPS based WS server (ultrix 4.2 and beyond)

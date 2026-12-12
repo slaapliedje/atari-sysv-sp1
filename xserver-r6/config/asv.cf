@@ -125,6 +125,7 @@ XCOMM - asviob.o: stdio's stdin/stdout/stderr (see mksysroot.sh).
 #define BuildSpeedo NO
 #define BuildType1 NO
 #define XAtwServer YES
+#define XNovaServer YES
 XCOMM xdm's greeter linked in, not dlopen()ed as on other SVR4 systems
 #define SharedLibXdmGreet NO
 XCOMM the R6 fonts (PCF, built on the host by build.sh) first, then the

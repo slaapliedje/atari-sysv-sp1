@@ -11,6 +11,10 @@ if [ "`cat /etc/sp1/atw800 2>/dev/null`" = yes -a -x /usr/x11r6/bin/xdm ]; then
 	echo "X is on the ATW800/2. Ctrl+Alt+F10 there brings the keyboard to this screen." > /dev/console
 	exec /usr/lib/saf/ttymon -g -h -p "Console login: " -m gls,ldterm,ttcompat -d /dev/console -l 9600
 fi
+# a Nova/Mach64: Xnova keeps the keyboard (it has no Ctrl+Alt+F10)
+if [ "`cat /etc/sp1/nova 2>/dev/null`" = yes -a -x /usr/x11r6/bin/Xnova ]; then
+	echo "X is on the Nova card. Log in there, or over the network." > /dev/console
+fi
 while :; do
 	sleep 32767
 done

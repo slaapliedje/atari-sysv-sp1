@@ -49,12 +49,16 @@ if [ ! -d xc ]; then
 	sh x11r6.3-amix/install.sh "$WORK"
 	chmod -R u+w xc
 	(cd xc && patch -p1 < "$HERE/patches/x11r6.3-asv.patch")
+	(cd xc && patch -p1 < "$HERE/patches/xnova-server.patch")
 	sed "s|@ASV_CROSS@|$CROSS|g; s|@ASV_SYSROOT@|$SYSROOT|g" \
 		"$HERE/config/asv.cf" > xc/config/cf/asv.cf
 	mkdir -p xc/programs/Xserver/hw/atw
 	cp "$HERE"/hw/atw/* xc/programs/Xserver/hw/atw/
 	# the keymap is shared with the X11R4 server
 	cp "$HERE/../xserver/atwKMap.c" xc/programs/Xserver/hw/atw/
+	# Xnova (the Nova/Mach64) takes Xatw's keyboard and mouse code from there
+	mkdir -p xc/programs/Xserver/hw/nova
+	cp "$HERE"/hw/nova/* xc/programs/Xserver/hw/nova/
 fi
 cd xc
 
@@ -132,7 +136,7 @@ python3 "$HERE/xterm-terminfo.py" programs/xtermxf/terminfo programs/xtermxf/xte
 
 # 6. the wrapper hands ld absolute library paths and ASV's .so files have no
 #    SONAME: rewrite the NEEDED entries to bare names (after the last link)
-for p in Xserver/Xatw xterm/resize xtermxf/xterm `for c in $CLIENTS; do echo $c/$c; done`; do
+for p in Xserver/Xatw Xserver/Xnova xterm/resize xtermxf/xterm `for c in $CLIENTS; do echo $c/$c; done`; do
 	python3 "$HERE/../xserver/fixneeded.py" programs/$p > /dev/null
 done
 
@@ -169,7 +173,7 @@ python3 "$HERE/../xserver/fixneeded.py" programs/wmchooser > /dev/null
 # 7. an install tree: copy dist/usr/x11r6 to /usr/x11r6 on the machine
 D=$WORK/dist/usr/x11r6
 rm -rf "$WORK/dist"; mkdir -p $D/bin $D/lib
-cp programs/Xserver/Xatw $D/bin/
+cp programs/Xserver/Xatw programs/Xserver/Xnova $D/bin/
 for c in $CLIENTS; do cp programs/$c/$c $D/bin/; done
 cp programs/xterm/resize $D/bin/
 mv $D/bin/xterm $D/bin/xterm-r63

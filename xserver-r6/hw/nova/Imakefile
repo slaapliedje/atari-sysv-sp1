@@ -1,0 +1,22 @@
+XCOMM Xnova: a Nova card with an ATI Mach64 GX in a TT, under Atari System V.
+XCOMM The keyboard and mouse code is Xatw's.
+#include <Server.tmpl>
+
+SRCS = novaInit.c novaShadow.c atwIo.c atwKMap.c
+OFILES = novaInit.o
+OBJS = novaShadow.o atwIo.o atwKMap.o
+
+   INCLUDES = -I. -I../atw -I../../mfb -I../../cfb -I../../mi -I../../include \
+	      -I$(XINCLUDESRC) -I$(FONTINCSRC)
+    DEFINES = ServerOSDefines
+
+LinkSourceFile(atwIo.c,../atw)
+LinkSourceFile(atwKMap.c,../atw)
+
+NormalLibraryObjectRule()
+
+all:: $(OFILES)
+
+NormalLibraryTarget(nova,$(OBJS))
+
+DependTarget()

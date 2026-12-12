@@ -30,11 +30,11 @@
 #             card's Xatw server, the T425 is wiped at boot (S04t425wipe)
 #             and tprobe's census of the transputers goes to
 #             /etc/sp1/transputers.  Without the card the stock X11R4
-#             server runs, and the loader's Riebl
-#             probe is put back at the card's real address (the image
-#             ships it moved, because the ATW800/2's video memory answers
-#             there and hangs the stock driver): that takes effect at
-#             the next boot.
+#             server runs.  The loader's Riebl probe is put back at the
+#             card's real address only with neither an ATW800/2 nor a
+#             Nova (the image ships it moved, because either card's memory
+#             answers there and hangs the stock driver): that takes
+#             effect at the next boot.
 PATH=/sbin:/usr/sbin:/usr/bin:/etc; export PATH
 [ "$1" = start ] || exit 0
 # init starts the rc scripts with umask 0, so what this writes would be
@@ -148,21 +148,35 @@ atw=no
 present tlk && atw=yes
 echo $atw > /etc/sp1/atw800
 if [ $atw = yes ]; then
-	if [ -f /stand/edt_data.atw ]; then
-		cmp -s /stand/edt_data.atw /stand/edt_data || cp /stand/edt_data.atw /stand/edt_data
-	fi
 	if [ -x /usr/local/bin/tprobe ]; then
 		/usr/local/bin/tprobe > /etc/sp1/transputers 2>&1
 		# the type probe's answers only: tprobe's failure lines name
 		# "no transputer" too
 		trams=`egrep -c 'answered.*(C004|16-bit|32-bit)' /etc/sp1/transputers`
 	fi
-else
-	if [ -f /stand/edt_data.la ]; then
-		cmp -s /stand/edt_data.la /stand/edt_data || {
-			cp /stand/edt_data.la /stand/edt_data
-			say "no ATW800/2: the loader will look for a Riebl Ethernet card from the next boot on"; }
-	fi
 fi
-say "${mem:-?} MB of memory, $netname, ATW800/2: $atw${trams:+ ($trams transputers, /etc/sp1/transputers)}"
+
+# ---- a Nova card with an ATI Mach64 ----
+# Xnova -probe reads the chip id through /dev/mem, which refuses an
+# address nothing answers. /etc/sp1/nova is read by xdm.sh and console.sh.
+nova=no
+[ $atw = no -a -x /usr/x11r6/bin/Xnova ] && /usr/x11r6/bin/Xnova -probe > /dev/null 2>&1 && nova=yes
+echo $nova > /etc/sp1/nova
+[ $nova = yes ] && novasay=", Nova/Mach64: yes"
+
+# ---- the loader's Riebl probe ----
+# A Nova's adapter repeats the card's 1 MB of ISA memory all over
+# 0xFE800000-0xFEFFFFFF, Riebl's 0xFEC10000 included, just as the ATW800/2's
+# video memory answers there: the stock Lance driver then hangs the boot.
+# So the probe goes back to the Riebl's address only with neither card.
+if [ $atw = yes -o $nova = yes ]; then
+	if [ -f /stand/edt_data.atw ]; then
+		cmp -s /stand/edt_data.atw /stand/edt_data || cp /stand/edt_data.atw /stand/edt_data
+	fi
+elif [ -f /stand/edt_data.la ]; then
+	cmp -s /stand/edt_data.la /stand/edt_data || {
+		cp /stand/edt_data.la /stand/edt_data
+		say "no ATW800/2 or Nova: the loader will look for a Riebl Ethernet card from the next boot on"; }
+fi
+say "${mem:-?} MB of memory, $netname, ATW800/2: $atw${trams:+ ($trams transputers, /etc/sp1/transputers)}$novasay"
 exit 0

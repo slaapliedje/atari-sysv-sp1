@@ -16,6 +16,7 @@ cp $P/atwconf $X/bin/atwconf && chmod 755 $X/bin/atwconf || exit 1
 cp $P/ttpanel $X/bin/ttpanel && chmod 755 $X/bin/ttpanel || exit 1
 cp $P/Xsetup_0 $X/lib/X11/xdm/Xsetup_0 && chmod 775 $X/lib/X11/xdm/Xsetup_0 || exit 1
 cp $P/Xatw $X/bin/Xatw && chmod 755 $X/bin/Xatw || exit 1
+if [ -f $P/Xnova ]; then cp $P/Xnova $X/bin/Xnova && chmod 755 $X/bin/Xnova || exit 1; fi
 cp $P/atwkbd.sh /usr/bin/atwkbd && chmod 755 /usr/bin/atwkbd || exit 1
 cp $P/Xsession $X/lib/X11/xdm/Xsession && chmod 775 $X/lib/X11/xdm/Xsession || exit 1
 cp $P/wmchooser $X/lib/X11/xdm/wmchooser && chmod 755 $X/lib/X11/xdm/wmchooser || exit 1
@@ -51,7 +52,9 @@ cat > /etc/init.d/atw <<'EOT'
 #!/sbin/sh
 # /etc/init.d/atw - is the ATW800/2 there? (asvbuild x11). The tlk module
 # loads only where the card's CPLD answers; /etc/sp1/atw800 is read by
-# /usr/local/lib/sp1/xdm and console when init starts them.
+# /usr/local/lib/sp1/xdm and console when init starts them. Without it, is
+# there a Nova with a Mach64 (Xnova -probe reads its chip id through
+# /dev/mem, which refuses an address nothing answers): /etc/sp1/nova.
 case "$1" in
 start)
 	atw=no
@@ -59,6 +62,10 @@ start)
 	[ -d /etc/sp1 ] || mkdir /etc/sp1
 	echo $atw > /etc/sp1/atw800
 	echo "ATW800/2: $atw" > /dev/console
+	nova=no
+	[ $atw = no -a -x /usr/x11r6/bin/Xnova ] && /usr/x11r6/bin/Xnova -probe > /dev/null 2>&1 && nova=yes
+	echo $nova > /etc/sp1/nova
+	[ $nova = yes ] && echo "Nova/Mach64: yes" > /dev/console
 	;;
 esac
 exit 0

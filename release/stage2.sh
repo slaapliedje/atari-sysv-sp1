@@ -89,6 +89,10 @@ cp /rel/files/Xsetup_0 /usr/x11r6/lib/X11/xdm/Xsetup_0 && chmod 775 /usr/x11r6/l
 # Xatw with Ctrl+Alt+F10: the keyboard lent to the console on the TT's own
 # screen (its login: init's cx line below); atwkbd gives it back
 cp /rel/files/Xatw /usr/x11r6/bin/Xatw && chmod 755 /usr/x11r6/bin/Xatw || die Xatw
+# Xnova, for a Nova/Mach64 (sp1hw finds the card, xdm.sh starts it)
+if [ -f /rel/files/Xnova ]; then
+	cp /rel/files/Xnova /usr/x11r6/bin/Xnova && chmod 755 /usr/x11r6/bin/Xnova || die Xnova
+fi
 cp /rel/files/atwkbd.sh /usr/bin/atwkbd && chmod 755 /usr/bin/atwkbd || die atwkbd
 # the window manager: Xsession starts the one picked on the login screen
 # (wmchooser), else ~/.wm, else /etc/X11/wm (setwm sets both), from the

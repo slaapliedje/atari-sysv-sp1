@@ -4,7 +4,8 @@
 # so a line changed by sp1hw would only count from the next boot on;
 # this picks the display manager when init starts it instead:
 # X11R6.3's xdm on the ATW800/2's Xatw server when the boot found the
-# card (/etc/sp1/atw800), the stock X11R4 one otherwise.
+# card (/etc/sp1/atw800), on a Nova/Mach64's Xnova when it found one of
+# those (/etc/sp1/nova), the stock X11R4 one otherwise.
 #
 # The memory limits, 16 MB of data and of address space by default, soft
 # and hard, raised for the sessions xdm starts: a user's program may
@@ -16,5 +17,12 @@ ulimit -d 131072
 ulimit -v 131072
 if [ "`cat /etc/sp1/atw800 2>/dev/null`" = yes -a -x /usr/x11r6/bin/xdm ]; then
 	exec /usr/x11r6/bin/xdm -nodaemon -config /usr/x11r6/lib/X11/xdm/xdm-config > /usr/x11r6/lib/X11/xdm/xdm-init.out 2>&1 < /dev/null
+fi
+# the Nova: the same set-up with Xnova in place of Xservers' Xatw line
+# (by host name, as there: these X libraries have only TCP)
+if [ "`cat /etc/sp1/nova 2>/dev/null`" = yes -a -x /usr/x11r6/bin/xdm -a -x /usr/x11r6/bin/Xnova ]; then
+	exec /usr/x11r6/bin/xdm -nodaemon -config /usr/x11r6/lib/X11/xdm/xdm-config \
+		-server "`uname -n`:0 local /usr/x11r6/bin/Xnova :0 -mode 1024x768" \
+		> /usr/x11r6/lib/X11/xdm/xdm-init.out 2>&1 < /dev/null
 fi
 exec /usr/bin/X11/xdm -nodaemon > /usr/lib/X11/xdm/xdm-init.out 2>&1 < /dev/null
