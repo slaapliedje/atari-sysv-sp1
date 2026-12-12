@@ -581,8 +581,11 @@ InitOutput(pScreenInfo, argc, argv)
 
     novaDataLimit();
     novaDebug = getenv("NOVA_DEBUG") != NULL;
-    if (!novaReg && !novaMapCard())
-	FatalError("nova: no Nova/Mach64 found\n");
+    if (!novaReg) {
+	if (!novaMapCard())
+	    FatalError("nova: no Nova/Mach64 found\n");
+	ErrorF("nova: Xnova is untested on real hardware (it has only run in Hatari)\n");
+    }
     if (!novaMode) {
 	for (i = 0; i < NOVA_NMODES; i++)
 	    if (novaModes[i].w == novaWantW && novaModes[i].h == novaWantH)
