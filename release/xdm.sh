@@ -15,6 +15,18 @@ umask 022
 chmod o-w /usr/x11r6/lib/X11/xdm/xdm-init.out /usr/lib/X11/xdm/xdm-init.out 2>/dev/null
 ulimit -d 131072
 ulimit -v 131072
+# Xservers names the display by host (these X libraries have only TCP):
+# keep that the node's current name, which the patcher's net feature or
+# the owner may have changed from the stock "noname" (xdm otherwise
+# cannot open the display and restarts the server for ever)
+n=`uname -n`; xs=/usr/x11r6/lib/X11/xdm/Xservers
+# (/sbin/sh has no "!": hence the empty then)
+if [ ! -f $xs ] || grep "^$n:0 local" $xs > /dev/null; then
+	:
+elif grep '^[^#]*:0 local' $xs > /dev/null; then
+	sed "s/^[^#: ]*:0 local/$n:0 local/" $xs > $xs.new && cp $xs.new $xs
+	rm -f $xs.new
+fi
 if [ "`cat /etc/sp1/atw800 2>/dev/null`" = yes -a -x /usr/x11r6/bin/xdm ]; then
 	exec /usr/x11r6/bin/xdm -nodaemon -config /usr/x11r6/lib/X11/xdm/xdm-config > /usr/x11r6/lib/X11/xdm/xdm-init.out 2>&1 < /dev/null
 fi
