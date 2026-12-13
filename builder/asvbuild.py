@@ -55,6 +55,11 @@ def default_hatari():
     return os.path.expanduser("~/dev/hatari-tt/build/src/hatari")
 
 
+def secret_env(feature, option):
+    """the environment variable that carries a feature's secret option"""
+    return "ASV_SECRET_%s_%s" % (feature.replace("-", "_").upper(), option.upper())
+
+
 def load_features(bundle=None):
     """feature.json for every feature; with a bundle, the options its
     "bundle" map names default to the bundle's prebuilt files"""
@@ -214,7 +219,9 @@ def main():
     if a.list:
         for n, f in features.items():
             req = " (needs %s)" % ", ".join(f["requires"]) if f.get("requires") else ""
-            opts = "".join("\n      %s=%s" % kv for kv in f.get("options", {}).items())
+            sec = f.get("secret", [])
+            opts = "".join("\n      %s=%s" % (k, "(secret: or $%s)" % secret_env(n, k) if k in sec else v)
+                           for k, v in f.get("options", {}).items())
             print("  %-16s %s%s\n      %s%s" % (n, f["title"], req, f["description"], opts))
         return
     if not (a.base and a.out):
@@ -226,6 +233,13 @@ def main():
         k, v = s.split("=", 1)
         feat, opt = k.split(".", 1)
         opts.setdefault(feat, {})[opt] = v
+    # a feature's secret options (passwords) also come from the environment,
+    # ASV_SECRET_<FEATURE>_<OPTION>, so they need not be on the command line
+    for n in order:
+        for k in features[n].get("secret", []):
+            ev = secret_env(n, k)
+            if os.environ.get(ev) and k not in opts.get(n, {}):
+                opts.setdefault(n, {})[k] = os.environ[ev]
     card_out = None
     if a.card:
         if not os.path.isdir(a.out):

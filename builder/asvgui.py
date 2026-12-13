@@ -54,11 +54,14 @@ class Patcher(QMainWindow):
         self.settings = QSettings("sp1", "asvpatcher")
         self.values = {n: {k: str(v) for k, v in f.get("options", {}).items()}
                        for n, f in self.features.items()}
+        # secret options (passwords) live only here, for this session: never
+        # in the saved settings, the command line shown or its arguments
+        self.secrets = {n: {k: "" for k in f.get("secret", [])} for n, f in self.features.items()}
         saved = self.settings.value("values")
         if isinstance(saved, dict):
             for n, opts in saved.items():
                 for k, v in (opts or {}).items():
-                    if n in self.values and k in self.values[n]:
+                    if n in self.values and k in self.values[n] and k not in self.secrets[n]:
                         self.values[n][k] = str(v)
         self.proc = None
         self.current = None
@@ -296,6 +299,10 @@ class Patcher(QMainWindow):
                     w.addItem(choice_label(n, k, c), c)
                 w.setCurrentIndex(vals.index(v))
                 w.currentIndexChanged.connect(lambda i, n=n, k=k, w=w: self.set_value(n, k, w.itemData(i)))
+            elif k in self.secrets[n]:
+                w = QLineEdit(self.secrets[n][k]); w.setEchoMode(QLineEdit.Password)
+                w.setPlaceholderText("(not saved)")
+                w.textChanged.connect(lambda t, n=n, k=k: self.set_secret(n, k, t))
             else:
                 w = QLineEdit(v)
                 w.textChanged.connect(lambda t, n=n, k=k: self.set_value(n, k, t))
@@ -313,6 +320,9 @@ class Patcher(QMainWindow):
         self.values[n][k] = v
         self.update_command()
 
+    def set_secret(self, n, k, v):
+        self.secrets[n][k] = v
+
     # --- the build -----------------------------------------------------
     def args(self):
         a = [os.path.join(HERE, "asvbuild.py"), "--base", self.base.text(), "--out", self.out.text(),
@@ -325,6 +335,8 @@ class Patcher(QMainWindow):
                 a += ["--wifi-ssid", self.ssid.text()]
         for n in self.needed():
             for k, default in self.features[n].get("options", {}).items():
+                if k in self.secrets[n]:
+                    continue                # through the environment (build())
                 if self.values[n][k] != str(default):
                     a += ["--set", "%s.%s=%s" % (n, k, self.values[n][k])]
         return a
@@ -385,6 +397,12 @@ class Patcher(QMainWindow):
         env.remove("ASV_WIFI_PASSWORD")
         if card and self.password.text():
             env.insert("ASV_WIFI_PASSWORD", self.password.text())    # not on the command line
+        for n, opts in self.secrets.items():
+            for k, v in opts.items():
+                ev = "ASV_SECRET_%s_%s" % (n.replace("-", "_").upper(), k.upper())
+                env.remove(ev)
+                if v and n in self.needed():
+                    env.insert(ev, v)
         self.proc.setProcessEnvironment(env)
         self.proc.start(sys.executable, ["-u"] + self.args())
         self.build_btn.setEnabled(False); self.stop_btn.setEnabled(True)
