@@ -43,7 +43,7 @@ def run(img, work, log, root_password="", guest="lock", user="", user_password="
                 "the first 8" % what)
     pay = os.path.join(work, "payload")
     shutil.rmtree(pay, ignore_errors=True); os.makedirs(pay)
-    with open(os.path.join(pay, "options"), "w") as f:
+    with open(os.path.join(pay, "options"), "w", newline="\n") as f:   # LF on Windows too
         f.write("root_hash=%s\n" % q(crypt(root_password) if root_password else ""))
         f.write("guest=%s\n" % q(guest))
         f.write("user=%s\n" % q(user))
@@ -52,7 +52,7 @@ def run(img, work, log, root_password="", guest="lock", user="", user_password="
         f.write("shell=%s\n" % q(shell))
     for name, k in (("user.key", ssh_key), ("root.key", root_ssh_key)):
         if k:
-            open(os.path.join(pay, name), "w").write(k + "\n")
+            open(os.path.join(pay, name), "w", newline="\n").write(k + "\n")
     log("users: root password %s, guest %s, %s" % (
         "set" if root_password else "unchanged", guest,
         "account %s%s%s" % (user, " with a password" if user_password else " (no password)",

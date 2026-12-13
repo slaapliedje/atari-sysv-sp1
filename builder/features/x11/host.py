@@ -29,15 +29,15 @@ def run(img, work, log, rel="~/dev/asv-release", default_wm="olvwm", mwm_colour=
     shutil.copy(os.path.join(SP1, "xserver-r6", "jwm", "system.jwmrc"), pay)
     for f in ("xdm.sh", "console.sh"):
         shutil.copy(os.path.join(SP1, "release", f), pay)
-    open(os.path.join(pay, "default_wm"), "w").write(default_wm + "\n")
+    open(os.path.join(pay, "default_wm"), "w", newline="\n").write(default_wm + "\n")
     if mwm_colour not in ("yes", "no"):
         raise SystemExit("x11: mwm_colour is yes or no")
-    open(os.path.join(pay, "mwm_colour"), "w").write(("colour" if mwm_colour == "yes" else "mono") + "\n")
+    open(os.path.join(pay, "mwm_colour"), "w", newline="\n").write(("colour" if mwm_colour == "yes" else "mono") + "\n")
     if mode not in MODES:
         raise SystemExit("x11: mode is one of %s" % " ".join(MODES))
     xs = os.path.join(pay, "Xservers")
     t = open(xs).read()
     if t.count("-mode 1024x768") != 1:
         raise SystemExit("x11: xserver-r6/xdm/Xservers has no single -mode 1024x768 to replace")
-    open(xs, "w").write(t.replace("-mode 1024x768", "-mode " + mode))
+    open(xs, "w", newline="\n").write(t.replace("-mode 1024x768", "-mode " + mode))
     log("x11 payload (mode %s): xtrees.cpio %d MB, Xatw, wmchooser, atwconf, ttpanel, jwm, xdm files" % (mode, os.path.getsize(os.path.join(rel, "xtrees.cpio")) >> 20))

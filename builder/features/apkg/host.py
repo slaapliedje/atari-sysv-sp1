@@ -21,9 +21,9 @@ def run(img, work, log, pkgdir="~/dev/asv-release/dl/apkg", apkg="APKG-0.3.18.pk
         shutil.copy(amixify, os.path.join(pay, "amixify"))
     else:
         build_amixify(work, os.path.join(pay, "amixify"))
-    open(os.path.join(pay, "names"), "w").write("%s %s\n" % (apkgeng, apkg))
+    open(os.path.join(pay, "names"), "w", newline="\n").write("%s %s\n" % (apkgeng, apkg))
     shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), "apkg.allow"), pay)
-    open(os.path.join(pay, "options"), "w").write("amix_base_stub=%s\n" % amix_base_stub)
+    open(os.path.join(pay, "options"), "w", newline="\n").write("amix_base_stub=%s\n" % amix_base_stub)
     log("apkg payload: %s, %s, the hooks, amixify" % (apkgeng, apkg))
 
 

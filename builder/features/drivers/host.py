@@ -31,11 +31,11 @@ def run(img, work, log, usb_bus="", prebuilt=""):
     if prebuilt:
         shutil.copytree(os.path.join(prebuilt, "payload"), pay)
         shutil.copy(os.path.join(prebuilt, "exports"), os.path.join(work, "exports"))
-        open(os.path.join(pay, "usb_bus"), "w").write(usb_bus + "\n")
+        open(os.path.join(pay, "usb_bus"), "w", newline="\n").write(usb_bus + "\n")
         log("loader + modules from %s" % prebuilt)
         return
     build(img.stand.read("unix"), work, pay, log)
-    open(os.path.join(pay, "usb_bus"), "w").write(usb_bus + "\n")
+    open(os.path.join(pay, "usb_bus"), "w", newline="\n").write(usb_bus + "\n")
 
 
 def build(kernel, work, pay, log):

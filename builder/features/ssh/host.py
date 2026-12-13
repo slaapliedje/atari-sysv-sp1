@@ -20,6 +20,6 @@ def run(img, work, log, dropbear="~/dev/asv/dropbear/build/sysv4", port="22"):
     # output back each run; this is the first. One per image, never shared.
     with open(os.path.join(pay, "random-seed"), "wb") as f:
         f.write(os.urandom(64))
-    with open(os.path.join(pay, "options"), "w") as f:
+    with open(os.path.join(pay, "options"), "w", newline="\n") as f:
         f.write("port=%s\n" % port)
     log("ssh: %s from %s, a new random seed" % (" ".join(PROGS), src))
