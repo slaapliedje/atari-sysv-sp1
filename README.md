@@ -26,6 +26,7 @@ Nothing here contains Atari or UniSoft code. You need your own ASV disk image
 | `xview/` | XView 3.2p1.4 (the OPEN LOOK toolkit) with olwm, cmdtool and clock, on top of `xserver-r6` | Sun's OpenLook desktop on the TT |
 | `driver-amix/`, `amix/` | `amx`, a kernel module that runs AMIX (Amiga UNIX) binaries: a `trap #0` gate plus translation of signals, `stat`, termios, errno and the rest of the two ABIs' differences; tools for AMIX's packages and libraries; a build of GNU bash 5.2 | AMIX is the same SVR4 for the 68030, with a larger software collection; and a current bash |
 | `rsync/`, `tools/asvbackup.sh` | rsync 3.4.1 as a static ASV program, run by inetd as a read-only, password-protected daemon; dated, hard-linked snapshots of the whole system on the PC | A backup of the TT that stays in sync |
+| `tos/tram/` | A TOS library for the ATW800/2's transputer links (the FPGA's T425 and the C011 to TRAM slot 1), and `TMANDEL.PRG`, a Mandelbrot zoom drawn by the transputers and the 68030 together | The same links from TOS, and a demo of them |
 | `doc/` | Design notes for the driver and the kernel facts they rest on | |
 
 ## Install

@@ -25,7 +25,7 @@ OPS = dict(rev=0x00, lb=0x01, bsub=0x02, endp=0x03, diff=0x04, add=0x05, gcall=0
            outbyte=0x0E, outword=0x0F, seterr=0x10, resetch=0x12, csub0=0x13, stopp=0x15,
            ladd=0x16, stlb=0x17, sthf=0x18, norm=0x19, ldiv=0x1A, ldpi=0x1B, stlf=0x1C,
            xdble=0x1D, ldpri=0x1E, rem=0x1F, ret=0x20, lend=0x21, ldtimer=0x22,
-           testerr=0x29, testpranal=0x2A, tin=0x2B, div=0x2C, dist=0x2E, disc=0x2F,
+           testerr=0x29, testpranal=0x2A, tin=0x2B, div=0x2C, dist=0x2E, disc=0x2F, lmul=0x31, not_=0x32,
            xor=0x33, bcnt=0x34, lshr=0x35, lshl=0x36, lsum=0x37, lsub=0x38, runp=0x39,
            xword=0x3A, sb=0x3B, gajw=0x3C, savel=0x3D, saveh=0x3E, wcnt=0x3F, shr=0x40,
            shl=0x41, mint=0x42, alt=0x43, altwt=0x44, altend=0x45, and_=0x46, enbt=0x47,
@@ -34,7 +34,7 @@ OPS = dict(rev=0x00, lb=0x01, bsub=0x02, endp=0x03, diff=0x04, add=0x05, gcall=0
            stoperr=0x55, cword=0x56, clrhalterr=0x57, sethalterr=0x58, testhalterr=0x59,
            dup=0x5A, fpstnlsn=0x88, fpldnlsn=0x8E, fptesterr=0x9C, fpldzerosn=0x9F,
            lddevid=0x17C, start=0x1FF)
-OPS['in'] = OPS.pop('in_'); OPS['and'] = OPS.pop('and_'); OPS['or'] = OPS.pop('or_')
+OPS['in'] = OPS.pop('in_'); OPS['not'] = OPS.pop('not_'); OPS['and'] = OPS.pop('and_'); OPS['or'] = OPS.pop('or_')
 
 def encode(fn, v):
     """fn with operand v, prefixed (Transputer Instruction Set, ch. 2)."""
@@ -104,6 +104,8 @@ if __name__ == '__main__':
     code, labels = assemble(src)
     if len(code) > 255:
         sys.exit('%d bytes: a boot program is at most 255' % len(code))
+    if '-s' in args:
+        print('%d bytes' % len(code), file=sys.stderr)
     blob = bytes([len(code)]) + code
     if '-c' in args:
         name = args[args.index('-c') + 1]

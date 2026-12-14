@@ -1,0 +1,203 @@
+; mandel.tas - a Mandelbrot row worker for any 32-bit transputer.
+;
+; Booted from its link 0, it loops for ever:
+;   in:  7 words (little-endian, as the link carries them)
+;        cx0  cy  dx  width  maxiter  dest  spare
+;        cx0, cy and dx are 8.24 fixed point; width is at most 2048.
+;   it computes one row of pixels into its on-chip buffer, then
+;   dest != 0: moves the row to dest (the ATW800's T425 writes the card's
+;              video memory, 0x80600000 up) and sends one byte, 0;
+;   dest == 0: sends the row's width bytes back down link 0.
+;
+; A pixel is 0 inside the set, else (iterations left mod 255) + 1. The
+; host's 68030 code (fixed.c) does exactly the same arithmetic, so every
+; worker draws the same picture.
+;
+; 8.24 fixed point keeps every value in 32 bits: before the escape test
+; |zx|, |zy| < 6.5, so x2 + y2 < 79 < 256 (unsigned). A pixel escapes when
+; x2 + y2 >= 4 ((x2 + y2) >> 26 != 0: shorter than a compare, and the boot
+; program must fit in 255 bytes). Squares and the cross product are taken
+; of the absolute values with lmul (unsigned 64-bit), shifted down by 24,
+; and the sign is put back.
+;
+; Nothing is left on the evaluation stack across a j (a low priority
+; process can be descheduled there).
+;
+; Memory, all on chip: the code from 0x80000070, the row buffer at
+; 0x80000400 (2 KB), the workspace at 0x80000F00.
+;
+; Workspace words:
+;  1 out channel   2 in channel
+;  3 cx0  4 cy  5 dx  6 width  7 maxiter  8 dest  9 spare   (the task)
+; 10 pixels left  11 cx  12 zx  13 zy  14 iterations left  15 buffer ptr
+; 16 |zx|  17 |zy|  18 x2  19 y2  20 sign of zx  21 scratch  22 sign of zy
+; 23 the pixel
+
+	mint
+	stlf			; empty process queues
+	mint
+	sthf
+	mint
+	ldnlp 0x3C0
+	gajw			; Wptr = 0x80000F00
+	mint
+	stl 1			; link 0 out = 0x80000000
+	mint
+	ldnlp 4
+	stl 2			; link 0 in  = 0x80000010
+task:
+	ldlp 3
+	ldl 2
+	ldc 28
+	in			; the task, into words 3..9
+	ldl 6
+	stl 10
+	ldl 3
+	stl 11
+	mint
+	ldnlp 0x100
+	stl 15			; buffer = 0x80000400
+pixel:
+	ldl 11
+	stl 12			; zx = cx
+	ldl 4
+	stl 13			; zy = cy
+	ldl 7
+	stl 14
+iter:
+	ldc 0			; sign mask of zx: 0 or -1
+	ldl 12
+	gt
+	not
+	adc 1
+	stl 20
+	ldl 12			; |zx| = (zx ^ m) - m
+	ldl 20
+	xor
+	ldl 20
+	diff
+	stl 16
+	ldc 0			; the same for zy
+	ldl 13
+	gt
+	not
+	adc 1
+	stl 22
+	ldl 13
+	ldl 22
+	xor
+	ldl 22
+	diff
+	stl 17
+	ldc 0			; x2 = |zx|^2 >> 24
+	ldl 16
+	ldl 16
+	lmul
+	stl 21
+	ldc 8
+	shl
+	ldl 21
+	ldc 24
+	shr
+	or
+	stl 18
+	ldc 0			; y2 = |zy|^2 >> 24
+	ldl 17
+	ldl 17
+	lmul
+	stl 21
+	ldc 8
+	shl
+	ldl 21
+	ldc 24
+	shr
+	or
+	stl 19
+	ldl 18			; escaped when x2 + y2 >= 4.0
+	ldl 19
+	sum
+	ldc 26
+	shr
+	cj cont
+	ldl 14			; the pixel: (left mod 255) + 1
+	ldc 255
+	rem
+	adc 1
+	stl 23
+	j store
+cont:
+	ldc 0			; p = |zx| * |zy| >> 24
+	ldl 16
+	ldl 17
+	lmul
+	stl 21
+	ldc 8
+	shl
+	ldl 21
+	ldc 24
+	shr
+	or
+	ldl 20			; with the sign of zx * zy
+	ldl 22
+	xor
+	stl 20
+	ldl 20
+	xor
+	ldl 20
+	diff
+	ldc 1			; zy = 2p + cy
+	shl
+	ldl 4
+	sum
+	stl 13
+	ldl 18			; zx = x2 - y2 + cx
+	ldl 19
+	diff
+	ldl 11
+	sum
+	stl 12
+	ldl 14
+	adc -1
+	stl 14
+	ldl 14
+	cj inside
+	j iter
+inside:
+	ldc 0
+	stl 23
+store:
+	ldl 23
+	ldl 15
+	sb
+	ldl 15
+	adc 1
+	stl 15
+	ldl 11			; cx += dx
+	ldl 5
+	sum
+	stl 11
+	ldl 10
+	adc -1
+	stl 10
+	ldl 10
+	cj rowdone
+	j pixel
+rowdone:
+	ldl 8
+	cj sendback
+	mint			; move: C = from, B = to, A = length
+	ldnlp 0x100
+	ldl 8
+	ldl 6
+	move
+	ldl 1
+	ldc 0
+	outbyte			; done
+	j task
+sendback:
+	mint
+	ldnlp 0x100
+	ldl 1
+	ldl 6
+	out
+	j task
