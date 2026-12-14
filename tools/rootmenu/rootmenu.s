@@ -20,6 +20,8 @@
 # setboot and BOOTCONF still choose what happens without a key.  Alternate
 # held at power-up skips the disk, as with Atari's loader.  The countdown
 # is the byte at offset 7 (1-9 seconds; 0: no menu, the default at once).
+# Byte 6 set to 1 makes System V the default whatever the preference says:
+# PAK68/3 TOS has no NVRAM and always reports TOS (0x80).
 #
 # Entry, from the ROM: a0 this sector (in _dskbufp, 1 KB), d3 'DMAr', d4
 # the DMAread device, d5 the NVRAM preference, d7 the device ACSI-style.
@@ -35,7 +37,8 @@
 	.text
 start:	bra.s	go			# 0
 	bra.w	rd			# 2: the read routine, where Atari's loader has it
-	.byte	0			# 6
+always:	.byte	0			# 6: 1 = System V is the default whatever
+					#    the preference says (PAK68 TOS: always 0x80)
 tsecs:	.byte	5			# 7: the countdown, seconds
 
 go:	bclr	&2,0x4c5		# no C: from this disk (_drvbits)
@@ -51,6 +54,8 @@ go:	bclr	&2,0x4c5		# no C: from this disk (_drvbits)
 	bne	giveup
 
 	moveq	&'1',%d3		# the choice (d3: saved, and the traps keep it); System V...
+	btst	&0,always(%pc)
+	bne.s	1f
 	move.b	%d5,%d0
 	and.b	&0xf8,%d0
 	beq.s	1f
