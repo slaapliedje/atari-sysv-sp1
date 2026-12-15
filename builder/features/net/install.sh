@@ -17,7 +17,13 @@ cp /tmp/hosts.new $H && chmod 644 $H
 sed -e "s|^/usr/sbin/ifconfig en0 \`uname -n\`.*|/usr/sbin/ifconfig en0 \`uname -n\` netmask $netmask up -trailers|" \
     -e "/^\/usr\/sbin\/route add default/d" /etc/inet/rc.inet.pre-net > /tmp/rc.inet.new
 if [ "$mode" = static ]; then
-	echo "/usr/sbin/route add default $gateway 1" >> /tmp/rc.inet.new
+	# before rc.inet's final exit (appended after it, it never ran)
+	if grep '^exit ' /tmp/rc.inet.new > /dev/null; then
+		sed "/^exit /i\\
+/usr/sbin/route add default $gateway 1" /tmp/rc.inet.new > /tmp/rc.inet.rt && mv /tmp/rc.inet.rt /tmp/rc.inet.new
+	else
+		echo "/usr/sbin/route add default $gateway 1" >> /tmp/rc.inet.new
+	fi
 	echo "nameserver $dns" > /etc/resolv.conf
 fi
 cp /tmp/rc.inet.new /etc/inet/rc.inet && chmod 744 /etc/inet/rc.inet
@@ -37,9 +43,11 @@ if [ "$mode" = dhcp ]; then
 	sh $FEAT/payload/dhcpc/install.sh /dev/en0 || exit 1
 fi
 rm -f /tmp/hosts.new /tmp/rc.inet.new /tmp/login.new
-# netcard: at every boot, the card that answers (DaynaPORT, Riebl or
-# NetUSBee) gets strcf and rc.inet made from these masters; with none the
-# network runs on loopback only and the console says so
+# netcard: at every boot, every card that answers (NetUSBee, DaynaPORT,
+# Riebl) is brought up: strcf and rc.inet are made from these masters,
+# the main card with the node's address, the others with DHCP leases of
+# their own; with none the network runs on loopback only and the console
+# says so
 S=/etc/inet/strcf
 [ -f /etc/inet/strcf.net ] || cp $S /etc/inet/strcf.net || exit 1
 cp /etc/inet/rc.inet /etc/inet/rc.inet.net || exit 1
@@ -57,5 +65,6 @@ touch $STATE/reboot
 echo "--- $H"; cat $H; echo "--- nodename: `cat /etc/nodename`"
 # (the 1992 grep has no \| alternation: egrep)
 egrep 'ifconfig en0|route add' /etc/inet/rc.inet
+[ "$mode" = static ] && { tail -3 /etc/inet/rc.inet | grep 'route add default' > /dev/null || { echo "rc.inet: the default route is not before the exit"; exit 1; }; }
 grep 'ifconfig en0 .*netmask' /etc/inet/rc.inet > /dev/null || { echo "rc.inet: the ifconfig line was not rewritten"; exit 1; }
 exit 0

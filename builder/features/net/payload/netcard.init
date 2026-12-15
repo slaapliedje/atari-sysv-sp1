@@ -1,25 +1,35 @@
 #!/sbin/sh
-# /etc/init.d/netcard - which network card answers, and the network set up
-# for it (sp1 builder, net feature; the boot-time half of the release
-# card's sp1hw).  Runs at every boot as /etc/rc2.d/S06netcard: after S02dlm
-# has registered the modules, before dhcpc (S68) and inet (S69).
+# /etc/init.d/netcard - the network cards that answer, and the network set
+# up for all of them (sp1 builder, net feature).  Runs at every boot as
+# /etc/rc2.d/S06netcard: after S02dlm has registered the modules, before
+# dhcpc (S68) and inet (S69).
 #
-# The cards, in this order: the DaynaPORT (dp module, /dev/en0 c 63 41),
-# a Riebl/Lance (the stock la driver, /dev/en0 c 63 5, when the loader
-# found it), the NetUSBee (nu module, /dev/nu0).  A module loads only where
-# its card answers.  The first one there is used: /etc/inet/strcf and
-# rc.inet are made from their masters (strcf.net, rc.inet.net) for it and
-# dhcpc is pointed at it.  With none, the network runs on loopback only
-# and the console says so, instead of slink failing (which would unlink
-# loopback too) and ifconfig complaining about en0.
+# The cards: the NetUSBee (nu module, /dev/nu0), the DaynaPORT (dp
+# module, /dev/en0 c 63 41) and a Riebl/Lance (the stock la driver,
+# /dev/en0 c 63 5, when the loader found it; only without a DaynaPORT,
+# as both are en0).  A module loads only where its card answers.  Every
+# card there is brought up:
+#   - the main card has the node's name and address (rc.inet's
+#     "ifconfig IF `uname -n`"), the default route and, in DHCP mode,
+#     dhcpc's lease (S68/S71).  In DHCP mode it is the first card that
+#     gets a lease, in the order NetUSBee, DaynaPORT, Riebl; with a
+#     static address, the first card there in that order.
+#   - each other card asks DHCP for an address of its own (dhcpc -n) and
+#     is brought up with it, without a default route.  One with no lease
+#     stays down (a DaynaPORT whose WiFi has not joined, a cable out).
+# With none, the network runs on loopback only and the console says so,
+# instead of slink failing (which would unlink loopback too).
 #
-# /etc/inet/netcard.conf: auto (the default), dp, la or nu for that card,
-# or static to leave strcf and rc.inet as they are.  /etc/inet/netcard
-# says what was chosen.
+# /etc/inet/netcard.conf: auto (the default); a list of cards (nu, dp,
+# la) to use only those, in that order of choice for the main one; or
+# static to leave strcf and rc.inet as they are.  /etc/inet/netcard says
+# what was chosen, a line a card: NAME INTERFACE main, or NAME INTERFACE
+# ADDRESS NETMASK.
 PATH=/sbin:/usr/sbin:/usr/bin:/etc; export PATH
 [ "$1" = start ] || exit 0
 umask 022
 D=/etc/inet
+T=/tmp/netcard.$$
 say() { echo "netcard: $*" > /dev/console; }
 [ -f $D/strcf.net -a -f $D/rc.inet.net ] || { say "no $D/strcf.net or rc.inet.net: left as it is"; exit 0; }
 devs=`prtconf 2>/dev/null | awk 'NF == 1 && $1 ~ /^[A-Z]+$/ { print $1 }'`
@@ -32,44 +42,125 @@ present() {
 		{ /sbin/modadmin -Q $1 || /sbin/modadmin -l $1; } > /dev/null 2>&1 ;;
 	esac
 }
-mode=`cat $D/netcard.conf 2>/dev/null`
-case "$mode" in
-static)	echo static > $D/netcard; exit 0 ;;
-dp|la|nu) net=$mode ;;
-*)	net=none
-	for c in dp la nu
+ifof() { case $1 in nu) echo nu0;; *) echo en0;; esac; }
+nameof() { case $1 in nu) echo NetUSBee;; dp) echo DaynaPORT;; la) echo Riebl;; esac; }
+# /dev/en0 is the DaynaPORT's (c 63 41) or the Riebl's (c 63 5)
+en0for() {
+	case $1 in dp) n=41;; la) n=5;; *) return 0;; esac
+	cur=`ls -l /dev/en0 2>/dev/null | awk '{print $5 $6}'`
+	[ "$cur" = "63,$n" ] || { rm -f /dev/en0; mknod /dev/en0 c 63 $n; chmod 644 /dev/en0; }
+}
+# a lease for card $1, nothing written: "ADDRESS NETMASK", or nothing.
+# dhcpc talks DLPI to the driver, so this must run before slink.
+lease() {
+	[ -x /usr/local/bin/dhcpc ] || return 0
+	en0for $1
+	set -- `/usr/local/bin/dhcpc -n -t 15 /dev/\`ifof $1\` 2>/dev/null`
+	la_a= la_m=
+	while [ $# -ge 2 ]
 	do
-		if present $c; then net=$c; break; fi
-	done ;;
+		case $1 in address) la_a=$2;; netmask) la_m=$2;; esac
+		shift
+	done
+	[ -n "$la_a" -a -n "$la_m" ] && echo "$la_a $la_m"
+	return 0
+}
+
+conf=`cat $D/netcard.conf 2>/dev/null`
+case "$conf" in
+static)	echo static > $D/netcard; exit 0 ;;
+""|auto) want="nu dp la" ;;
+*)	want=$conf ;;
 esac
-echo $net > $D/netcard
-if [ $net = none ]
-then
-	# the card's line out of strcf (loopback stays), its ifconfig and the
-	# default route out of rc.inet, dhcpc idle
-	sed "s|^\([ 	]*\)cenet ip |\1# cenet ip |" $D/strcf.net > /tmp/strcf.$$
-	sed "s|^/usr/sbin/ifconfig en0 |#&|; s|^/usr/sbin/ifconfig nu0 |#&|; s|^/usr/sbin/route add default|#&|" $D/rc.inet.net > /tmp/rc.inet.$$
-	rm -f $D/dhcpc.dev
-	name="no supported network device detected (DaynaPORT, Riebl or NetUSBee): network on loopback only"
-else
-	case $net in
-	dp)	if=en0; node=41; name="DaynaPORT (en0)" ;;
-	la)	if=en0; node=5; name="Riebl (en0)" ;;
-	nu)	if=nu0; node=; name="NetUSBee (nu0)" ;;
+cards=
+for c in $want
+do
+	case $c in
+	nu|dp|la) ;;
+	*) say "netcard.conf: no card \"$c\" (nu, dp or la)"; continue ;;
 	esac
-	if [ -n "$node" ]
-	then
-		cur=`ls -l /dev/en0 2>/dev/null | awk '{print $5 $6}'`
-		[ "$cur" = "63,$node" ] || { rm -f /dev/en0; mknod /dev/en0 c 63 $node; chmod 644 /dev/en0; }
-	fi
-	dev=`echo $if | sed 's/0$//'`
-	sed "s|^\([ 	]*\)cenet ip /dev/[a-z]* [a-z]* 0|\1cenet ip /dev/$dev $dev 0|" $D/strcf.net > /tmp/strcf.$$
-	sed "s|ifconfig en0 |ifconfig $if |; s|ifconfig nu0 |ifconfig $if |" $D/rc.inet.net > /tmp/rc.inet.$$
-	[ -f $D/dhcpc.mode ] && echo /dev/$if > $D/dhcpc.dev
+	# the DaynaPORT and a Riebl are both en0: the first of them only
+	case " $cards " in *" dp "*|*" la "*) [ $c = nu ] || continue ;; esac
+	present $c && cards="$cards $c"
+done
+
+# the main card: in DHCP mode the first with a lease, else the first there
+main=
+if [ -f $D/dhcpc.mode ]
+then
+	for c in $cards
+	do
+		[ -n "`lease $c`" ] && { main=$c; break; }
+	done
 fi
-cmp -s /tmp/strcf.$$ $D/strcf || cp /tmp/strcf.$$ $D/strcf
-cmp -s /tmp/rc.inet.$$ $D/rc.inet || cp /tmp/rc.inet.$$ $D/rc.inet
-chmod 644 $D/strcf; chmod 744 $D/rc.inet
-rm -f /tmp/strcf.$$ /tmp/rc.inet.$$
-say "$name"
+if [ -z "$main" ]
+then
+	for c in $cards; do main=$c; break; done
+fi
+
+if [ -z "$main" ]
+then
+	# no card: its line out of strcf (loopback stays), its ifconfig and
+	# the default route out of rc.inet, dhcpc idle
+	echo none > $D/netcard
+	sed "s|^\([ 	]*\)cenet ip |\1# cenet ip |" $D/strcf.net > $T.strcf
+	sed "s|^/usr/sbin/ifconfig en0 |#&|; s|^/usr/sbin/ifconfig nu0 |#&|; s|^/usr/sbin/route add default|#&|" $D/rc.inet.net > $T.rc
+	rm -f $D/dhcpc.dev
+	say "no supported network device detected (NetUSBee, DaynaPORT or Riebl): network on loopback only"
+else
+	mif=`ifof $main`
+	echo "$main $mif main" > $T.cards
+	said="`nameof $main` ($mif)"
+	up=$main
+	for c in $cards
+	do
+		[ $c = $main ] && continue
+		l=`lease $c`
+		if [ -n "$l" ]
+		then
+			set -- $l
+			echo "$c `ifof $c` $1 $2" >> $T.cards
+			said="$said, `nameof $c` (`ifof $c` $1)"
+			up="$up $c"
+		else
+			say "`nameof $c` (`ifof $c`): there, but no DHCP answer: left down"
+		fi
+	done
+	en0for $main
+	cp $T.cards $D/netcard
+	# strcf: one cenet line for every card that comes up, the main first
+	: > $T.cenet
+	for c in $up
+	do
+		d=`ifof $c | sed 's/0$//'`
+		echo "	cenet ip /dev/$d $d 0" >> $T.cenet
+	done
+	# (the 1992 awk has no ARGV: the file is told by its name)
+	awk 'FILENAME == "'$T.cenet'" { c[++n] = $0; next }
+	     /^[ 	]*cenet ip \/dev\/[a-z]* [a-z]* 0/ { if (done == 0) for (i = 1; i <= n; i++) print c[i]; done = 1; next }
+	     { print }' $T.cenet $D/strcf.net > $T.strcf
+	# rc.inet: the main card has the node's line (and the default
+	# route); the others' ifconfig lines go just before the final exit
+	: > $T.if
+	while read c i a m
+	do
+		[ "$a" = main ] || echo "/usr/sbin/ifconfig $i $a netmask $m up -trailers" >> $T.if
+	done < $T.cards
+	sed "s|ifconfig en0 |ifconfig $mif |; s|ifconfig nu0 |ifconfig $mif |" $D/rc.inet.net > $T.rc0
+	awk 'FILENAME == "'$T.if'" { x[++n] = $0; next }
+	     /^exit / { if (done == 0) for (i = 1; i <= n; i++) print x[i]; done = 1 }
+	     { print }' $T.if $T.rc0 > $T.rc
+	[ -f $D/dhcpc.mode ] && echo /dev/$mif > $D/dhcpc.dev
+	say "$said"
+fi
+# never put an empty or cut-short file in place of a working one
+if grep '^[ 	]*loopback ip' $T.strcf > /dev/null && grep '^exit ' $T.rc > /dev/null
+then
+	cmp -s $T.strcf $D/strcf || cp $T.strcf $D/strcf
+	cmp -s $T.rc $D/rc.inet || cp $T.rc $D/rc.inet
+else
+	say "could not make strcf and rc.inet: they are left as they were"
+fi
+chmod 644 $D/strcf $D/netcard; chmod 744 $D/rc.inet
+rm -f $T.strcf $T.rc $T.rc0 $T.cards $T.cenet $T.if
 exit 0
