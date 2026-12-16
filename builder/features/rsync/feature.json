@@ -1,0 +1,21 @@
+{
+  "title": "rsync",
+  "description": "rsync 3.4.1 (sp1/rsync), a static program in /usr/local/bin: copies files to and from other machines, over rsync:// or through ssh, sending only what changed. OpenUA's ua-getdata uses it. Not set up as a daemon (sp1/rsync/install.sh does that, for backups to a PC).",
+  "requires": [
+    "net"
+  ],
+  "host": "host.py",
+  "guest": "install.sh",
+  "options": {
+    "rsync": "~/dev/asv/sp1/rsync/work/rsync"
+  },
+  "advanced": [
+    "rsync"
+  ],
+  "labels": {
+    "rsync": "rsync build"
+  },
+  "bundle": {
+    "rsync": "rsync"
+  }
+}

@@ -49,6 +49,7 @@ LICENSES = {
     "dlm.txt": os.path.join(SP1, "dlm", "upstream", "LICENSE"),
     "driver-nu.txt": os.path.join(SP1, "driver-nu", "LICENSE.ashnazag"),
     "dropbear.txt": os.path.join(DROPBEAR, "LICENSE.dropbear"),
+    "rsync.txt": os.path.join(SP1, "rsync", "work", "rsync-3.4.1", "COPYING"),
     "x11r6.3.txt": os.path.expanduser("~/dev/asv/x11r63/xc/LABEL"),
     "x11r6.3-amix.txt": os.path.expanduser("~/dev/asv/x11r63/x11r6.3-amix/LICENSE"),
     "xview-openlook.txt": os.path.expanduser("~/dev/asv/xview/xview-3.2p1.4/LEGAL_NOTICE"),
@@ -165,6 +166,9 @@ def main():
     apkg_opts = json.load(open(os.path.join(HERE, "features", "apkg", "feature.json")))["options"]
     for k in ("apkg", "apkgeng"):
         shutil.copy(os.path.join(REL, "dl", "apkg", apkg_opts[k]), os.path.join(B, "apkg"))
+    # rsync: sp1/rsync/build.sh's static program
+    os.makedirs(os.path.join(B, "rsync"))
+    shutil.copy(os.path.join(SP1, "rsync", "work", "rsync"), os.path.join(B, "rsync", "rsync"))
     # ssh: Dropbear's build
     os.makedirs(os.path.join(B, "ssh"))
     for p in feature_module("ssh").PROGS:
