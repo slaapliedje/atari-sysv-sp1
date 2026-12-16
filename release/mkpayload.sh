@@ -32,10 +32,10 @@ mkdir -p "$p/sp1/amix"; cp "$sp1/amix/apkg-setup.sh" "$sp1/amix/amixify.c" "$sp1
 # ATW800/2's video memory (the image's default, safe everywhere), .la the
 # stock probe address (sp1hw installs it on a TT without the card, so a
 # Riebl card is found)
-egrep -v '^(DP|NU|TLK)[ 	]' "$REL/edt/edt_data.new" | sed 's/0xfec0fff0/0x0080fff0/; s/0xfec10000/0x00810000/' > "$p/edt/edt_data.atw"
-egrep -v '^(DP|NU|TLK)[ 	]' "$REL/edt/edt_data.new" | sed 's/0x0080fff0/0xfec0fff0/; s/0x00810000/0xfec10000/' > "$p/edt/edt_data.la"
+egrep -v '^(DP|NU|TLK)[ 	]' "$REL/edt/edt_data.new" | sed 's/0xfec0fff0/0x00d0fff0/; s/0x0080fff0/0x00d0fff0/; s/0xfec10000/0x00d10000/; s/0x00810000/0x00d10000/' > "$p/edt/edt_data.atw"
+egrep -v '^(DP|NU|TLK)[ 	]' "$REL/edt/edt_data.new" | sed 's/0x0080fff0/0xfec0fff0/; s/0x00d0fff0/0xfec0fff0/; s/0x00810000/0xfec10000/; s/0x00d10000/0xfec10000/' > "$p/edt/edt_data.la"
 grep -q 0xfec0fff0 "$p/edt/edt_data.la" || { echo "edt_data.la: no LA row" >&2; exit 1; }
-grep -q 0x0080fff0 "$p/edt/edt_data.atw" || { echo "edt_data.atw: LA row not moved" >&2; exit 1; }
+grep -q 0x00d0fff0 "$p/edt/edt_data.atw" || { echo "edt_data.atw: LA row not moved" >&2; exit 1; }
 ! egrep -q '^(DP|NU|TLK)[ 	]' "$p/edt/edt_data.atw" "$p/edt/edt_data.la" || { echo "edt_data: a module driver's row" >&2; exit 1; }
 cp "$here/stage1.sh" "$here/stage2.sh" "$here/cleanup.sh" "$here/vtoc-2g.dat" "$here/manx-profile" "$p/"
 # what the stock image had, to put back

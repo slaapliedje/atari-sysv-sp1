@@ -1,0 +1,12 @@
+*ident	"pcfs 0.1 - read-only FAT12/16/32 (the TOS side of a disk)"
+*
+* PCFS - a filesystem type, as s5 and bfs: cunix gives it a vfssw row
+* named by pcname and calls pcinit() at boot.
+*
+*FLAG	PREFIX	MAJOR	#DEV	DEPENDENCIES/VARIABLES
+oxj	pc
+				pcname(%15c)= {NAMEPC}
+
+$$$
+
+NAMEPC = "pcfs"

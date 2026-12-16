@@ -380,13 +380,16 @@ show(const struct lease *l)
 	printf(" server %s lease %lus\n", ip(l->server), l->secs);
 }
 
-/* hosts.net: the node's line gets the new address, its aliases kept */
+/* hosts.net: the node's line gets the new address, its aliases kept; the
+ * router is listed as "gateway" (any older gateway line goes), so that
+ * telnetd and rlogind name a connection through it without asking DNS,
+ * which under Hatari's slirp never answers for 10.0.2.2 */
 static int
 writehosts(const struct lease *l)
 {
 	char tmp[128], line[512], word[128];
 	FILE *in, *out;
-	int done = 0;
+	int done = 0, gw = l->router[0] | l->router[1] | l->router[2] | l->router[3];
 
 	sprintf(tmp, "%s.dhcp", HOSTS);
 	if ((in = fopen(HOSTS, "r")) == (FILE *)0) {
@@ -409,11 +412,17 @@ writehosts(const struct lease *l)
 			while (*rest && *rest != ' ' && *rest != '\t') rest++;
 			fprintf(out, "%s%s", ip(l->addr), rest);
 			done = 1;
-		} else
+		} else if (gw && line[0] != '#' &&
+		    sscanf(line, "%127s %127s", word, word) == 2 &&
+		    strcmp(word, "gateway") == 0)
+			;			/* replaced below */
+		else
 			fputs(line, out);
 	}
 	if (!done)
 		fprintf(out, "%s\t%s\n", ip(l->addr), node);
+	if (gw)
+		fprintf(out, "%s\tgateway\n", ip(l->router));
 	fclose(in);
 	if (fclose(out) != 0 || rename(tmp, HOSTS) < 0) {
 		perror(HOSTS);

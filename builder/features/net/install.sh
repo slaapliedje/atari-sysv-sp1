@@ -18,8 +18,15 @@ if [ -n "$oldname" -a "$oldname" != "$hostname" ]; then
 	grep -v "[ 	]$oldname\$" /tmp/hosts.old > /tmp/hosts.new; mv /tmp/hosts.new /tmp/hosts.old
 fi
 grep -v "[ 	]gateway\$" /tmp/hosts.old > /tmp/hosts.new; mv /tmp/hosts.new /tmp/hosts.old
-grep -v "	$hostname\$" /tmp/hosts.old | grep -v "^$ip	" > /tmp/hosts.new
-echo "$ip	$hostname" >> /tmp/hosts.new
+# a fixed address gets the node's line now; with DHCP, dhcpc writes it
+# (and the router's "gateway" line) at each boot
+if [ -n "$ip" ]; then
+	grep -v "[ 	]$hostname\$" /tmp/hosts.old | grep -v "^$ip	" > /tmp/hosts.new
+	echo "$ip	$hostname" >> /tmp/hosts.new
+	[ -n "$gateway" ] && echo "$gateway	gateway" >> /tmp/hosts.new
+else
+	grep -v "[ 	]$hostname\$" /tmp/hosts.old > /tmp/hosts.new
+fi
 cp /tmp/hosts.new $H && chmod 644 $H
 # rc.inet: the netmask on the ifconfig line; the default route in static mode
 [ -f /etc/inet/rc.inet.pre-net ] || cp /etc/inet/rc.inet /etc/inet/rc.inet.pre-net

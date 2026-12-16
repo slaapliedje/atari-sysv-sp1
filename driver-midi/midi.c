@@ -231,6 +231,29 @@ midistart()
 	return 0;
 }
 
+#ifdef MIDI_MODULE
+/*
+ * Giving the ACIA line back to the keyboard driver alone (see snd.c): the
+ * line's piece of the kernel's MFP code, vector64 + 30 * line, holds the
+ * argument and the handler's address that mfp_intrreq() wrote; what was
+ * there before - ikbdint at the same level - is kept and put back when
+ * the module unloads.
+ */
+extern char vector64[];
+static unsigned short midi_stub[4];
+
+#define	MFP_STUB(line)	((unsigned short *)(vector64 + 30 * (line)))
+
+static void
+midi_stub_save()
+{
+	unsigned short *p = MFP_STUB(ACIA_LINE);
+
+	midi_stub[0] = p[7]; midi_stub[1] = p[8];
+	midi_stub[2] = p[10]; midi_stub[3] = p[11];
+}
+#endif
+
 /* ARGSUSED */
 int
 midiopen(devp, flag, otyp, crp)
@@ -258,6 +281,9 @@ midiopen(devp, flag, otyp, crp)
 	if (ACIA_CTRL & S_RDRF)
 		b = ACIA_DATA;
 	if (!midi.hooked) {
+#ifdef MIDI_MODULE
+		midi_stub_save();
+#endif
 		mfp_intrreq(ACIA_LINE, 0, midiint, 0, 1, 0, ACIA_IPL);
 		midi.hooked = 1;
 	}
@@ -373,10 +399,9 @@ midiioctl(dev, cmd, arg, mode, crp, rvalp)
 /*
  * midi as a loadable module (sp1 dlm/): a character driver on external
  * major 44, registered at boot with `modadmin -r cdev midi 44`; the first
- * open of /dev/midi or /dev/midit loads it.  Until that open has taken
- * the shared ACIA line over the module may be unloaded; after, it stays
- * (the kernel has no call that gives an MFP line's handler back), and
- * removing it takes a reboot.  Built by driver-midi/mkmod.sh; the static
+ * open of /dev/midi or /dev/midit loads it.  It unloads when the device
+ * is closed: the shared ACIA line goes back to the keyboard driver's
+ * handler alone (midi_stub_save above).  Built by driver-midi/mkmod.sh; the static
  * driver is the same file without MIDI_MODULE.
  */
 #include <sys/conf.h>
@@ -404,6 +429,23 @@ midi_load()
 static int
 midi_unload()
 {
-	return (midi.open || midi.hooked) ? EBUSY : 0;
+	int s;
+
+	if (midi.open)
+		return EBUSY;
+	s = spl6();
+	ACIA_CTRL = CR_IDLE;
+	if (midi.hooked) {
+		unsigned short *p = MFP_STUB(ACIA_LINE);
+
+		p[7] = midi_stub[0]; p[8] = midi_stub[1];
+		p[10] = midi_stub[2]; p[11] = midi_stub[3];
+		midi.hooked = 0;
+	}
+	splx(s);
+	/* midi_tick's last timeout runs out, and the 68030's instruction
+	 * cache lets go of the old piece of code, before midiint goes */
+	delay(3);
+	return 0;
 }
 #endif	/* MIDI_MODULE */

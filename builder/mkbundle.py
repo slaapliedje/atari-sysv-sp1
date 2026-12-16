@@ -166,6 +166,10 @@ def main():
     apkg_opts = json.load(open(os.path.join(HERE, "features", "apkg", "feature.json")))["options"]
     for k in ("apkg", "apkgeng"):
         shutil.copy(os.path.join(REL, "dl", "apkg", apkg_opts[k]), os.path.join(B, "apkg"))
+    # pcfs: sp1/driver-pcfs/build.sh's kernel object and mount command
+    os.makedirs(os.path.join(B, "pcfs"))
+    for f in feature_module("pcfs").FILES:
+        shutil.copy(os.path.join(SP1, "driver-pcfs", f), os.path.join(B, "pcfs", f))
     # rsync: sp1/rsync/build.sh's static program
     os.makedirs(os.path.join(B, "rsync"))
     shutil.copy(os.path.join(SP1, "rsync", "work", "rsync"), os.path.join(B, "rsync", "rsync"))

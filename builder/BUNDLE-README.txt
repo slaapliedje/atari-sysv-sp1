@@ -20,8 +20,9 @@ What you need
 2. A stock ASV disk image to start from. The 1.1-06 images at
      http://osarchive.ftp.sh/os/asv/diskimages/  (http only)
    work: asv-vanilla-runtime.img.lz is the smallest. The patcher reads the
-   .lz file directly, and it never changes the image you start from; it
-   always writes a new one.
+   .lz file directly (a .tar.lz too: it takes the disk image out of it),
+   and it never changes the image you start from; it always writes a new
+   one.
 
 3. An internet connection, if you pick AMIX programs or anything that
    needs them (SSH, apkg, Motif, CDE). AMIX's libraries are Commodore's, so

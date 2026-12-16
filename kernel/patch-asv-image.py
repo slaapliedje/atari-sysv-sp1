@@ -17,7 +17,8 @@ Applies, to EVERY kernel and kernel object on the image:
     0xFEC0FFF0 / 0xFEC10000, which on a TT is inside the ATW800/2's video
     memory. Video RAM reads back, so the kernel "finds" an ethernet card that
     is really the framebuffer and hangs in lainit. The probe is moved to
-    0x0080FFF0 (unpopulated ST-RAM: bus-errors on real hardware).
+    0x00D0FFF0 (past the most ST-RAM a TT takes, 10 MB, and below the ROM:
+    a bus error on real hardware; 0x0080FFF0, used before, is RAM with 10 MB).
 
 The image is patched IN PLACE; keep a copy. Tested against Richard's image
 (md5 54a30c77cf845284908258bea14e5673); other images are patched only where
@@ -55,10 +56,10 @@ def main():
         k = 0
         for x in re.finditer(rb'LA\s+-\s+0\s+0xfec0fff0(\s+-\s+)0xfec10000', m):
             s, e = x.start(), x.end()
-            new = m[s:e].replace(b'0xfec0fff0', b'0x0080fff0').replace(b'0xfec10000', b'0x00810000')
+            new = m[s:e].replace(b'0xfec0fff0', b'0x00d0fff0').replace(b'0xfec10000', b'0x00d10000')
             m[s:e] = new
             k += 1
-            print('edt_data LA line at 0x%x moved to 0x0080fff0' % s)
+            print('edt_data LA line at 0x%x moved to 0x00d0fff0' % s)
         print('%d edt_data line(s) patched' % k)
     m.flush()
 

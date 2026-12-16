@@ -95,6 +95,28 @@ def resolve(features, picked):
 
 
 
+def untar(path):
+    """If the unpacked base is a tar archive (asv-richard.tar.lz and the
+    like), put the disk image in it - its biggest file - in the archive's
+    place. Returns a line for the log, or None when it is no tar."""
+    import tarfile
+    with open(path, "rb") as f:
+        f.seek(257)
+        if f.read(5) != b"ustar":
+            return None
+    with tarfile.open(path) as t:
+        files = [m for m in t if m.isfile()]
+        if not files:
+            sys.exit("%s: a tar archive with no files in it" % path)
+        m = max(files, key=lambda x: x.size)
+        if m.size < (16 << 20):
+            sys.exit("%s: a tar archive, but nothing in it is big enough to be a disk image" % path)
+        with t.extractfile(m) as src, open(path + ".img", "wb") as dst:
+            shutil.copyfileobj(src, dst, 1 << 20)
+    os.replace(path + ".img", path)
+    return "the base is a tar archive: using %s from it (%d MB)" % (m.name, m.size >> 20)
+
+
 def lunzip(src, dst):
     """Unpack an lzip file (osarchive's .img.lz) with Python's lzma module, so a
     user needs no lzip program. Member = 'LZIP', version, dict-size byte, a raw
@@ -267,6 +289,9 @@ def main():
         log(lunzip(a.base, a.out))
     else:
         shutil.copyfile(a.base, a.out)
+    t = untar(a.out)
+    if t:
+        log(t)
     img = asvlib.Image(a.out)
     log("image:", img.describe())
     log("features:", ", ".join(order) or "(none)")

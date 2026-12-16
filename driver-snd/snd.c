@@ -76,6 +76,7 @@ int snddevflag = 0;			/* new-style (DDI) entry points */
 /* the ST MFP (Atari Compendium, MC68901): Timer A counts DMA frame ends */
 #define MFP(o)		(*(volatile unsigned char *)(0xFFFFFA00UL + (o)))
 #define M_IERA		0x07
+#define M_IPRA		0x0B
 #define M_ISRA		0x0F
 #define M_IMRA		0x13
 #define M_TACR		0x19
@@ -327,6 +328,48 @@ sndinit()
 	return 0;
 }
 
+#ifdef SND_MODULE
+/*
+ * Giving an MFP line back.  The kernel has no call for it, but what
+ * mfp_intrreq() does can be undone: each line has a 30-byte piece of code
+ * (vector64, then one every 30 bytes; the second MFP's follow at +480)
+ * that pushes an argument - the software level in its top bits - loads
+ * the handler's address and jumps to generic_intr.  mfp_intrreq() writes
+ * those two values into the code and, through flipsplmfp(), lets the line
+ * through at the spl levels below its own.  So: keep the two values as
+ * they were before taking the line, and on unload put them back and take
+ * the line out of the spl masks again.
+ */
+extern char vector64[];
+extern int flipsplmfp();
+static unsigned short snd_stub[4];
+static int snd_dlmring;
+
+#define	MFP_STUB(line)	((unsigned short *)(vector64 + 30 * (line)))
+
+static void
+mfp_stub_save(line, w)
+	int line;
+	unsigned short *w;
+{
+	unsigned short *p = MFP_STUB(line);
+
+	w[0] = p[7]; w[1] = p[8];	/* the argument and level */
+	w[2] = p[10]; w[3] = p[11];	/* the handler */
+}
+
+static void
+mfp_stub_restore(line, w)
+	int line;
+	unsigned short *w;
+{
+	unsigned short *p = MFP_STUB(line);
+
+	p[7] = w[0]; p[8] = w[1];
+	p[10] = w[2]; p[11] = w[3];
+}
+#endif
+
 /* at boot, after memory is set up: the ring, while ST-RAM is still free */
 int
 sndstart()
@@ -337,6 +380,7 @@ sndstart()
 	extern caddr_t dlm_stram_take();
 
 	snd.ring = dlm_stram_take(RING);
+	snd_dlmring = snd.ring != 0;
 	if (snd.ring == 0)
 #endif
 	snd.ring = iomem_alloc(RING, ST_RAM);
@@ -350,8 +394,12 @@ sndstart()
 		snd.ring = 0;
 	}
 	/* the DMA frame interrupt: ST MFP Timer A, at software level 2 */
-	if (snd.ring)
+	if (snd.ring) {
+#ifdef SND_MODULE
+		mfp_stub_save(TA_LINE, snd_stub);
+#endif
 		mfp_intrreq(TA_LINE, 0, sndintr, 0, 1, 0, TA_IPL);
+	}
 	return 0;
 }
 
@@ -545,8 +593,8 @@ sndioctl(dev, cmd, arg, mode, crp, rvalp)
  * major 43.  /etc/init.d/dlm loads it at boot (/etc/conf/mod_load), so
  * its ring comes out of ST-RAM while that is still free, as the static
  * driver's sndstart takes it; the major is registered too, so an open
- * loads it if it is not in.  Once loaded it stays: the kernel has no call
- * that gives an MFP line's handler back, so removing it takes a reboot.
+ * loads it if it is not in.  It unloads when /dev/audio is closed: the
+ * Timer A line and the ring are given back (mfp_stub_restore above).
  * Built by driver-snd/mkmod.sh; the static driver is the same file
  * without SND_MODULE.
  */
@@ -575,6 +623,36 @@ snd_load()
 static int
 snd_unload()
 {
-	return EBUSY;			/* the MFP line stays ours */
+	extern void dlm_stram_give(), iomem_free();
+	int t;
+
+	if (snd.open)
+		return EBUSY;
+	t = splhi();
+	REG(R_CTRL) = 0;
+	MFP(M_TACR) = 0;
+	if (snd.ring) {
+		MFP(M_IERA) &= ~TA_BIT;
+		MFP(M_IMRA) &= ~TA_BIT;
+		MFP(M_IPRA) = (unsigned char)~TA_BIT;
+		MFP(M_ISRA) = (unsigned char)~TA_BIT;
+		mfp_stub_restore(TA_LINE, snd_stub);
+		flipsplmfp(0, TA_LINE, TA_IPL, 0);
+	}
+	splx(t);
+	if (snd.tid)
+		untimeout(snd.tid);
+	snd.tid = 0;
+	/* the 68030 may still hold the old piece of code in its instruction
+	 * cache: two ticks of other code push it out before sndintr goes */
+	delay(2);
+	if (snd.ring) {
+		if (snd_dlmring)
+			dlm_stram_give(snd.ring);
+		else
+			iomem_free(snd.ring, RING);
+		snd.ring = 0;
+	}
+	return 0;
 }
 #endif	/* SND_MODULE */

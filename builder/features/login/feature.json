@@ -1,0 +1,38 @@
+{
+  "title": "Login: X or text, and a serial terminal",
+  "description": "Where the system ends up after booting. start=x (the images' default) is run level 4: the X login screen (xdm). start=text is run level 2: the plain Console login, no X until you start it; right for a TT with no monitor X can use. serial puts a login on one of the TT's serial ports as well (ttymon in /etc/inittab), for a terminal or a PC's terminal program on a null-modem cable, 8 data bits, no parity: a way in when the screen and the network are not working. The ports by their names on the TT's back: modem1 is /dev/term/m1, modem2 m2, serial1 s1, serial2 s2. The boot loader's own messages always go to modem1 at 9600.",
+  "requires": [],
+  "boot": "any",
+  "host": "host.py",
+  "guest": "install.sh",
+  "options": {
+    "start": "x",
+    "serial": "off",
+    "speed": "9600"
+  },
+  "choices": {
+    "start": [
+      "x",
+      "text"
+    ],
+    "serial": [
+      "off",
+      "modem1",
+      "modem2",
+      "serial1",
+      "serial2"
+    ],
+    "speed": [
+      "9600",
+      "19200",
+      "4800",
+      "2400",
+      "1200"
+    ]
+  },
+  "labels": {
+    "start": "After booting (x: X login screen; text: console login)",
+    "serial": "Login on a serial port",
+    "speed": "Serial speed"
+  }
+}
