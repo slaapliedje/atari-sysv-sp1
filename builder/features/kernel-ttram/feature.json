@@ -1,6 +1,6 @@
 {
   "title": "Kernel: all the TT-RAM",
-  "description": "Lifts the ~128 MB ceiling: the per-page structures move from ST-RAM to TT-RAM (sp1/kernel/patch-ttram.py) in /boot/KERNEL, /stand/unix and the loader's mini kernel, and the TT-RAM probe limit in /boot/PLATFORM is set. Needed for a TT with 256 MB. Choose the size the board really has: on a 128 MB board the 256 MB setting can find memory that is not there (160-170 MB) and hang.",
+  "description": "Lifts the ~128 MB ceiling: the per-page structures move from ST-RAM to TT-RAM (sp1/kernel/patch-ttram.py) in /boot/KERNEL, /stand/unix and the loader's mini kernel, and the TT-RAM probe limit in /boot/PLATFORM is set. Needed for a TT with 256 MB. The kernel's probe is also made to write and read back what it finds, so a board that answers past its real size (a 128 MB board once came out as 160-170 MB, and hung) is sized right; the setting is the most the probe looks for, and 256 suits any board. Not for a TT with no TT-RAM at all: the patched kernel keeps its page tables there and does not boot without it.",
   "requires": [],
   "host": "host.py",
   "options": {

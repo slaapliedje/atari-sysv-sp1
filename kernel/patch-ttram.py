@@ -49,7 +49,9 @@ has TT-RAM; a TT without it must keep the stock KERNEL.
 
 PLATFORM: pdesc[1]'s second word is the TT-RAM probe limit (as
 patch-asv-image.py --ttram-cap sets it in whole images). MB: the new
-limit; the default 256 is the most TT-RAM a TT takes.
+limit; the default 256 is the most TT-RAM a TT takes. memsize, which
+probes up to that limit, also gets a check that what answers is memory
+(see MEMSIZE below): a board with less than the limit is sized right.
 
 Every changed byte is checked against the original first, and so is every
 relocation in the patched range: a different KERNEL or PLATFORM is
@@ -224,6 +226,125 @@ def patch_platform(src, dst, mb):
     print("PLATFORM: TT-RAM limit %d MB -> %d MB" % (limit >> 20, mb))
 
 
+# --- memsize: the TT-RAM probe checks that what it found is memory ----------
+#
+# memsize (the first function of /boot/PLATFORM) sizes each pdesc segment by
+# reading one byte in every 4 KB until a read bus-errors or the limit is
+# reached.  An address that answers without being memory - a board that
+# decodes more than it carries, so the top repeats lower memory or floats -
+# counts as RAM: a 128 MB Storm came out as 160-170 MB and the system hung.
+# Added after that loop, for a segment at or above 16 MB (TT-RAM, where
+# nothing lives yet; ST-RAM holds the running kernel and is left alone):
+#   from the top found down to the start, each page's own address is
+#   written into its first long word; then from the start up, the first
+#   page that does not read its own address back ends the memory.
+# Written downwards, a page that repeats a lower one is overwritten by the
+# real one's address later, and a floating bus cannot hold a different
+# value for every page; read upwards, the real pages all pass.
+# The code goes where memsize's three T_memsize debugging printfs were
+# (never run: T_memsize is 0), reached by a branch in place of the
+# "movel fp@(-12),d0" after the loop.  In the object their nine relocations
+# are taken out of .rela.text; a linked kernel has none.
+# (offset in memsize, the stock bytes, the new bytes)
+MEMSIZE = [
+    (0x00a, "4ab90000000067ff000000162f2e00084879000000484eb900000000504f",
+            "601c90fc10002088b1c962f6600000564e714e714e714e714e714e714e71"),
+    (0x06c, "4ab90000000067ff000000182f032f0248790000005f4eb900000000defc000c",
+            "601eb1eefff4640ab1d06606d0fc100060f02d48fff4202efff4600000864e71"),
+    (0x10a, "202efff4",
+            "60000022"),
+    (0x12c, "4ab90000000067ff0000001a2f2b00042f134879000000754eb900000000defc000c",
+            "6020226effdc206efff4b3fc010000006500ff446000fed04e714e714e714e714e71"),
+]
+MEMSIZE_SLOTS = (0x0c, 0x1c, 0x22, 0x6e, 0x7e, 0x84, 0x12e, 0x140, 0x146)
+
+
+def _memsize_state(d, base, where):
+    """'old' or 'new': which of MEMSIZE's bytes are at BASE (the relocated
+    slots, which hold addresses or addends, are not compared)"""
+    def same(col):
+        for off, *hexes in MEMSIZE:
+            want = bytes.fromhex(hexes[col])
+            for i in range(len(want)):
+                if col == 0 and any(s <= off + i < s + 4 for s in MEMSIZE_SLOTS):
+                    continue
+                if d[base + off + i] != want[i]:
+                    return False
+        return True
+    if same(0):
+        return "old"
+    if same(1):
+        return "new"
+    sys.exit("%s: memsize is not the one this was made for (reads %s)"
+             % (where, d[base:base + 16].hex()))
+
+
+def _memsize_write(d, base):
+    for off, _, new in MEMSIZE:
+        new = bytes.fromhex(new)
+        d[base + off:base + off + len(new)] = new
+
+
+def patch_memsize_linked(src, dst):
+    """the probe's check in a linked kernel (/stand/unix, /stand/mUNIX)"""
+    d = bytearray(open(src, "rb").read())
+    if d[:4] != b"ELF" or struct.unpack(">H", d[16:18])[0] != 2:
+        sys.exit("%s: not a linked ELF kernel" % src)
+    m = symbol(d, "memsize")
+    if m is None:
+        sys.exit("%s: no memsize symbol" % src)
+    o = file_offset(d, m)
+    if _memsize_state(d, o, src) == "new":
+        sys.exit("%s: already patched" % src)
+    _memsize_write(d, o)
+    open(dst, "wb").write(d)
+    print("memsize (0x%x): the TT-RAM it finds is now written and read back" % m)
+
+
+def patch_memsize_object(src, dst):
+    """the same in /boot/PLATFORM, the object the kernel is relinked from"""
+    d = bytearray(open(src, "rb").read())
+    if d[:4] != b"ELF" or struct.unpack(">H", d[16:18])[0] != 1:
+        sys.exit("%s: not an ELF object" % src)
+    m = symbol(d, "memsize")
+    if m is None:
+        sys.exit("%s: no memsize symbol" % src)
+    text, relocs = text_and_relocs(d, ".text")
+    o = text + m
+    if _memsize_state(d, o, src) == "new":
+        sys.exit("%s: already patched" % src)
+    inside = sorted(r - m for r in relocs if any(
+        off <= r - m < off + len(old) // 2 for off, old, _ in MEMSIZE))
+    if inside != sorted(MEMSIZE_SLOTS):
+        sys.exit("%s: relocations in memsize's debugging code are at %s, expected %s"
+                 % (src, [hex(x) for x in inside], [hex(x) for x in MEMSIZE_SLOTS]))
+    # .rela.text without those nine entries: the rest moved up, the
+    # section that much shorter (the file keeps its size)
+    shoff, = struct.unpack(">I", d[0x20:0x24])
+    shentsize, shnum = struct.unpack(">HH", d[0x2e:0x32])
+    secs = sections(d)
+    tidx = [i for i, s in enumerate(secs) if s[0] == ".text"][0]
+    gone = 0
+    for i, s in enumerate(secs):
+        if s[1] != 4 or s[5] != tidx:
+            continue
+        keep = bytearray()
+        for e in range(0, s[3], 12):
+            ent = d[s[2] + e:s[2] + e + 12]
+            if struct.unpack(">I", ent[:4])[0] - m in MEMSIZE_SLOTS:
+                gone += 1
+            else:
+                keep += ent
+        d[s[2]:s[2] + s[3]] = keep + bytes(s[3] - len(keep))
+        h = shoff + i * shentsize
+        d[h + 20:h + 24] = struct.pack(">I", len(keep))
+    if gone != len(MEMSIZE_SLOTS):
+        sys.exit("%s: %d relocation entries removed, expected %d" % (src, gone, len(MEMSIZE_SLOTS)))
+    _memsize_write(d, o)
+    open(dst, "wb").write(d)
+    print("PLATFORM: memsize's TT-RAM is now written and read back (%d relocations removed)" % gone)
+
+
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a and a[0] == "--linked":
@@ -233,6 +354,7 @@ if __name__ == "__main__":
         if not 16 <= mb <= 256:
             sys.exit("TT-RAM limit: 16..256 MB")
         patch_linked(a[1], a[2], mb)
+        patch_memsize_linked(a[2], a[2])
         sys.exit(0)
     if len(a) not in (2, 4, 5):
         sys.exit(__doc__.split("\n\n")[0])
@@ -242,3 +364,4 @@ if __name__ == "__main__":
         if not 16 <= mb <= 256:
             sys.exit("TT-RAM limit: 16..256 MB")
         patch_platform(a[2], a[3], mb)
+        patch_memsize_object(a[3], a[3])
