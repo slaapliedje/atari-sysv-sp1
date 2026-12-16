@@ -13,7 +13,7 @@ into a terminal to build the same image again.
 import os, shlex, sys
 from math import gcd
 
-from PySide6.QtCore import QProcess, QProcessEnvironment, QSettings, Qt
+from PySide6.QtCore import QProcess, QProcessEnvironment, QSettings, Qt, QTimer
 from PySide6.QtGui import QFont, QTextCursor
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFileDialog, QFormLayout,
                                QGroupBox, QHBoxLayout, QLabel, QLineEdit, QListWidget,
@@ -28,6 +28,11 @@ ASPECTS = {(4, 3): "4:3", (5, 4): "5:4", (16, 10): "16:10", (8, 5): "16:10", (16
            (85, 48): "16:9", (683, 384): "16:9"}
 
 
+# the net feature's fixed-address fields used to come filled in with
+# Hatari's SLIRP addresses; a saved copy of those is not the user's choice
+OLD_DEFAULTS = {("net", "ip", "10.0.2.15"), ("net", "gateway", "10.0.2.2"), ("net", "dns", "10.0.2.3")}
+
+
 def choice_label(feature, option, value):
     """what a drop-down shows for one of an option's values"""
     if value == "":
@@ -37,6 +42,8 @@ def choice_label(feature, option, value):
         g = gcd(w, h)
         a = ASPECTS.get((w // g, h // g))
         return "%s  (%s)" % (value, a) if a else value
+    if feature == "net" and option == "mode":
+        return {"dhcp": "DHCP (your router gives the address)", "static": "A fixed address"}.get(value, value)
     if feature == "kernel-ttram" and option == "ttram_mb":
         return value + " MB"
     if feature == "drivers" and option == "usb_bus":
@@ -61,6 +68,8 @@ class Patcher(QMainWindow):
         if isinstance(saved, dict):
             for n, opts in saved.items():
                 for k, v in (opts or {}).items():
+                    if (n, k, str(v)) in OLD_DEFAULTS:
+                        continue        # a default from before 2026-12-15, not a choice
                     if n in self.values and k in self.values[n] and k not in self.secrets[n]:
                         self.values[n][k] = str(v)
         self.proc = None
@@ -288,8 +297,13 @@ class Patcher(QMainWindow):
         adv = set(f.get("advanced", []))
         labels = f.get("labels", {})
         choices = f.get("choices", {})
+        only_if = f.get("only_if", {})
         for k in f.get("options", {}):
             v = self.values[n][k]
+            if k in only_if:            # e.g. "mode=static": shown only then
+                ok, ov = only_if[k].split("=", 1)
+                if self.values[n].get(ok) != ov:
+                    continue
             if k in choices:
                 w = QComboBox()
                 vals = list(choices[k])
@@ -299,6 +313,9 @@ class Patcher(QMainWindow):
                     w.addItem(choice_label(n, k, c), c)
                 w.setCurrentIndex(vals.index(v))
                 w.currentIndexChanged.connect(lambda i, n=n, k=k, w=w: self.set_value(n, k, w.itemData(i)))
+                if any(c.split("=", 1)[0] == k for c in only_if.values()):
+                    # other rows depend on this one: redraw once the value is in
+                    w.currentIndexChanged.connect(lambda i, it=it: QTimer.singleShot(0, lambda: self.show_feature(it)))
             elif k in self.secrets[n]:
                 w = QLineEdit(self.secrets[n][k]); w.setEchoMode(QLineEdit.Password)
                 w.setPlaceholderText("(not saved)")

@@ -7,10 +7,23 @@ DHCPC = os.path.join(SP1, "dhcpc")
 CC = os.path.join(SP1, "rsync", "asv-static-cc")
 
 
-def run(img, work, log, hostname="asv", mode="dhcp", ip="10.0.2.15", netmask="255.255.255.0",
-        gateway="10.0.2.2", dns="10.0.2.3", root_login="yes", dhcpc=""):
+def quad(v):
+    p = v.split(".")
+    return len(p) == 4 and all(x.isdigit() and int(x) < 256 for x in p)
+
+
+def run(img, work, log, hostname="asv", mode="dhcp", ip="", netmask="255.255.255.0",
+        gateway="", dns="", root_login="yes", dhcpc=""):
     if mode not in ("dhcp", "static"):
         raise SystemExit("net: mode must be dhcp or static")
+    if not hostname or not all(c.isalnum() or c == "-" for c in hostname):
+        raise SystemExit("net: the host name must be letters, digits and -")
+    if mode == "static":
+        for k, v, need in (("IP address", ip, True), ("netmask", netmask, True),
+                           ("gateway", gateway, False), ("name server", dns, False)):
+            if (need or v) and not quad(v):
+                raise SystemExit("net: a fixed address needs %s as four numbers like 192.168.1.20%s"
+                                 % ("the " + k, "" if need else " (or leave it empty)"))
     pay = os.path.join(work, "payload")
     shutil.rmtree(pay, ignore_errors=True); os.makedirs(os.path.join(pay, "dhcpc"))
     # in.rwhod stopped before the network goes at shutdown (sp1 release)
@@ -28,7 +41,8 @@ def run(img, work, log, hostname="asv", mode="dhcp", ip="10.0.2.15", netmask="25
         for f in ("dhcpc.init", "install.sh"):
             shutil.copy(os.path.join(DHCPC, f), os.path.join(pay, "dhcpc"))
         log("dhcpc %s static (%d bytes); the lease configures en0 at every boot" % ("from the bundle," if dhcpc else "built", os.path.getsize(out)))
-    log("net: %s, %s%s" % (hostname, mode, "" if mode == "dhcp" else " %s/%s via %s dns %s" % (ip, netmask, gateway, dns)))
+    log("net: %s, %s%s" % (hostname, mode, "" if mode == "dhcp" else " %s/%s, gateway %s, name server %s"
+                           % (ip, netmask, gateway or "none", dns or "none")))
 
 
 def build_dhcpc(work, out):
