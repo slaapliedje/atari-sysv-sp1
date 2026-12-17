@@ -26,6 +26,8 @@ import asvlib                                    # noqa: E402
 
 REL = os.path.expanduser("~/dev/asv-release")
 DROPBEAR = os.path.expanduser("~/dev/asv/dropbear")
+GAMES = os.path.expanduser("~/dev/asv-games")
+GAMES_DIST = os.path.join(GAMES, "dist")
 VANILLA = os.path.expanduser("~/dev/asv/dl/vanilla-2026-12/asv-vanilla-runtime.img")
 
 # sp1 files the host steps read while building (with a bundle)
@@ -55,6 +57,10 @@ LICENSES = {
     "xview-openlook.txt": os.path.expanduser("~/dev/asv/xview/xview-3.2p1.4/LEGAL_NOTICE"),
     "olvwm.txt": os.path.expanduser("~/dev/asv/xview/xview-3.2p1.4/clients/olvwm-4.1/LEGAL_NOTICE"),
     "jwm.txt": os.path.expanduser("~/dev/asv/jwm/src/jwm-2.4.6/LICENSE"),
+    "nethack.txt": os.path.join(GAMES, "upstream", "nethack", "dat", "license"),
+    "ttycity.txt": os.path.join(GAMES, "upstream", "ttycity", "LICENSE"),
+    "vtcity.txt": os.path.join(GAMES, "upstream", "vtcity", "LICENSE"),
+    "bsdgames.txt": os.path.join(GAMES, "upstream", "bsdgames", "COPYING"),
 }
 
 
@@ -173,6 +179,12 @@ def main():
     # rsync: sp1/rsync/build.sh's static program
     os.makedirs(os.path.join(B, "rsync"))
     shutil.copy(os.path.join(SP1, "rsync", "work", "rsync"), os.path.join(B, "rsync", "rsync"))
+    # games: asv-games' packages (the newest of each)
+    gm = feature_module("games")
+    os.makedirs(os.path.join(B, "games", "pkgs"))
+    for opt in gm.SETS.values():
+        for start, name in opt:
+            shutil.copy(gm.newest(GAMES_DIST, start), os.path.join(B, "games", "pkgs"))
     # ssh: Dropbear's build
     os.makedirs(os.path.join(B, "ssh"))
     for p in feature_module("ssh").PROGS:
@@ -204,7 +216,7 @@ def main():
             p = os.path.join(root, n)
             files[os.path.relpath(p, B).replace(os.sep, "/")] = hashlib.sha256(open(p, "rb").read()).hexdigest()
     m = {"name": a.name, "platform": a.platform, "made": time.strftime("%Y-%m-%d %H:%M"),
-         "sp1": git_rev(SP1), "dropbear": git_rev(DROPBEAR), "hatari": (os.path.basename(a.hatari) if os.path.isfile(a.hatari)   # a release archive says which
+         "sp1": git_rev(SP1), "dropbear": git_rev(DROPBEAR), "asv-games": git_rev(GAMES), "hatari": (os.path.basename(a.hatari) if os.path.isfile(a.hatari)   # a release archive says which
                     else git_rev(os.path.expanduser("~/dev/hatari-tt"))) if a.hatari else None,
          "drivers_kernel": os.path.basename(a.kernel), "files": dict(sorted(files.items()))}
     json.dump(m, open(os.path.join(B, "MANIFEST.json"), "w"), indent=1)

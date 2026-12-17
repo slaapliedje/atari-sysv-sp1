@@ -21,6 +21,9 @@ cp $P/atwkbd.sh /usr/bin/atwkbd && chmod 755 /usr/bin/atwkbd || exit 1
 cp $P/Xsession $X/lib/X11/xdm/Xsession && chmod 775 $X/lib/X11/xdm/Xsession || exit 1
 cp $P/wmchooser $X/lib/X11/xdm/wmchooser && chmod 755 $X/lib/X11/xdm/wmchooser || exit 1
 [ -d /etc/X11 ] || mkdir /etc/X11
+# packages put their panel drawer entries here (ttpanel reads it)
+[ -d /etc/X11/ttpanel.d ] || mkdir /etc/X11/ttpanel.d
+chmod 755 /etc/X11/ttpanel.d
 cp $P/wms /etc/X11/wms && chmod 644 /etc/X11/wms || exit 1
 cp $P/default_wm /etc/X11/wm && chmod 644 /etc/X11/wm || exit 1
 cp $P/setwm.sh /usr/bin/setwm && chmod 755 /usr/bin/setwm || exit 1
