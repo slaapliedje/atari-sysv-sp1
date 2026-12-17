@@ -132,7 +132,8 @@ def exchange_text(path):
     return d.split(b"\0", 1)[0].decode("latin1")
 
 
-def run_guest(img, features, order, work, log, hatari, tos, display="auto", deadline=3600, ttram=32):
+def run_guest(img, features, order, work, log, hatari, tos, display="auto", deadline=3600, ttram=32,
+              extra_disks=None):
     """install the guest parts of ORDER's features on IMG (asvlib.Image)"""
     gw = os.path.join(work, "guest"); os.makedirs(gw, exist_ok=True)
     orig = img.root.read(RC_HOOK)
@@ -147,7 +148,12 @@ def run_guest(img, features, order, work, log, hatari, tos, display="auto", dead
         f.truncate(16 << 20)
     img.root.write(RC_HOOK, hook + b"\n" * (len(orig) - len(hook)))
     log("payload %d KB, hook in place; booting" % (os.path.getsize(tar) >> 10))
-    h = Hatari(hatari, tos, gw, {0: img.path, 2: pay, 3: ex}, log, display=display, ttram=ttram)
+    disks = {0: img.path, 2: pay, 3: ex}
+    for i, d in (extra_disks or {}).items():
+        if i in disks or i == 4:
+            raise SystemExit("SCSI ID %d is taken while the image is built" % i)
+        disks[i] = d
+    h = Hatari(hatari, tos, gw, disks, log, display=display, ttram=ttram)
     ok = False; seen = ""; start = time.time(); n = 0
     try:
         while time.time() - start < deadline:

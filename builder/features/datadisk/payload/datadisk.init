@@ -1,0 +1,27 @@
+#!/sbin/sh
+# datadisk: the data disk's filesystems (/etc/datadisk.conf: device, raw
+# device, mount point), mounted if the disk is there.  One left unclean
+# is checked first.  Every command in the loops gets /dev/null to read:
+# one that read its input would take the list's other lines.  (asvbuild's datadisk option)
+PATH=/sbin:/usr/sbin:/usr/bin:/etc; export PATH
+C=/etc/datadisk.conf
+[ -f $C ] || exit 0
+case "$1" in
+start)
+	while read dev rdev mp
+	do	[ -d "$mp" ] || continue
+		mount -F ufs $dev $mp < /dev/null > /dev/null 2>&1 && continue
+		# no disk: say nothing
+		prtvtoc $rdev < /dev/null > /dev/null 2>&1 || continue
+		echo "datadisk: checking $mp"
+		fsck -F ufs -y $rdev < /dev/null > /dev/null 2>&1
+		mount -F ufs $dev $mp < /dev/null || echo "datadisk: $mp not mounted"
+	done < $C
+	;;
+stop)
+	while read dev rdev mp
+	do	umount $mp < /dev/null > /dev/null 2>&1
+	done < $C
+	;;
+esac
+exit 0

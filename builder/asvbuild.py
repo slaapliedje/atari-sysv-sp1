@@ -299,6 +299,7 @@ def main():
     img = asvlib.Image(a.out)
     log("image:", img.describe())
     log("features:", ", ".join(order) or "(none)")
+    extras = []                 # what host steps returned: more disks, more output files
     def host_step(n):
         f = features[n]
         o = dict(f.get("options", {}))
@@ -312,26 +313,49 @@ def main():
             spec.loader.exec_module(mod)
             fw = os.path.join(work, n)
             os.makedirs(fw, exist_ok=True)
-            mod.run(img, fw, log, **o)
+            r = mod.run(img, fw, log, **o)
+            if isinstance(r, dict):
+                extras.append(r)
     for n in order:
         if not features[n].get("host_after_guest"):
             host_step(n)
     if any(features[n].get("guest") for n in order):
         import guestrun
         log("== in-ASV steps: %s" % ", ".join(n for n in order if features[n].get("guest")))
+        more = {}
+        for r in extras:
+            more.update(r.get("guest_disks", {}))
         guestrun.run_guest(img, features, order, work, log, a.hatari, a.tos,
-                           display=a.display, deadline=a.deadline)
+                           display=a.display, extra_disks=more,
+                           deadline=a.deadline + sum(r.get("guest_seconds", 0) for r in extras))
     for n in order:             # host steps that must not be in the way of the in-ASV boots
         if features[n].get("host_after_guest"):
             host_step(n)
+    outputs = [o for r in extras for o in r.get("outputs", [])]
     if card_out:
         built, a.out = a.out, card_out
         finish_card(a, built, order, log)
+        for o in outputs:
+            dst = os.path.join(card_out, o["card"])
+            log("card: copying %s to %s (%d MB: this can take a long time on an SD card)" % (
+                o["what"], dst, os.path.getsize(o["path"]) >> 20))
+            try:
+                shutil.copyfile(o["path"], dst)
+            except OSError as e:
+                sys.exit("card: %s could not be written (%s). A file of 4 GB or more needs the "
+                         "card formatted as exFAT." % (dst, e))
         logf.close()
         if not a.work:
             shutil.rmtree(work, ignore_errors=True)
         print(time.strftime("%H:%M:%S ") + "done: the SD card files are in " + card_out)
         return
+    for o in outputs:
+        stem, ext = os.path.splitext(a.out)
+        dst = stem + o["suffix"] + (ext or ".img")
+        if os.path.exists(dst):
+            os.remove(dst)
+        shutil.move(o["path"], dst)
+        log("%s: %s" % (o["what"], dst))
     log("done:", a.out)
 
 

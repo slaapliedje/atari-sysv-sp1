@@ -94,6 +94,8 @@ as SCSI ID 0, the boot disk.
       BlueSCSI) and pick the adapter's SD card (FAT32 or exFAT). The
       patcher writes there:
           HD0.bin        the system disk, SCSI ID 0
+          HD1.bin        the data disk, if you picked that option (SCSI ID 1;
+                         4 GB or more needs an exFAT card)
           NE4.img        an empty file that makes the adapter's network
                          device (DaynaPORT, over WiFi) appear at SCSI ID 4;
                          only with the Network feature
