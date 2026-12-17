@@ -204,7 +204,8 @@ def main():
             p = os.path.join(root, n)
             files[os.path.relpath(p, B).replace(os.sep, "/")] = hashlib.sha256(open(p, "rb").read()).hexdigest()
     m = {"name": a.name, "platform": a.platform, "made": time.strftime("%Y-%m-%d %H:%M"),
-         "sp1": git_rev(SP1), "dropbear": git_rev(DROPBEAR), "hatari": git_rev(os.path.expanduser("~/dev/hatari-tt")) if a.hatari else None,
+         "sp1": git_rev(SP1), "dropbear": git_rev(DROPBEAR), "hatari": (os.path.basename(a.hatari) if os.path.isfile(a.hatari)   # a release archive says which
+                    else git_rev(os.path.expanduser("~/dev/hatari-tt"))) if a.hatari else None,
          "drivers_kernel": os.path.basename(a.kernel), "files": dict(sorted(files.items()))}
     json.dump(m, open(os.path.join(B, "MANIFEST.json"), "w"), indent=1)
     shutil.copy(os.path.join(HERE, "BUNDLE-README.txt"), os.path.join(top, "README.txt"))
