@@ -12,6 +12,7 @@ import os, struct
 
 CYL = 128 * 32                  # sectors in a "cylinder" of the label's geometry (2 MB)
 SLICE_MAX = 2047 * 2048         # sectors
+SLICE_MIN = 64 * 2048
 SIZES = ("1", "2", "4", "8", "16")
 IDS = ("1", "2", "3", "5", "6")
 
@@ -20,7 +21,7 @@ def layout(gb):
     """[(start, sectors)] for the slices of a disk of GB gigabytes"""
     total = gb * 1024 * 2048
     parts, pos = [], CYL
-    while total - pos >= CYL:
+    while total - pos >= SLICE_MIN:      # a tail smaller than that is left unused
         n = min(SLICE_MAX, total - pos)
         parts.append((pos, n)); pos += n
     return parts, pos
