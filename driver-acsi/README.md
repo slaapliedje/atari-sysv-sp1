@@ -70,8 +70,16 @@ with identical checksums, no failed requests. Raw reads run at about
 (Measure with `dd` without `skip=`: on a raw device dd reads through
 what it skips.)
 
-**Writing has not been tried on real hardware**, nor has an ACSI disk
-with a System V label, nor the floppy alongside.
+Writing was tried there too, on a second card in the UltraSatan's
+other slot (target 1, found after reloading the module): single-sector
+and 16- and 32-sector raw writes into unused sectors read back
+identical, and the sectors either side stayed as they were.
+
+**Not yet tried on real hardware:** an ACSI disk with a System V label
+(a UFS filesystem on ACSI), and the floppy alongside.
+
+A card put in while the system runs is found by loading the module
+again: `modadmin -U acsi; modadmin -l acsi` (nothing on ACSI mounted).
 
 ## Files
 
