@@ -14,6 +14,12 @@
  *	-t	give up after SECS seconds (default 30)
  *	-v	trace
  *
+ * DEVICE /dev/md0 (MD/Net, the WiFi of a SidecarTridge cartridge) is a
+ * special case: the cartridge holds the lease itself and shares its
+ * address with the Atari, and keeps DHCP's answers to itself.  So there
+ * is no exchange: the lease is read from the cartridge's window (through
+ * /dev/mem; -t is how long to wait for its WiFi to come up).
+ *
  * It must run while nothing else has the IP SAP on that device: before
  * /etc/init.d/inetinit's slink (the drivers allow one stream per SAP).
  * Built with the TT's cc or the sysv4 cross compiler:
@@ -31,6 +37,7 @@
 #include <sys/types.h>
 #include <sys/utsname.h>
 #include <sys/dlpi.h>
+#include <sys/mman.h>
 
 #define ETHERTYPE_IP	0x800
 #define BOOTPS		67
@@ -468,6 +475,58 @@ writerest(const struct lease *l, const char *dev)
 	return 0;
 }
 
+/*
+ * The lease an MD/Net cartridge holds (sp1 driver-md, md-net's mailbox
+ * header at 0xFA4000): magic "MDNB" at +0x20, link status at +0x10 (2 =
+ * up), then address, netmask, gateway and name server at +0x32.  Waits
+ * up to secs for the WiFi.  0, or -1 with the reason said.
+ */
+static int
+cartridge(struct lease *l, int secs)
+{
+	volatile unsigned char *h;
+	unsigned char b[0x50];
+	time_t end = time((time_t *)0) + secs;
+	int mfd, i;
+
+	if ((mfd = open("/dev/mem", O_RDONLY)) < 0) {
+		perror("/dev/mem");
+		return -1;
+	}
+	h = (volatile unsigned char *)mmap((caddr_t)0, 0x1000, PROT_READ, MAP_SHARED,
+	    mfd, (off_t)0xFFFA4000);
+	if (h == (volatile unsigned char *)-1) {
+		perror("dhcpc: mmap of the cartridge window");
+		return -1;
+	}
+	for (;;) {
+		for (i = 0; i < 0x50; i++)
+			b[i] = h[i];
+		if (memcmp(b + 0x20, "MDNB", 4) != 0) {
+			fprintf(stderr, "dhcpc: no MD/Net cartridge on the cartridge port\n");
+			return -1;
+		}
+		if (b[0x13] == 2 && (b[0x32] | b[0x33] | b[0x34] | b[0x35]))
+			break;
+		if (time((time_t *)0) >= end) {
+			fprintf(stderr, "dhcpc: the MD/Net cartridge has no address (its WiFi is %s)\n",
+			    b[0x13] == 3 ? "not connecting: check its settings" : "not up yet");
+			return -1;
+		}
+		trace("the cartridge's WiFi is not up yet");
+		poll((struct pollfd *)0, 0, 1000);
+	}
+	memset(l, 0, sizeof *l);
+	memcpy(l->addr, b + 0x32, 4);
+	memcpy(l->mask, b + 0x36, 4);
+	memcpy(l->router, b + 0x3a, 4);
+	if (b[0x3e] | b[0x3f] | b[0x40] | b[0x41]) {
+		memcpy(l->dns[0], b + 0x3e, 4);
+		l->ndns = 1;
+	}
+	return 0;
+}
+
 int
 main(int argc, char **argv)
 {
@@ -499,6 +558,12 @@ main(int argc, char **argv)
 		strcpy(node, "noname");
 	else
 		strncpy(node, un.nodename, sizeof node - 1);
+	i = strlen(dev);
+	if (i >= 3 && strcmp(dev + i - 3, "md0") == 0) {
+		if (cartridge(&l, secs) < 0)
+			return 1;
+		goto got;
+	}
 	if ((fd = open(dev, O_RDWR)) < 0) {
 		perror(dev);
 		return 1;
@@ -530,6 +595,7 @@ main(int argc, char **argv)
 		fprintf(stderr, "dhcpc: no DHCP server answered on %s in %d s\n", dev, secs);
 		return 1;
 	}
+got:
 	if (l.mask[0] == 0)			/* no netmask given: classful */
 		l.mask[0] = 255, l.mask[1] = l.addr[0] >= 128 ? 255 : 0,
 		    l.mask[2] = l.addr[0] >= 192 ? 255 : 0;

@@ -83,7 +83,8 @@ vanilla 1.1-06 runtime image in Hatari):
 - `ident`: /etc/asvbuild, the features and date of the build.
 - `drivers`: the loadable-module loader linked into the kernel and every
   sp1 driver as a module: DaynaPORT (/dev/en0), NetUSBee Ethernet
-  (/dev/nu0, nuup.sh by hand), USB on the Lightning VME or the NetUSBee
+  (/dev/nu0, nuup.sh by hand), SidecarTridge WiFi with the MD/Net
+  firmware (/dev/md0; see driver-md/README.md), USB on the Lightning VME or the NetUSBee
   (sticks on /dev/dsk/usbN, keyboards and mice, ubtool and its daemon),
   the ATW800/2's transputer links, sound and MIDI. A module loads at the
   first open of its device and only where its card answers, so the ones
@@ -91,8 +92,8 @@ vanilla 1.1-06 runtime image in Hatari):
   picks the USB card when a machine has both. The kernel relinks once, at
   the next boot.
 - `net`: host name, hosts, rc.inet, resolver, inetd; DHCP (sp1's dhcpc)
-  or static. /etc/init.d/netcard picks the card at every boot (DaynaPORT,
-  Riebl, NetUSBee; `/etc/inet/netcard.conf` can force one) and, with none,
+  or static. /etc/init.d/netcard picks the card at every boot (SidecarTridge
+  WiFi, NetUSBee, DaynaPORT, Riebl; `/etc/inet/netcard.conf` can force one) and, with none,
   says "no supported network device detected" and leaves the network on
   loopback instead of failing on en0.
 - `x11`: sp1's X11R6.3 with Xatw, XView/OpenWindows, xdm and its

@@ -7,7 +7,8 @@
 #   S71dhcpc  after S69inet: runs /etc/inet/dhcp.sh (netmask, broadcast,
 #             default route).
 # /etc/inet/dhcpc.dev names the device (/dev/en0 the DaynaPORT, /dev/nu0
-# the NetUSBee); without it nothing happens and the static files stay.
+# the NetUSBee, /dev/md0 a SidecarTridge with MD/Net, whose own lease is
+# read from the cartridge); without it nothing happens and the static files stay.
 # The one script does both: the rc2.d name says which half.
 # init starts the rc scripts with umask 0: the files dhcpc writes are for
 # root alone to change (S71 runs dhcp.sh as root).  o-w mends what an

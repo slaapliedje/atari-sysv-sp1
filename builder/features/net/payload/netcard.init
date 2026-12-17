@@ -4,24 +4,28 @@
 # /etc/rc2.d/S06netcard: after S02dlm has registered the modules, before
 # dhcpc (S68) and inet (S69).
 #
-# The cards: the NetUSBee (nu module, /dev/nu0), the DaynaPORT (dp
-# module, /dev/en0 c 63 41) and a Riebl/Lance (the stock la driver,
-# /dev/en0 c 63 5, when the loader found it; only without a DaynaPORT,
-# as both are en0).  A module loads only where its card answers.  Every
-# card there is brought up:
+# The cards: a SidecarTridge running MD/Net (WiFi; md module, /dev/md0),
+# the NetUSBee (nu module, /dev/nu0; only without the SidecarTridge, as
+# both are in the cartridge port, and nu's probe is not for another
+# cartridge to see), the DaynaPORT (dp module, /dev/en0 c 63 41) and a
+# Riebl/Lance (the stock la driver, /dev/en0 c 63 5, when the loader
+# found it; only without a DaynaPORT, as both are en0).  A module loads
+# only where its card answers.  Every card there is brought up:
 #   - the main card has the node's name and address (rc.inet's
 #     "ifconfig IF `uname -n`"), the default route and, in DHCP mode,
 #     dhcpc's lease (S68/S71).  In DHCP mode it is the first card that
-#     gets a lease, in the order NetUSBee, DaynaPORT, Riebl; with a
-#     static address, the first card there in that order.
+#     gets a lease, in the order SidecarTridge, NetUSBee, DaynaPORT,
+#     Riebl; with a static address, the first card there in that order.
+#     (The SidecarTridge's "lease" is the one its own firmware holds:
+#     dhcpc reads it from the cartridge, which shares its address.)
 #   - each other card asks DHCP for an address of its own (dhcpc -n) and
 #     is brought up with it, without a default route.  One with no lease
 #     stays down (a DaynaPORT whose WiFi has not joined, a cable out).
 # With none, the network runs on loopback only and the console says so,
 # instead of slink failing (which would unlink loopback too).
 #
-# /etc/inet/netcard.conf: auto (the default); a list of cards (nu, dp,
-# la) to use only those, in that order of choice for the main one; or
+# /etc/inet/netcard.conf: auto (the default); a list of cards (md, nu,
+# dp, la) to use only those, in that order of choice for the main one; or
 # static to leave strcf and rc.inet as they are.  /etc/inet/netcard says
 # what was chosen, a line a card: NAME INTERFACE main, or NAME INTERFACE
 # ADDRESS NETMASK.
@@ -42,8 +46,8 @@ present() {
 		{ /sbin/modadmin -Q $1 || /sbin/modadmin -l $1; } > /dev/null 2>&1 ;;
 	esac
 }
-ifof() { case $1 in nu) echo nu0;; *) echo en0;; esac; }
-nameof() { case $1 in nu) echo NetUSBee;; dp) echo DaynaPORT;; la) echo Riebl;; esac; }
+ifof() { case $1 in nu) echo nu0;; md) echo md0;; *) echo en0;; esac; }
+nameof() { case $1 in md) echo "SidecarTridge WiFi";; nu) echo NetUSBee;; dp) echo DaynaPORT;; la) echo Riebl;; esac; }
 # /dev/en0 is the DaynaPORT's (c 63 41) or the Riebl's (c 63 5)
 en0for() {
 	case $1 in dp) n=41;; la) n=5;; *) return 0;; esac
@@ -69,18 +73,22 @@ lease() {
 conf=`cat $D/netcard.conf 2>/dev/null`
 case "$conf" in
 static)	echo static > $D/netcard; exit 0 ;;
-""|auto) want="nu dp la" ;;
+""|auto) want="md nu dp la" ;;
 *)	want=$conf ;;
 esac
 cards=
 for c in $want
 do
 	case $c in
-	nu|dp|la) ;;
-	*) say "netcard.conf: no card \"$c\" (nu, dp or la)"; continue ;;
+	md|nu|dp|la) ;;
+	*) say "netcard.conf: no card \"$c\" (md, nu, dp or la)"; continue ;;
 	esac
-	# the DaynaPORT and a Riebl are both en0: the first of them only
-	case " $cards " in *" dp "*|*" la "*) [ $c = nu ] || continue ;; esac
+	# the DaynaPORT and a Riebl are both en0, the SidecarTridge and the
+	# NetUSBee both in the cartridge port: the first of each pair only
+	case $c in
+	dp|la)	case " $cards " in *" dp "*|*" la "*) continue ;; esac ;;
+	md|nu)	case " $cards " in *" md "*|*" nu "*) continue ;; esac ;;
+	esac
 	present $c && cards="$cards $c"
 done
 
@@ -104,9 +112,9 @@ then
 	# the default route out of rc.inet, dhcpc idle
 	echo none > $D/netcard
 	sed "s|^\([ 	]*\)cenet ip |\1# cenet ip |" $D/strcf.net > $T.strcf
-	sed "s|^/usr/sbin/ifconfig en0 |#&|; s|^/usr/sbin/ifconfig nu0 |#&|; s|^/usr/sbin/route add default|#&|" $D/rc.inet.net > $T.rc
+	sed "s|^/usr/sbin/ifconfig en0 |#&|; s|^/usr/sbin/ifconfig nu0 |#&|; s|^/usr/sbin/ifconfig md0 |#&|; s|^/usr/sbin/route add default|#&|" $D/rc.inet.net > $T.rc
 	rm -f $D/dhcpc.dev
-	say "no supported network device detected (NetUSBee, DaynaPORT or Riebl): network on loopback only"
+	say "no supported network device detected (SidecarTridge MD/Net, NetUSBee, DaynaPORT or Riebl): network on loopback only"
 else
 	mif=`ifof $main`
 	echo "$main $mif main" > $T.cards
@@ -123,7 +131,10 @@ else
 			said="$said, `nameof $c` (`ifof $c` $1)"
 			up="$up $c"
 		else
-			say "`nameof $c` (`ifof $c`): there, but no DHCP answer: left down"
+			case $c in
+			md) say "`nameof $c` (`ifof $c`): there, but its WiFi has no address: left down" ;;
+			*) say "`nameof $c` (`ifof $c`): there, but no DHCP answer: left down" ;;
+			esac
 		fi
 	done
 	en0for $main
@@ -146,7 +157,7 @@ else
 	do
 		[ "$a" = main ] || echo "/usr/sbin/ifconfig $i $a netmask $m up -trailers" >> $T.if
 	done < $T.cards
-	sed "s|ifconfig en0 |ifconfig $mif |; s|ifconfig nu0 |ifconfig $mif |" $D/rc.inet.net > $T.rc0
+	sed "s|ifconfig en0 |ifconfig $mif |; s|ifconfig nu0 |ifconfig $mif |; s|ifconfig md0 |ifconfig $mif |" $D/rc.inet.net > $T.rc0
 	awk 'FILENAME == "'$T.if'" { x[++n] = $0; next }
 	     /^exit / { if (done == 0) for (i = 1; i <= n; i++) print x[i]; done = 1 }
 	     { print }' $T.if $T.rc0 > $T.rc

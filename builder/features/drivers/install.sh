@@ -22,11 +22,11 @@ bus=`cat usb_bus`
 sed "s/^BUS=.*/BUS=$bus/" /etc/default/ub > /tmp/ub.default && cp /tmp/ub.default /etc/default/ub || exit 1
 rm -f /tmp/ub.default
 # the modules
-for m in dp nu tlk ub snd midi
+for m in dp nu md tlk ub snd midi
 do
 	cp mod.d/$m /etc/conf/mod.d/$m && chmod 644 /etc/conf/mod.d/$m || exit 1
 done
-for r in "sdev dp 41" "sdev nu 45" "cdev tlk 42" "cdev snd 43" "cdev midi 44"
+for r in "sdev dp 41" "sdev nu 45" "sdev md 47" "cdev tlk 42" "cdev snd 43" "cdev midi 44"
 do
 	set -- $r
 	grep "^$1 $2 " /etc/conf/mod_register > /dev/null || echo "$r" >> /etc/conf/mod_register
@@ -34,10 +34,14 @@ done
 grep '^snd$' /etc/conf/mod_load > /dev/null || echo snd >> /etc/conf/mod_load
 chmod 644 /etc/conf/mod_register /etc/conf/mod_load
 # the device nodes: en0 is dp's (c 63 41) until the net feature's netcard
-# finds a Riebl at boot (the stock la driver, c 63 5); nu0 the NetUSBee's
-rm -f /dev/en0 /dev/nu0
+# finds a Riebl at boot (the stock la driver, c 63 5); nu0 the NetUSBee's,
+# md0 a SidecarTridge's WiFi (MD/Net)
+rm -f /dev/en0 /dev/nu0 /dev/md0
 mknod /dev/en0 c 63 41 && chmod 644 /dev/en0 || exit 1
 mknod /dev/nu0 c 63 45 && chmod 600 /dev/nu0 || exit 1
+mknod /dev/md0 c 63 47 && chmod 600 /dev/md0 || exit 1
+[ -d /usr/local/bin ] || mkdir -p /usr/local/bin || exit 1
+cp mdstat /usr/local/bin/mdstat && chmod 755 /usr/local/bin/mdstat || exit 1
 # the links: root and group tlk only (a transputer after a reset answers
 # with whatever was left in its memory)
 grep '^tlk:' /etc/group > /dev/null || /usr/sbin/groupadd -g 110 tlk || exit 1
@@ -53,7 +57,7 @@ chmod 666 /dev/audio /dev/midi /dev/midit || exit 1
 cp nuup.sh strcf.nu /usr/local/lib/netusbee/ || exit 1
 chmod 755 /usr/local/lib/netusbee/nuup.sh && chmod 644 /usr/local/lib/netusbee/strcf.nu
 ls -l /etc/conf/mod.d; cat /etc/conf/mod_register /etc/conf/mod_load
-ls -l /dev/en0 /dev/nu0 /dev/link0 /dev/link1 /dev/audio /dev/midi /dev/midit /dev/ub0
+ls -l /dev/en0 /dev/nu0 /dev/md0 /dev/link0 /dev/link1 /dev/audio /dev/midi /dev/midit /dev/ub0
 grep INCLUDE /stand/system
 # the new kernel boots next (the modules' features need it running)
 touch $STATE/reboot
