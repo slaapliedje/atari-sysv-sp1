@@ -63,8 +63,15 @@ image, a third a 1.3 GB disk):
 - reads and writes past 1 GB (the ICD commands)
 - unload and reload; a TT with nothing on the port
 
-**Not yet run on real hardware**, where the timing of a real disk and
-the sharing with the floppy are the things to watch.
+On one real TT030 with an UltraSatan (a 1.8 GB TOS card at target 0):
+found at boot, the card mounted through pcfs, the same data read twice
+with identical checksums, no failed requests. Raw reads run at about
+555 KB/s; the same TT's SCSI disk (a BlueSCSI) gives about 935 KB/s.
+(Measure with `dd` without `skip=`: on a raw device dd reads through
+what it skips.)
+
+**Writing has not been tried on real hardware**, nor has an ACSI disk
+with a System V label, nor the floppy alongside.
 
 ## Files
 
