@@ -5,8 +5,10 @@
 # cdev for a character driver); the first open of the device then loads
 # module NAME from /etc/conf/mod.d.  /etc/conf/mod_load names the modules
 # loaded at boot, one a line (those that must be in before anything uses
-# them, or that take memory best taken early).  Linked as
-# /etc/rc2.d/S02dlm.
+# them, or that take memory best taken early); /etc/conf/mod_try those
+# tried at boot without a word when they refuse: a driver whose rows are
+# in the kernel (a block driver) and which loads only where its hardware
+# answers.  Linked as /etc/rc2.d/S02dlm.
 case "$1" in
 start)
 	[ -x /sbin/modadmin -a -f /etc/conf/mod_register ] || exit 0
@@ -17,6 +19,10 @@ start)
 	[ -f /etc/conf/mod_load ] && grep -v '^#' /etc/conf/mod_load | while read name; do
 		[ -n "$name" -a -f /etc/conf/mod.d/$name ] || continue
 		/sbin/modadmin -l $name > /dev/null
+	done
+	[ -f /etc/conf/mod_try ] && grep -v '^#' /etc/conf/mod_try | while read name; do
+		[ -n "$name" -a -f /etc/conf/mod.d/$name ] || continue
+		/sbin/modadmin -l $name > /dev/null 2>&1
 	done
 	;;
 esac

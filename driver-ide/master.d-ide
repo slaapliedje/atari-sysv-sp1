@@ -1,0 +1,8 @@
+*ident	"ide 0.1 - IDE (ATA) disks at 0xF00000: /dev/dsk/ideUsS"
+*
+* IDE - an empty block and character driver: its rows in bdevsw and
+* cdevsw are filled by the loadable module (driver-ide/ide.c), which
+* loads only where an IDE interface answers.
+*
+*FLAG	PREFIX	MAJOR	#DEV	DEPENDENCIES/VARIABLES
+obcsn	ide	48

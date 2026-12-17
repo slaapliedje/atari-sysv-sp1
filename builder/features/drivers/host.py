@@ -6,7 +6,8 @@ SP1 = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.ab
 DLM = os.path.join(SP1, "dlm", "asv")
 # module name -> its driver directory
 MODULES = {"dp": "driver-dp", "nu": "driver-nu", "md": "driver-md", "tlk": "driver-tlk",
-           "ub": "driver-ub", "snd": "driver-snd", "midi": "driver-midi"}
+           "ub": "driver-ub", "snd": "driver-snd", "midi": "driver-midi",
+           "ide": "driver-ide"}
 # what driver-ub/install.sh reads (its cat line) and installs
 UB_FILES = ("install.sh ub.init ub.default master.d-ub ub.c ub.h ub_io.c usb.c usb.h usb_defs.h "
             "usb_api.h hub.c hub.h ucd.c udd.c isp116x.c isp116x.h ubstor.c ubstor.h ubhid.c "
@@ -72,18 +73,24 @@ def build(kernel, work, pay, log):
         shutil.copy(os.path.join(ub, f), os.path.join(pay, "ub", f))
     shutil.copy(tool, os.path.join(pay, "ub", "ubtool"))
     shutil.copy(os.path.join(b, "spare.o"), os.path.join(pay, "ub", "ub.pc.o"))
+    # ide: the empty driver for the kernel (the rows the module fills)
+    os.makedirs(os.path.join(pay, "ide"))
+    shutil.copy(os.path.join(SP1, "driver-ide", "master.d-ide"), os.path.join(pay, "ide"))
+    shutil.copy(os.path.join(b, "spare.o"), os.path.join(pay, "ide", "ide.o"))
     # nu: bringing nu0 up by hand
     for f in ("nuup.sh", "strcf.nu"):
         shutil.copy(os.path.join(SP1, "driver-nu", f), pay)
-    # md: its counters and what the cartridge says (mdstat), built static
+    # mdstat (the cartridge's link and counters) and idestat (the IDE
+    # drives and their slices), built static
     env = dict(os.environ)
     env.setdefault("ASV_CROSS", os.path.expanduser("~/opt/asv-cross"))
     env.setdefault("ASV_SYSROOT", os.path.join(env["ASV_CROSS"], "m68k-cbm-sysv4", "sysroot"))
-    md = os.path.join(SP1, "driver-md")
-    r = subprocess.run([os.path.join(SP1, "rsync", "asv-static-cc"), "-O", "-I" + md, "-o",
-                        os.path.join(pay, "mdstat"), os.path.join(md, "mdstat.c")],
-                       capture_output=True, text=True, env=env)
-    open(os.path.join(work, "mdstat.out"), "w").write(r.stdout + r.stderr)
-    if r.returncode or not os.path.exists(os.path.join(pay, "mdstat")):
-        raise SystemExit("drivers: mdstat was not built: see %s/mdstat.out" % work)
+    for tool, d in (("mdstat", "driver-md"), ("idestat", "driver-ide")):
+        src = os.path.join(SP1, d)
+        r = subprocess.run([os.path.join(SP1, "rsync", "asv-static-cc"), "-O", "-I" + src, "-o",
+                            os.path.join(pay, tool), os.path.join(src, tool + ".c")],
+                           capture_output=True, text=True, env=env)
+        open(os.path.join(work, tool + ".out"), "w").write(r.stdout + r.stderr)
+        if r.returncode or not os.path.exists(os.path.join(pay, tool)):
+            raise SystemExit("drivers: %s was not built: see %s/%s.out" % (tool, work, tool))
     log("loader + modules built (%s)" % ", ".join(sizes))

@@ -84,7 +84,8 @@ vanilla 1.1-06 runtime image in Hatari):
 - `drivers`: the loadable-module loader linked into the kernel and every
   sp1 driver as a module: DaynaPORT (/dev/en0), NetUSBee Ethernet
   (/dev/nu0, nuup.sh by hand), SidecarTridge WiFi with the MD/Net
-  firmware (/dev/md0; see driver-md/README.md), USB on the Lightning VME or the NetUSBee
+  firmware (/dev/md0; see driver-md/README.md), IDE disks
+  (/dev/dsk/ide0s0...; see driver-ide/README.md), USB on the Lightning VME or the NetUSBee
   (sticks on /dev/dsk/usbN, keyboards and mice, ubtool and its daemon),
   the ATW800/2's transputer links, sound and MIDI. A module loads at the
   first open of its device and only where its card answers, so the ones
