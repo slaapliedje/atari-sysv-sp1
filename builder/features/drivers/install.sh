@@ -12,11 +12,14 @@ rm -f /etc/rc2.d/S02dlm; ln /etc/init.d/dlm /etc/rc2.d/S02dlm || exit 1
 [ -d /etc/conf/mod.d ] || mkdir -p /etc/conf/mod.d
 [ -f /etc/conf/mod_register ] || echo '# TYPE NAME MAJOR (sdev = STREAMS driver, cdev = character driver)' > /etc/conf/mod_register
 [ -f /etc/conf/mod_load ] || echo '# modules loaded at boot, one a line' > /etc/conf/mod_load
-# ide: its empty driver (the rows the module fills) goes into the kernel
-# with the same buildsys
-cp ide/master.d-ide /etc/master.d/ide || exit 1
-(cd ide && /usr/sbin/mkboot -m /etc/master.d -d /boot ide.o) || exit 1
-grep '^INCLUDE:IDE$' /stand/system > /dev/null || echo "INCLUDE:IDE" >> /stand/system
+# ide, acsi: their empty drivers (the rows the modules fill) go into the
+# kernel with the same buildsys
+for n in ide acsi
+do	N=`echo $n | tr '[a-z]' '[A-Z]'`
+	cp $n/master.d-$n /etc/master.d/$n || exit 1
+	(cd $n && /usr/sbin/mkboot -m /etc/master.d -d /boot $n.o) || exit 1
+	grep "^INCLUDE:$N\$" /stand/system > /dev/null || echo "INCLUDE:$N" >> /stand/system
+done
 # ub: the device nodes, ubtool, /etc/init.d/ub (it loads the module and
 # starts the daemon where a host controller answers), /etc/default/ub, and
 # the empty driver into the kernel: buildsys relinks it now, the loader too
@@ -27,7 +30,7 @@ bus=`cat usb_bus`
 sed "s/^BUS=.*/BUS=$bus/" /etc/default/ub > /tmp/ub.default && cp /tmp/ub.default /etc/default/ub || exit 1
 rm -f /tmp/ub.default
 # the modules
-for m in dp nu md tlk ub snd midi ide
+for m in dp nu md tlk ub snd midi ide acsi
 do
 	cp mod.d/$m /etc/conf/mod.d/$m && chmod 644 /etc/conf/mod.d/$m || exit 1
 done
@@ -38,7 +41,9 @@ do
 done
 grep '^snd$' /etc/conf/mod_load > /dev/null || echo snd >> /etc/conf/mod_load
 [ -f /etc/conf/mod_try ] || echo '# modules tried at boot, one a line: in only where their hardware answers' > /etc/conf/mod_try
-grep '^ide$' /etc/conf/mod_try > /dev/null || echo ide >> /etc/conf/mod_try
+for m in ide acsi
+do	grep "^$m\$" /etc/conf/mod_try > /dev/null || echo $m >> /etc/conf/mod_try
+done
 chmod 644 /etc/conf/mod_register /etc/conf/mod_load /etc/conf/mod_try
 # the device nodes: en0 is dp's (c 63 41) until the net feature's netcard
 # finds a Riebl at boot (the stock la driver, c 63 5); nu0 the NetUSBee's,
@@ -61,6 +66,17 @@ do	n=0
 	done
 done
 cp idestat /usr/local/bin/idestat && chmod 755 /usr/local/bin/idestat || exit 1
+# ACSI disks: targets 0-7, slices 0-f (minor target * 16 + slice)
+for u in 0 1 2 3 4 5 6 7
+do	n=0
+	for s in 0 1 2 3 4 5 6 7 8 9 a b c d e f
+	do	m=`expr $u \* 16 + $n`; n=`expr $n + 1`
+		rm -f /dev/dsk/acsi${u}s$s /dev/rdsk/acsi${u}s$s
+		mknod /dev/dsk/acsi${u}s$s b 49 $m && mknod /dev/rdsk/acsi${u}s$s c 49 $m || exit 1
+		chmod 600 /dev/dsk/acsi${u}s$s /dev/rdsk/acsi${u}s$s
+	done
+done
+cp acsistat /usr/local/bin/acsistat && chmod 755 /usr/local/bin/acsistat || exit 1
 # the links: root and group tlk only (a transputer after a reset answers
 # with whatever was left in its memory)
 grep '^tlk:' /etc/group > /dev/null || /usr/sbin/groupadd -g 110 tlk || exit 1
@@ -77,7 +93,7 @@ cp nuup.sh strcf.nu /usr/local/lib/netusbee/ || exit 1
 chmod 755 /usr/local/lib/netusbee/nuup.sh && chmod 644 /usr/local/lib/netusbee/strcf.nu
 ls -l /etc/conf/mod.d; cat /etc/conf/mod_register /etc/conf/mod_load
 ls -l /dev/en0 /dev/nu0 /dev/md0 /dev/link0 /dev/link1 /dev/audio /dev/midi /dev/midit /dev/ub0
-ls -l /dev/dsk/ide0sf /dev/rdsk/ide1s0 /boot/IDE
+ls -l /dev/dsk/ide0sf /dev/rdsk/ide1s0 /boot/IDE /dev/dsk/acsi0sf /dev/rdsk/acsi7s0 /boot/ACSI
 grep INCLUDE /stand/system
 # the new kernel boots next (the modules' features need it running)
 touch $STATE/reboot

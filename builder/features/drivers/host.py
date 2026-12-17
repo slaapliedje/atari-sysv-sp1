@@ -7,7 +7,7 @@ DLM = os.path.join(SP1, "dlm", "asv")
 # module name -> its driver directory
 MODULES = {"dp": "driver-dp", "nu": "driver-nu", "md": "driver-md", "tlk": "driver-tlk",
            "ub": "driver-ub", "snd": "driver-snd", "midi": "driver-midi",
-           "ide": "driver-ide"}
+           "ide": "driver-ide", "acsi": "driver-acsi"}
 # what driver-ub/install.sh reads (its cat line) and installs
 UB_FILES = ("install.sh ub.init ub.default master.d-ub ub.c ub.h ub_io.c usb.c usb.h usb_defs.h "
             "usb_api.h hub.c hub.h ucd.c udd.c isp116x.c isp116x.h ubstor.c ubstor.h ubhid.c "
@@ -73,10 +73,11 @@ def build(kernel, work, pay, log):
         shutil.copy(os.path.join(ub, f), os.path.join(pay, "ub", f))
     shutil.copy(tool, os.path.join(pay, "ub", "ubtool"))
     shutil.copy(os.path.join(b, "spare.o"), os.path.join(pay, "ub", "ub.pc.o"))
-    # ide: the empty driver for the kernel (the rows the module fills)
-    os.makedirs(os.path.join(pay, "ide"))
-    shutil.copy(os.path.join(SP1, "driver-ide", "master.d-ide"), os.path.join(pay, "ide"))
-    shutil.copy(os.path.join(b, "spare.o"), os.path.join(pay, "ide", "ide.o"))
+    # ide, acsi: their empty drivers for the kernel (the rows the modules fill)
+    for n in ("ide", "acsi"):
+        os.makedirs(os.path.join(pay, n))
+        shutil.copy(os.path.join(SP1, "driver-" + n, "master.d-" + n), os.path.join(pay, n))
+        shutil.copy(os.path.join(b, "spare.o"), os.path.join(pay, n, n + ".o"))
     # nu: bringing nu0 up by hand
     for f in ("nuup.sh", "strcf.nu"):
         shutil.copy(os.path.join(SP1, "driver-nu", f), pay)
@@ -85,7 +86,7 @@ def build(kernel, work, pay, log):
     env = dict(os.environ)
     env.setdefault("ASV_CROSS", os.path.expanduser("~/opt/asv-cross"))
     env.setdefault("ASV_SYSROOT", os.path.join(env["ASV_CROSS"], "m68k-cbm-sysv4", "sysroot"))
-    for tool, d in (("mdstat", "driver-md"), ("idestat", "driver-ide")):
+    for tool, d in (("mdstat", "driver-md"), ("idestat", "driver-ide"), ("acsistat", "driver-acsi")):
         src = os.path.join(SP1, d)
         r = subprocess.run([os.path.join(SP1, "rsync", "asv-static-cc"), "-O", "-I" + src, "-o",
                             os.path.join(pay, tool), os.path.join(src, tool + ".c")],

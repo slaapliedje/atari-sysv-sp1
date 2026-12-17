@@ -1,0 +1,8 @@
+*ident	"acsi 0.1 - disks on the ACSI port: /dev/dsk/acsiTsS"
+*
+* ACSI - an empty block and character driver: its rows in bdevsw and
+* cdevsw are filled by the loadable module (driver-acsi/acsi.c), which
+* loads only where an ACSI target answers.
+*
+*FLAG	PREFIX	MAJOR	#DEV	DEPENDENCIES/VARIABLES
+obcsn	acsi	49
