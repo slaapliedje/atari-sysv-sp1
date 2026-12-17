@@ -250,6 +250,10 @@ def main():
         ap.error("--base and --out are needed (or --list)")
     picked = [n for n in a.features.split(",") if n]
     order = resolve(features, picked)
+    # said now, not by Hatari halfway through (on Windows it stops in a
+    # message box nobody sees and the build never ends)
+    if any(features[n].get("guest") for n in order) and not os.path.isfile(a.tos):
+        raise SystemExit("no TOS ROM at %s: give your TOS 3.06 image with --tos FILE" % a.tos)
     opts = {}
     for s in a.set:
         k, v = s.split("=", 1)
