@@ -1,8 +1,15 @@
 #!/sbin/sh
 # datadisk: the data disk's filesystems (/etc/datadisk.conf: device, raw
-# device, mount point), mounted if the disk is there.  One left unclean
-# is checked first.  Every command in the loops gets /dev/null to read:
-# one that read its input would take the list's other lines.  (asvbuild's datadisk option)
+# device, mount point), mounted if the disk is there.  (asvbuild's
+# datadisk option)
+#
+# The disk is read once first (prtvtoc): that tells whether it is there,
+# and on a real SCSI adapter it takes the "unit attention" a disk answers
+# its first command after a bus reset with, which made the first mount
+# fail and a full fsck of a clean 2 GB filesystem follow (minutes on a
+# TT).  A filesystem is checked in full only when fsck's quick look
+# (-m) says it needs it.  Every command in the loops gets /dev/null to
+# read: one that read its input would take the list's other lines.
 PATH=/sbin:/usr/sbin:/usr/bin:/etc; export PATH
 C=/etc/datadisk.conf
 [ -f $C ] || exit 0
@@ -10,11 +17,16 @@ case "$1" in
 start)
 	while read dev rdev mp
 	do	[ -d "$mp" ] || continue
+		# no disk: say nothing (a second try: the first may be the unit attention)
+		prtvtoc $rdev < /dev/null > /dev/null 2>&1 ||
+		    prtvtoc $rdev < /dev/null > /dev/null 2>&1 || continue
 		mount -F ufs $dev $mp < /dev/null > /dev/null 2>&1 && continue
-		# no disk: say nothing
-		prtvtoc $rdev < /dev/null > /dev/null 2>&1 || continue
-		echo "datadisk: checking $mp"
-		fsck -F ufs -y $rdev < /dev/null > /dev/null 2>&1
+		if fsck -F ufs -m $rdev < /dev/null > /dev/null 2>&1; then
+			:		# clean: the mount is tried again below
+		else
+			echo "datadisk: $mp was not unmounted cleanly; checking it (this can take minutes)"
+			fsck -F ufs -y $rdev < /dev/null > /dev/null 2>&1
+		fi
 		mount -F ufs $dev $mp < /dev/null || echo "datadisk: $mp not mounted"
 	done < $C
 	;;
