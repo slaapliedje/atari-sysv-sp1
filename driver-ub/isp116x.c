@@ -1234,7 +1234,7 @@ long
 isp116x_poll_int(struct ub_intjob *jobs, int n)
 {
 	struct isp116x *isp116x = &isp116x_dev;
-	static const unsigned char zeros[8] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+	static const unsigned char zeros[UB_INTLEN];
 	PTD ptds[UB_NINTJOB];
 	long wlen = 0, rlen = 0, stat = 0, cc, i, t, done;
 
@@ -1248,7 +1248,7 @@ isp116x_poll_int(struct ub_intjob *jobs, int n)
 		PTD *p = &ptds[i];
 
 		j->act = -1;
-		if (j->len > 8 || j->len < 1 || devgone == j->dev) {
+		if (j->len > UB_INTLEN || j->len < 1 || devgone == j->dev) {
 			unlock_usb(&job_in_progress);
 			return -1;
 		}

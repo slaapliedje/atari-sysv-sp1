@@ -89,8 +89,14 @@ static int ub_open_count;
  * The minor is the low byte whether the number comes in the old form
  * (the gateway's) or the new (a buffer's b_edev). */
 #define UB_DISKBASE	16
+#define UB_JOYBASE	32		/* /dev/joyN: character only, read and ioctl */
 #define UB_MINOR(dev)	((int)((dev) & 0xff))
 #define UB_UNIT(dev)	(UB_MINOR(dev) - UB_DISKBASE)
+#define UB_JOY(dev)	(UB_MINOR(dev) - UB_JOYBASE)
+#define UB_ISJOY(dev)	(UB_JOY(dev) >= 0 && UB_JOY(dev) < UB_NJOY)
+/* an old-style read's request (the gateway puts it there) */
+#define UB_UBASE	(*(caddr_t *)(u + 0x4ec))
+#define UB_UCOUNT	(*(int *)(u + 0x4f0))
 #define UB_CHUNK	(64 * 1024)	/* bytes per class driver call */
 
 /* the stack serves one process at a time */
@@ -254,6 +260,7 @@ long a1, a2, a3, a4, a5, a6, a7, a8;
 #include "udd.c"
 #include "isp116x.c"
 #include "ubstor.c"
+#include "ubjoy.c"
 #include "ubhid.c"
 
 /* ---- the driver ------------------------------------------------------ */
@@ -325,6 +332,13 @@ int flag, otyp;
 			UB_UERROR = ENXIO;
 		else
 			ub_open_count++;
+		return 0;
+	}
+	if (UB_ISJOY(dev)) {
+		/* a joystick's place: open whether one is in or not (its
+		 * state then says present 0) */
+		if (otyp != OTYP_CHR)
+			UB_UERROR = ENXIO;
 		return 0;
 	}
 	if (otyp != OTYP_CHR && otyp != OTYP_BLK) {
@@ -629,6 +643,49 @@ caddr_t arg;
 	return copyout((caddr_t)info, arg, sizeof info) ? EFAULT : 0;
 }
 
+/* a joystick's state as it is now */
+static void
+ub_joystate(n, st)
+int n;
+struct ub_joystate *st;
+{
+	int s = splhi();
+
+	*st = ub_joy[n].state;
+	splx(s);
+}
+
+/* UBIOC_JOYINFO: the joysticks */
+static int
+ub_joylist(arg)
+caddr_t arg;
+{
+	static struct ub_joyinfo info[UB_NJOY];
+	int i, k;
+
+	ub_memset((char *)info, 0, sizeof info);
+	for (i = 0; i < UB_NJOY; i++) {
+		struct ub_joy *j = &ub_joy[i];
+		struct usb_device *d = j->dev;
+
+		if (d == (struct usb_device *)0)
+			continue;
+		info[i].present = 1;
+		info[i].devaddr = d->devnum;
+		info[i].vid = d->descriptor.idVendor;
+		info[i].pid = d->descriptor.idProduct;
+		info[i].naxes = j->layout.naxes;
+		info[i].nhats = j->layout.nhats;
+		info[i].nbuttons = j->layout.nbuttons;
+		for (k = 0; k < j->layout.naxes; k++)
+			info[i].axis_usage[k] = j->layout.axis[k].usage;
+		ub_strcpy_n(info[i].prod, d->prod, sizeof info[i].prod);
+		info[i].polls = j->polls;
+		info[i].reports = j->state.reports;
+	}
+	return copyout((caddr_t)info, arg, sizeof info) ? EFAULT : 0;
+}
+
 /* UBIOC_IKBD: bytes as from the keyboard controller, for testing */
 static int
 ub_ikbd_ioctl(arg)
@@ -697,6 +754,16 @@ int cmd, arg, mode;
 		return ub_err(ub_storlist((caddr_t)arg));
 	case UBIOC_HID:
 		return ub_err(ub_hidlist((caddr_t)arg));
+	case UBIOC_JOYINFO:
+		return ub_err(ub_joylist((caddr_t)arg));
+	case UBIOC_JOY: {
+		struct ub_joystate st;
+
+		if (!UB_ISJOY(dev))
+			return ub_err(EINVAL);
+		ub_joystate(UB_JOY(dev), &st);
+		return ub_err(copyout((caddr_t)&st, (caddr_t)arg, sizeof st) ? EFAULT : 0);
+	}
 	case UBIOC_IKBD:
 		if (drv_priv(UB_UCRED))
 			return ub_err(EPERM);
@@ -986,6 +1053,22 @@ int
 ubread(dev)
 dev_t dev;
 {
+	if (UB_ISJOY(dev)) {
+		/* the state, or as much of it as was asked for; never waits */
+		struct ub_joystate st;
+		int n = UB_UCOUNT;
+
+		ub_joystate(UB_JOY(dev), &st);
+		if (n > sizeof st)
+			n = sizeof st;
+		if (n > 0 && copyout((caddr_t)&st, UB_UBASE, n))
+			UB_UERROR = EFAULT;
+		else if (n > 0) {
+			UB_UBASE += n;
+			UB_UCOUNT -= n;
+		}
+		return 0;
+	}
 	ub_rawio(dev, B_READ);
 	return 0;
 }
@@ -994,6 +1077,10 @@ int
 ubwrite(dev)
 dev_t dev;
 {
+	if (UB_ISJOY(dev)) {
+		UB_UERROR = ENXIO;
+		return 0;
+	}
 	ub_rawio(dev, B_WRITE);
 	return 0;
 }
@@ -1042,6 +1129,7 @@ static struct cdevsw ub_csw_was;
 static struct bdevsw ub_bsw_was;
 static int ub_row = -1;
 static unsigned char ub_uopen[UB_STOR_MAX];	/* a unit open, 1 << otyp */
+static unsigned char ub_jopen[UB_NJOY];	/* a joystick's device open */
 static int ub_ctlopen;		/* /dev/ub0 open (ub_open_count only grows:
 				 * the kernel calls close at the last close) */
 
@@ -1061,6 +1149,8 @@ int flag, otyp;
 		return 0;
 	if (UB_MINOR(dev) == 0)
 		ub_ctlopen = 1;
+	else if (UB_ISJOY(dev))
+		ub_jopen[UB_JOY(dev)] = 1;
 	else if (unit >= 0 && unit < UB_STOR_MAX && otyp >= 0 && otyp < 8)
 		ub_uopen[unit] |= 1 << otyp;
 	return 0;
@@ -1075,6 +1165,8 @@ int flag, otyp;
 
 	if (UB_MINOR(dev) == 0)
 		ub_ctlopen = 0;
+	else if (UB_ISJOY(dev))
+		ub_jopen[UB_JOY(dev)] = 0;
 	else if (unit >= 0 && unit < UB_STOR_MAX && otyp >= 0 && otyp < 8)
 		ub_uopen[unit] &= ~(1 << otyp);
 	return ubclose(dev, flag, otyp);
@@ -1120,6 +1212,9 @@ ub_unload()
 		return EBUSY;
 	for (i = 0; i < UB_STOR_MAX; i++)
 		if (ub_uopen[i])
+			return EBUSY;
+	for (i = 0; i < UB_NJOY; i++)
+		if (ub_jopen[i])
 			return EBUSY;
 	s = splhi();
 	shadowcsw[ub_row] = ub_csw_was;

@@ -18,6 +18,14 @@ NetUSBee, which both carry a Philips ISP1160.
                        IKBD: their reports become the keyboard controller's
                        bytes, put into the kernel's ikbd ring (the X server
                        reads /dev/ikbd) or given to the console's termin
+    ubjoy.[ch]         joysticks, gamepads, throttles: the report layout read
+                       from the HID report descriptor, a report decoded
+                       (no kernel in it; joytest.c runs it on the PC
+                       against a `ubuser -r` dump such as x56-hid.txt).
+                       ubhid.c probes them and polls them with the
+                       keyboards and mice; /dev/joyN (minor 32 + N): a
+                       read or UBIOC_JOY gives struct ub_joystate, never
+                       waiting (ubioc.h)
     ubtool.c           its user side: start [lightning|netusbee], stop, poll,
                        devs, stor, read, daemon, hid (the keyboards and
                        mice), ikbd (inject bytes)
@@ -217,3 +225,17 @@ to the second reset left the ATL buffer full: "FIFO not empty" on every
 later transfer to the hub), now comes up at boot and comes back within a
 second when unplugged from the hub and plugged in again.  Which of the
 changes above did it was not traced.
+
+2026-12-18, ub 0.10: joysticks.  A HID interface without the boot
+protocol has its report descriptor read and parsed (ubjoy.c); axes come
+out as -32768..32767, hats 0..7 or -1, buttons as bits.  On the TT with a
+Saitek X-56 Rhino (stick 0738:2221, throttle 0738:a221) behind a hub on
+the Lightning: /dev/joy0 = 5 axes, 1 hat, 17 buttons, /dev/joy1 = 8
+axes, 36 buttons; `ubtool joy` lists them, `ubtool joy N` prints the
+state as it changes; about 30 polls a second with both in, the daemon at
+some 4% of the CPU.  The interrupt list takes 8 transfers of up to 32
+bytes now (isp116x_poll_int; was 4 of 8).  Reports longer than the
+endpoint's packet, or than 32 bytes, are refused.  `ubuser -r` dumps
+every HID interface's report descriptor and a few reports from user
+space (stop the daemon and `ubtool stop` first; `ubtool start` after,
+the stop holds until then).

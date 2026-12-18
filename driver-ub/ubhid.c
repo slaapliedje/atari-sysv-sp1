@@ -13,6 +13,12 @@
  * as one list (isp116x_poll_int), which tries each once in the next USB
  * frame while the daemon sleeps (a NAK, nothing to report, is the usual
  * answer).
+ *
+ * Joysticks, gamepads and throttles are HID without the boot protocol:
+ * what their reports hold is read from the report descriptor (ubjoy.c)
+ * when the device is found, each report decoded into ub_joy[N].state,
+ * and ub.c gives that to whoever reads /dev/joyN.  Their pipes are in
+ * the daemon's same list.
  */
 #include "ub.h"
 #include "usb.h"
@@ -20,11 +26,12 @@
 #include "ubhid.h"
 
 struct ub_hid ub_hid[UB_HID_MAX];
+struct ub_joy ub_joy[UB_NJOY];
 
 static long hid_probe();
 static long hid_disconnect();
 static long hid_ioctl();
-static char hid_lname[] = "USB HID keyboard and mouse";
+static char hid_lname[] = "USB HID keyboard, mouse and joystick";
 static struct uddif hid_uif = {
 	0, USB_API_VERSION, USB_DEVICE, hid_lname, "hid", 0, 0,
 	hid_probe, hid_disconnect, 0, hid_ioctl, 0
@@ -206,6 +213,9 @@ ub_hid_present()
 	for (i = 0; i < UB_HID_MAX; i++)
 		if (ub_hid[i].dev)
 			return 1;
+	for (i = 0; i < UB_NJOY; i++)
+		if (ub_joy[i].dev)
+			return 1;
 	return 0;
 }
 
@@ -214,9 +224,10 @@ ub_hid_present()
 int
 ub_hid_poll()
 {
-	struct ub_intjob jobs[UB_HID_MAX];
-	struct ub_hid *hs[UB_HID_MAX];
-	unsigned char bufs[UB_HID_MAX][8];
+	struct ub_intjob jobs[UB_NINTJOB];
+	struct ub_hid *hs[UB_NINTJOB];
+	struct ub_joy *js[UB_NINTJOB];
+	unsigned char bufs[UB_NINTJOB][UB_INTLEN];
 	int i, n = 0, got = 0;
 
 	for (i = 0; i < UB_HID_MAX; i++) {
@@ -226,10 +237,24 @@ ub_hid_poll()
 			continue;
 		h->polls++;
 		hs[n] = h;
+		js[n] = (struct ub_joy *)0;
 		jobs[n].dev = h->dev;
 		jobs[n].pipe = h->pipe;
 		jobs[n].buf = bufs[n];
 		jobs[n].len = h->maxp > 8 ? 8 : h->maxp;
+		n++;
+	}
+	for (i = 0; i < UB_NJOY && n < UB_NINTJOB; i++) {
+		struct ub_joy *j = &ub_joy[i];
+
+		if (j->dev == (struct usb_device *)0)
+			continue;
+		j->polls++;
+		js[n] = j;
+		jobs[n].dev = j->dev;
+		jobs[n].pipe = j->pipe;
+		jobs[n].buf = bufs[n];
+		jobs[n].len = j->len;
 		n++;
 	}
 	if (n == 0 || isp116x_poll_int(jobs, n) < 0)
@@ -237,6 +262,22 @@ ub_hid_poll()
 	for (i = 0; i < n; i++) {
 		struct ub_hid *h = hs[i];
 
+		if (js[i] != (struct ub_joy *)0) {
+			struct ub_joystate st;
+
+			if (jobs[i].act < 1)
+				continue;
+			st = js[i]->state;
+			if (ubj_decode(&js[i]->layout, bufs[i], (int)jobs[i].act, &st)) {
+				int s = splhi();
+
+				st.reports++;
+				js[i]->state = st;
+				splx(s);
+				got++;
+			}
+			continue;
+		}
 		if (jobs[i].act < 3)
 			continue;
 		h->reports++;
@@ -247,6 +288,65 @@ ub_hid_poll()
 			mouse_report(h, bufs[i], (int)jobs[i].act);
 	}
 	return got;
+}
+
+/* an interface without the boot protocol: a joystick, if its report
+ * descriptor says so */
+static long
+joy_probe(dev, ifnum)
+struct usb_device *dev;
+unsigned int ifnum;
+{
+	static unsigned char rd[512];
+	struct usb_interface *iface = &dev->config.if_desc[ifnum];
+	struct usb_endpoint_descriptor *ep = (struct usb_endpoint_descriptor *)0;
+	struct ub_joy *j;
+	long num = iface->desc.bInterfaceNumber, r, len, maxp;
+	int i, s;
+
+	for (i = 0; i < iface->desc.bNumEndpoints; i++)
+		if ((iface->ep_desc[i].bmAttributes & USB_ENDPOINT_XFERTYPE_MASK) == USB_ENDPOINT_XFER_INT &&
+		    (iface->ep_desc[i].bEndpointAddress & USB_DIR_IN))
+			ep = &iface->ep_desc[i];
+	if (ep == (struct usb_endpoint_descriptor *)0)
+		return -1;
+	for (i = 0; i < UB_NJOY && ub_joy[i].dev != (struct usb_device *)0; i++)
+		;
+	if (i == UB_NJOY)
+		return -1;
+	j = &ub_joy[i];
+	/* the HID descriptor names the report descriptor's length */
+	r = usb_get_class_descriptor(dev, num, 0x21, 0, rd, 9L);
+	if (r < 9 || rd[1] != 0x21)
+		return -1;
+	len = rd[7] | (rd[8] << 8);
+	if (len < 1 || len > sizeof rd)
+		return -1;
+	if (usb_get_class_descriptor(dev, num, 0x22, 0, rd, len) < len)
+		return -1;
+	memset((char *)j, 0, sizeof *j);
+	if (ubj_parse(rd, (int)len, &j->layout) < 0)
+		return -1;		/* some other HID thing, quietly */
+	j->pipe = usb_rcvintpipe(dev, (long)(ep->bEndpointAddress & USB_ENDPOINT_NUMBER_MASK));
+	maxp = usb_maxpacket(dev, j->pipe);
+	j->len = maxp > UB_INTLEN ? UB_INTLEN : maxp;
+	if (j->layout.nbytes > j->len) {
+		ALERT(("ubhid: device %d interface %ld: a joystick with reports of %d bytes, more than the %d handled",
+		    (int)dev->devnum, num, j->layout.nbytes, j->len));
+		return -1;
+	}
+	usb_set_idle(dev, num, 0, 0);	/* a report only when something changed */
+	j->ifnum = ifnum;
+	j->state.present = 1;
+	j->state.naxes = j->layout.naxes;
+	j->state.nhats = j->layout.nhats;
+	j->state.nbuttons = j->layout.nbuttons;
+	for (s = 0; s < UB_JOY_HATS; s++)
+		j->state.hat[s] = -1;
+	j->dev = dev;			/* last: the poll takes it from here */
+	ALERT(("ubhid: /dev/joy%d: \"%s\", device %d: %d axes, %d hats, %d buttons",
+	    i, dev->prod, (int)dev->devnum, j->layout.naxes, j->layout.nhats, j->layout.nbuttons));
+	return 0;
 }
 
 static long
@@ -261,10 +361,8 @@ unsigned int ifnum;
 
 	if (iface->desc.bInterfaceClass != USB_CLASS_HID)
 		return -1;
-	if (iface->desc.bInterfaceSubClass != USB_SUB_HID_BOOT) {
-		ALERT(("ubhid: device %d interface %d: HID without the boot protocol, not handled", (int)dev->devnum, ifnum));
-		return -1;
-	}
+	if (iface->desc.bInterfaceSubClass != USB_SUB_HID_BOOT)
+		return joy_probe(dev, ifnum);
 	if (iface->desc.bInterfaceProtocol == 1)
 		kind = UB_HID_KBD;
 	else if (iface->desc.bInterfaceProtocol == 2)
@@ -312,6 +410,12 @@ struct usb_device *dev;
 		if (ub_hid[i].dev == dev) {
 			ALERT(("ubhid: USB %s, device %d, gone", ub_hid[i].kind == UB_HID_KBD ? "keyboard" : "mouse", (int)dev->devnum));
 			ub_hid[i].dev = (struct usb_device *)0;
+		}
+	for (i = 0; i < UB_NJOY; i++)
+		if (ub_joy[i].dev == dev) {
+			ALERT(("ubhid: /dev/joy%d, device %d, gone", i, (int)dev->devnum));
+			ub_joy[i].dev = (struct usb_device *)0;
+			memset((char *)&ub_joy[i].state, 0, sizeof ub_joy[i].state);
 		}
 	return 0;
 }

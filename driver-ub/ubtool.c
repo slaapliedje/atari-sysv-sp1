@@ -16,6 +16,8 @@
  *   ubtool status           the state and the bus; exit 1 = no host controller
  *   ubtool hid              the keyboards and mice
  *   ubtool ikbd HH ...      bytes as from the keyboard controller (root)
+ *   ubtool joy              the joysticks (/dev/joyN)
+ *   ubtool joy N [SECONDS]  joystick N's state, a line whenever it changes
  */
 #include <stdio.h>
 #include <string.h>
@@ -130,7 +132,7 @@ char **argv;
 	int n, i, r;
 
 	if (argc < 2) {
-		printf("usage: ubtool start [lightning|netusbee]|stop|poll [N]|devs|stor|read UNIT LBA N|dd UNIT LBA N|daemon|hid|ikbd HH ...\n");
+		printf("usage: ubtool start [lightning|netusbee]|stop|poll [N]|devs|stor|read UNIT LBA N|dd UNIT LBA N|daemon|hid|joy [N [SECONDS]]|ikbd HH ...\n");
 		return 2;
 	}
 	if ((fd = open("/dev/ub0", O_RDWR)) < 0)
@@ -184,6 +186,64 @@ char **argv;
 			printf("no USB keyboard or mouse\n");
 		else
 			printf("%lu bytes given to the ikbd driver\n", h[0].ikbd_bytes);
+	} else if (strcmp(argv[1], "joy") == 0 && argc > 2) {
+		static char *un[] = { "?", "X", "Y", "Z", "Rx", "Ry", "Rz", "Slider", "Dial", "Wheel",
+			"Rudder", "Throttle", "Accel", "Brake", "Hat" };
+		static struct ub_joyinfo ji[UB_NJOY];
+		static struct ub_joystate st, was;
+		static char name[] = "/dev/joy0";
+		int jfd, secs = argc > 3 ? (int)number(argv[3]) : 10, t;
+
+		n = (int)number(argv[2]);
+		if (n < 0 || n >= UB_NJOY) {
+			printf("ubtool joy: joysticks are 0 to %d\n", UB_NJOY - 1);
+			return 2;
+		}
+		if (ioctl(fd, UBIOC_JOYINFO, ji) < 0)
+			fail("UBIOC_JOYINFO");
+		name[8] = '0' + n;
+		if ((jfd = open(name, O_RDONLY)) < 0)
+			fail(name);
+		if (ji[n].present) {
+			printf("axes:");
+			for (i = 0; i < ji[n].naxes; i++)
+				printf(" %s", un[ji[n].axis_usage[i] < 15 ? ji[n].axis_usage[i] : 0]);
+			printf("\n");
+		}
+		for (t = 0; t < secs * 20; t++) {
+			if (read(jfd, (char *)&st, sizeof st) != sizeof st)
+				fail("read");
+			if (t == 0 || st.reports != was.reports || st.present != was.present) {
+				if (!st.present)
+					printf("no joystick\n");
+				else {
+					printf("%lu:", st.reports);
+					for (i = 0; i < st.naxes; i++)
+						printf(" %d", st.axis[i]);
+					printf(" |");
+					for (i = 0; i < st.nhats; i++)
+						printf(" %d", st.hat[i]);
+					printf(" | %08lx %08lx\n", st.buttons[1], st.buttons[0]);
+				}
+				was = st;
+			}
+			poll((struct pollfd *)0, 0, 50);
+		}
+	} else if (strcmp(argv[1], "joy") == 0) {
+		static struct ub_joyinfo ji[UB_NJOY];
+		int any = 0;
+
+		if (ioctl(fd, UBIOC_JOYINFO, ji) < 0)
+			fail("UBIOC_JOYINFO");
+		for (i = 0; i < UB_NJOY; i++)
+			if (ji[i].present) {
+				any = 1;
+				printf("joy %d: %04x:%04x \"%s\", device %d: %d axes, %d hats, %d buttons; %lu polls, %lu reports\n",
+				    i, ji[i].vid, ji[i].pid, ji[i].prod, ji[i].devaddr, ji[i].naxes, ji[i].nhats,
+				    ji[i].nbuttons, ji[i].polls, ji[i].reports);
+			}
+		if (!any)
+			printf("no USB joystick\n");
 	} else if (strcmp(argv[1], "ikbd") == 0 && argc > 2) {
 		struct ub_ikbd k;
 

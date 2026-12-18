@@ -1,0 +1,59 @@
+ISP1160 on the Lightning VME, words swapped
+New USB device (1) NetUSBee Root Hub
+New USB device (2) USB2.1 Hub
+New USB device (3) Saitek Pro Flight X-56 Rhino St
+New USB device (4) Saitek Pro Flight X-56 Rhino Th
+dev 0: addr 1  0000:0000  class 9  "" "NetUSBee Root Hub" "" (hub)
+dev 1: addr 2  05e3:0610  class 9  "GenesysLogic" "USB2.1 Hub" "" (hub)
+dev 2: addr 3  0738:2221  class 0  "Mad Catz" "Saitek Pro Flight X-56 Rhino St"
+dev 3: addr 4  0738:a221  class 0  "Mad Catz" "Saitek Pro Flight X-56 Rhino Th"
+hid 0738:2221 dev 3 interface 0: subclass 0 protocol 0, 1 endpoints
+  HID descriptor: ret 9, report descriptor 103 bytes
+  report descriptor: ret 103 status 0
+  rd: 05 01 09 04 a1 01 09 01 a1 00 09 30 09 31 15 00
+  rd: 27 ff ff 00 00 75 10 95 02 81 02 09 35 15 00 26
+  rd: ff 0f 75 0c 95 01 81 02 05 01 09 39 15 01 25 08
+  rd: 35 00 46 3b 01 66 14 00 75 04 95 01 81 42 05 09
+  rd: 19 01 29 11 15 00 25 01 95 11 75 01 81 02 75 07
+  rd: 95 01 81 01 05 01 09 33 09 34 15 00 26 ff 00 75
+  rd: 08 95 02 81 02 c0 c0
+  endpoint 81 attr 03 maxp 16 interval 10
+  report (11): 49 7e 0e 83 08 08 00 40 00 80 7f
+  report (11): 59 7e 07 83 08 08 00 40 00 80 7f
+  report (11): 47 7e 11 83 08 08 00 40 00 80 80
+  report (11): 49 7e 1c 83 08 08 00 40 00 80 7f
+hid 0738:2221 dev 3 interface 2: subclass 0 protocol 0, 1 endpoints
+  HID descriptor: ret 9, report descriptor 88 bytes
+  report descriptor: ret 88 status 0
+  rd: 06 00 ff 09 01 a1 01 15 00 26 ff 00 09 00 a1 02
+  rd: 85 ff 09 20 75 08 95 3f 81 02 c0 09 01 a1 02 85
+  rd: 01 09 21 75 08 95 3f b1 02 c0 09 02 a1 02 85 08
+  rd: 09 22 75 08 95 10 b1 02 c0 09 03 a1 02 85 09 09
+  rd: 23 75 08 95 3f b1 02 c0 09 05 a1 02 85 0b 09 25
+  rd: 75 08 95 3f b1 02 c0 c0
+  endpoint 82 attr 03 maxp 64 interval 10
+  no report in 2 s (last ret 0 status 0)
+hid 0738:a221 dev 4 interface 0: subclass 0 protocol 0, 1 endpoints
+  HID descriptor: ret 9, report descriptor 69 bytes
+  report descriptor: ret 69 status 0
+  rd: 05 01 09 04 a1 01 09 01 a1 00 09 30 09 31 16 00
+  rd: 00 26 ff 03 75 0a 95 02 81 02 05 09 19 01 29 24
+  rd: 15 00 25 01 75 01 95 24 81 02 05 01 09 32 09 33
+  rd: 09 35 09 34 09 36 09 37 15 00 26 ff 00 75 08 95
+  rd: 06 81 02 c0 c0
+  endpoint 81 attr 03 maxp 16 interval 10
+  report (13): ff ff 0f 00 00 00 20 14 80 e0 80 ff ff
+  report (13): ff ff 0f 00 00 00 20 14 80 df 80 ff ff
+  report (13): ff ff 0f 00 00 00 20 14 80 e0 80 ff ff
+  report (13): ff ff 0f 00 00 00 20 14 80 df 80 ff ff
+hid 0738:a221 dev 4 interface 2: subclass 0 protocol 0, 1 endpoints
+  HID descriptor: ret 9, report descriptor 88 bytes
+  report descriptor: ret 88 status 0
+  rd: 06 00 ff 09 01 a1 01 15 00 26 ff 00 09 00 a1 02
+  rd: 85 ff 09 20 75 08 95 3f 81 02 c0 09 01 a1 02 85
+  rd: 01 09 21 75 08 95 3f b1 02 c0 09 02 a1 02 85 08
+  rd: 09 22 75 08 95 10 b1 02 c0 09 03 a1 02 85 09 09
+  rd: 23 75 08 95 3f b1 02 c0 09 05 a1 02 85 0b 09 25
+  rd: 75 08 95 3f b1 02 c0 c0
+  endpoint 82 attr 03 maxp 64 interval 10
+  no report in 2 s (last ret 0 status 0)

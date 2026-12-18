@@ -7,6 +7,9 @@
  *
  * -h: then poll the first HID boot device's interrupt pipe for as long
  *     again, printing every report (the kernel's ubhid does this).
+ * -r: then, for every HID interface of every device: the interface, its
+ *     endpoints, the report descriptor in hex, and the reports its
+ *     interrupt IN pipe gives for two seconds (joysticks and the like).
  */
 #include "ub.h"
 #include "usb.h"
@@ -95,12 +98,80 @@ int secs;
 	ub_uprintf("hid: %d polls, %d reports, %d NAKs, %d other errors\n", polls, reports, naks, errs);
 }
 
+/* -r: every HID interface, its report descriptor and a few reports */
+static void
+hid_dump()
+{
+	static unsigned char rd[2048], rep[64];
+	struct usb_device *dev;
+	struct usb_interface *iface;
+	struct usb_endpoint_descriptor *ep;
+	unsigned long pipe;
+	long r, act, maxp, len;
+	int i, j, k, n, got;
+
+	for (i = 0; i < USB_MAX_DEVICE; i++) {
+		if ((dev = usb_get_dev_index(i)) == NULL)
+			continue;
+		for (j = 0; j < dev->config.no_of_if; j++) {
+			iface = &dev->config.if_desc[j];
+			if (iface->desc.bInterfaceClass != USB_CLASS_HID)
+				continue;
+			ub_uprintf("hid %04x:%04x dev %d interface %d: subclass %d protocol %d, %d endpoints\n",
+			    dev->descriptor.idVendor, dev->descriptor.idProduct, (int)dev->devnum,
+			    iface->desc.bInterfaceNumber, iface->desc.bInterfaceSubClass,
+			    iface->desc.bInterfaceProtocol, iface->desc.bNumEndpoints);
+			/* the HID descriptor (0x21) names the report descriptor's length */
+			len = 0;
+			r = usb_get_class_descriptor(dev, (long)iface->desc.bInterfaceNumber, 0x21, 0, rd, 9L);
+			if (r >= 9 && rd[1] == 0x21)
+				len = rd[7] | (rd[8] << 8);
+			ub_uprintf("  HID descriptor: ret %ld, report descriptor %ld bytes\n", r, len);
+			if (len <= 0 || len > sizeof rd)
+				len = 512;
+			r = usb_get_class_descriptor(dev, (long)iface->desc.bInterfaceNumber, 0x22, 0, rd, len);
+			ub_uprintf("  report descriptor: ret %ld status %lx\n", r, dev->status);
+			for (k = 0; k < r; k++)
+				ub_uprintf("%s%02x", k % 16 ? " " : (k ? "\n  rd: " : "  rd: "), rd[k]);
+			if (r > 0)
+				ub_uprintf("\n");
+			for (k = 0; k < iface->desc.bNumEndpoints; k++) {
+				ep = &iface->ep_desc[k];
+				ub_uprintf("  endpoint %02x attr %02x maxp %d interval %d\n", ep->bEndpointAddress,
+				    ep->bmAttributes, ep->wMaxPacketSize, ep->bInterval);
+				if ((ep->bmAttributes & USB_ENDPOINT_XFERTYPE_MASK) != USB_ENDPOINT_XFER_INT ||
+				    !(ep->bEndpointAddress & USB_DIR_IN))
+					continue;
+				pipe = usb_rcvintpipe(dev, (long)(ep->bEndpointAddress & USB_ENDPOINT_NUMBER_MASK));
+				maxp = usb_maxpacket(dev, pipe);
+				if (maxp > sizeof rep)
+					maxp = sizeof rep;
+				for (n = 0, got = 0; n < 200 && got < 4; n++) {
+					act = 0;
+					r = usb_bulk_msg(dev, pipe, rep, maxp, &act, USB_CNTL_TIMEOUT, 0);
+					if (r >= 0 && act > 0) {
+						int m;
+						got++;
+						ub_uprintf("  report (%ld):", act);
+						for (m = 0; m < act; m++)
+							ub_uprintf(" %02x", rep[m]);
+						ub_uprintf("\n");
+					}
+					mdelay(10);
+				}
+				if (!got)
+					ub_uprintf("  no report in 2 s (last ret %ld status %lx)\n", r, dev->status);
+			}
+		}
+	}
+}
+
 int
 main(argc, argv)
 int argc;
 char **argv;
 {
-	int bus = UB_LIGHTNING, secs = 5, i, t, hid = 0;
+	int bus = UB_LIGHTNING, secs = 5, i, t, hid = 0, dump = 0;
 	struct usb_device *d;
 
 	for (i = 1; i < argc; i++) {
@@ -110,6 +181,8 @@ char **argv;
 			bus = UB_LIGHTNING;
 		else if (strcmp(argv[i], "-h") == 0)
 			hid = 1;
+		else if (strcmp(argv[i], "-r") == 0)
+			dump = 1;
 		else
 			secs = atoi(argv[i]);
 	}
@@ -170,5 +243,7 @@ char **argv;
 	}
 	if (hid)
 		hid_poll(secs);
+	if (dump)
+		hid_dump();
 	return 0;
 }

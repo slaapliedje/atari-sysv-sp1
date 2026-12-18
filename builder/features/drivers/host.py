@@ -11,7 +11,7 @@ MODULES = {"dp": "driver-dp", "nu": "driver-nu", "md": "driver-md", "tlk": "driv
 # what driver-ub/install.sh reads (its cat line) and installs
 UB_FILES = ("install.sh ub.init ub.default master.d-ub ub.c ub.h ub_io.c usb.c usb.h usb_defs.h "
             "usb_api.h hub.c hub.h ucd.c udd.c isp116x.c isp116x.h ubstor.c ubstor.h ubhid.c "
-            "ubhid.h ubioc.h").split()
+            "ubhid.h ubjoy.c ubjoy.h ubioc.h").split()
 
 
 def sh(work, name, args, env=None):

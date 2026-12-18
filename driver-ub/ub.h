@@ -89,11 +89,12 @@ void ub_int_on();
 struct ub_intjob {
 	struct usb_device *dev;
 	unsigned long	pipe;		/* the interrupt IN pipe */
-	unsigned char	*buf;		/* 8 bytes */
-	long		len;		/* wanted, <= 8 */
+	unsigned char	*buf;		/* UB_INTLEN bytes */
+	long		len;		/* wanted, <= UB_INTLEN */
 	long		act;		/* received; 0 = NAK, -1 = failed */
 };
-#define UB_NINTJOB	4
+#define UB_NINTJOB	8
+#define UB_INTLEN	32		/* a keyboard's 8, a joystick's report */
 
 #define MINT_INT_OFF	ub_int_off()
 #define MINT_INT_ON	ub_int_on()
