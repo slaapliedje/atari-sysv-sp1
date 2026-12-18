@@ -1,0 +1,18 @@
+{
+  "title": "Tuning: a faster system",
+  "description": "Small changes that make the same system quicker. TT-RAM first: the kernel hands out ST-RAM before TT-RAM, so everything started at boot (the X server, the shells) runs from ST-RAM, which a TT reads several times slower; one byte in the kernel's page allocator (sp1/kernel/patch-tune.py) turns the order round, and ST-RAM stays free for what needs it (DMA buffers). Goes into /boot/KERNEL, /stand/unix and the loader's mini kernel. Needs TT-RAM to gain anything; harmless without.",
+  "requires": [],
+  "host": "host.py",
+  "options": {
+    "ttram_first": "yes"
+  },
+  "choices": {
+    "ttram_first": [
+      "yes",
+      "no"
+    ]
+  },
+  "labels": {
+    "ttram_first": "TT-RAM first"
+  }
+}

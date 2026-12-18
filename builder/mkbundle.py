@@ -32,7 +32,7 @@ VANILLA = os.path.expanduser("~/dev/asv/dl/vanilla-2026-12/asv-vanilla-runtime.i
 
 # sp1 files the host steps read while building (with a bundle)
 SP1_FILES = ["LICENSE", "tools/ufs.py", "release/bfs.py", "release/rwhod.init", "release/xdm.sh",
-             "release/console.sh", "kernel/patch-ttram.py", "dhcpc/dhcpc.init", "dhcpc/install.sh",
+             "release/console.sh", "kernel/patch-ttram.py", "kernel/patch-tune.py", "dhcpc/dhcpc.init", "dhcpc/install.sh",
              "amix/apkg-pkgadd", "amix/apkg-pkgrm", "amix/apkg-setup.sh", "amix/amixify.c",
              "xserver-r6/jwm/system.jwmrc", "amix/amxtar.py", "amix/amixify.py"] + \
             ["xserver-r6/xdm/" + f for f in ("Xstartup", "Xservers", "xdm-config", "Xsetup_0", "Xsession", "wms",
