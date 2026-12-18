@@ -1,5 +1,5 @@
 """games: asv-games' packages (its mkpkg.sh writes them to dist/), for pkgadd"""
-import glob, os, shutil
+import os, shutil
 
 # option -> the packages it brings: (file name's start, the package's name)
 SETS = {"nethack": [("nethack-", "NETHACK")],
@@ -9,7 +9,10 @@ SETS = {"nethack": [("nethack-", "NETHACK")],
 
 def newest(dist, start):
     """the newest dist/START*.pkg"""
-    c = sorted(glob.glob(os.path.join(dist, start + "*.pkg")), key=os.path.getmtime)
+    # no glob: the frozen patcher program does not carry that module
+    c = [os.path.join(dist, f) for f in (os.listdir(dist) if os.path.isdir(dist) else [])
+         if f.startswith(start) and f.endswith(".pkg")]
+    c.sort(key=os.path.getmtime)
     if not c:
         raise SystemExit("games: no %s*.pkg in %s (asv-games: sh mkpkg.sh)" % (start, dist))
     return c[-1]
