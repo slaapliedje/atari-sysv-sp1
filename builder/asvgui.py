@@ -13,7 +13,7 @@ into a terminal to build the same image again.
 import os, shlex, subprocess, sys, time
 from math import gcd
 
-from PySide6.QtCore import QProcess, QProcessEnvironment, QSettings, Qt, QTimer
+from PySide6.QtCore import QProcess, QProcessEnvironment, QSettings, QStandardPaths, Qt, QTimer
 from PySide6.QtGui import QFont, QTextCursor
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFileDialog, QFormLayout,
                                QGroupBox, QHBoxLayout, QLabel, QLineEdit, QListWidget,
@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFileDialog, 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from asvbuild import load_features, default_hatari      # noqa: E402
+from asvbuild import bundle_dir, load_features, default_hatari      # noqa: E402
 
 ASPECTS = {(4, 3): "4:3", (5, 4): "5:4", (16, 10): "16:10", (8, 5): "16:10", (16, 9): "16:9",
            (85, 48): "16:9", (683, 384): "16:9"}
@@ -31,6 +31,42 @@ ASPECTS = {(4, 3): "4:3", (5, 4): "5:4", (16, 10): "16:10", (8, 5): "16:10", (16
 # the net feature's fixed-address fields used to come filled in with
 # Hatari's SLIRP addresses; a saved copy of those is not the user's choice
 OLD_DEFAULTS = {("net", "ip", "10.0.2.15"), ("net", "gateway", "10.0.2.2"), ("net", "dns", "10.0.2.3")}
+
+
+def open_settings():
+    """the saved picks, in a plain text file: asv-patcher.ini in the patcher's
+    own folder (nothing in the Windows registry or anywhere else on the PC);
+    in the user's settings folder if that folder cannot be written, or when
+    run from a development tree.  The first run of a bundle takes over what
+    an older patcher kept in the system's own store, and empties that"""
+    b = bundle_dir()
+    path = None
+    if b:
+        top = os.path.dirname(os.path.dirname(b))
+        path = os.path.join(top, "asv-patcher.ini")
+        try:
+            open(path, "a").close()
+        except OSError:
+            path = None
+    if not path:
+        d = QStandardPaths.writableLocation(QStandardPaths.GenericConfigLocation)
+        path = os.path.join(d, "sp1", "asv-patcher.ini")
+    fresh = not os.path.isfile(path) or os.path.getsize(path) == 0
+    s = QSettings(path, QSettings.IniFormat)
+    if fresh:
+        old = QSettings("sp1", "asvpatcher")
+        for k in old.allKeys():
+            v = old.value(k)
+            if k == "values" and isinstance(v, dict):
+                for n, opts in v.items():
+                    for o, x in (opts or {}).items():
+                        s.setValue("opt/%s/%s" % (n, o), str(x))
+            elif isinstance(v, (str, list)) and not (b and k == "hatari"):
+                s.setValue(k, v)
+        if b:
+            old.clear()
+        s.sync()
+    return s
 
 
 def choice_label(feature, option, value):
@@ -58,20 +94,27 @@ class Patcher(QMainWindow):
         super().__init__()
         self.setWindowTitle("ASV patcher - build an Atari System V disk image")
         self.features = load_features()
-        self.settings = QSettings("sp1", "asvpatcher")
+        self.settings = open_settings()
         self.values = {n: {k: str(v) for k, v in f.get("options", {}).items()}
                        for n, f in self.features.items()}
         # secret options (passwords) live only here, for this session: never
         # in the saved settings, the command line shown or its arguments
         self.secrets = {n: {k: "" for k in f.get("secret", [])} for n, f in self.features.items()}
-        saved = self.settings.value("values")
-        if isinstance(saved, dict):
-            for n, opts in saved.items():
-                for k, v in (opts or {}).items():
-                    if (n, k, str(v)) in OLD_DEFAULTS:
-                        continue        # a default from before 2026-12-15, not a choice
-                    if n in self.values and k in self.values[n] and k not in self.secrets[n]:
-                        self.values[n][k] = str(v)
+        # paths into the release bundle (its Hatari, its prebuilt files) belong
+        # to this copy of the patcher: a saved one points into an older copy,
+        # which may be gone or, worse, still there with the old files
+        self.own = {(n, k) for n, f in self.features.items() for k in f.get("bundle", {})} \
+            if bundle_dir() else set()
+        for n, opts in self.values.items():
+            for k in opts:
+                v = self.settings.value("opt/%s/%s" % (n, k))
+                if v is None or (n, k) in self.own or k in self.secrets[n]:
+                    continue
+                if isinstance(v, list):         # an INI value with commas in it
+                    v = ", ".join(v)
+                if (n, k, str(v)) in OLD_DEFAULTS:
+                    continue        # a default from before 2026-12-15, not a choice
+                opts[k] = str(v)
         self.proc = None
         self.current = None
 
@@ -189,7 +232,8 @@ class Patcher(QMainWindow):
 
     # --- helpers -------------------------------------------------------
     def path_row(self, form, label, key, picker, tip, default=""):
-        row = QHBoxLayout(); e = QLineEdit(self.settings.value(key, default) or default)
+        saved = "" if key == "hatari" and bundle_dir() else self.settings.value(key, default)
+        row = QHBoxLayout(); e = QLineEdit(saved or default)
         e.setToolTip(tip); e.textChanged.connect(self.update_command)
         b = QPushButton("Browse..."); b.clicked.connect(picker)
         row.addWidget(e, 1); row.addWidget(b)
@@ -378,9 +422,14 @@ class Patcher(QMainWindow):
         s.setValue("out", self.out_paths["image"]); s.setValue("card_out", self.out_paths["card"])
         s.setValue("target", self.target.currentData()); s.setValue("wifi_ssid", self.ssid.text())
         for k, e in (("base", self.base), ("tos", self.tos), ("hatari", self.hatari)):
-            s.setValue(k, e.text())
+            if not (k == "hatari" and bundle_dir()):
+                s.setValue(k, e.text())
         s.setValue("picked", self.picked())
-        s.setValue("values", self.values)
+        s.remove("opt")
+        for n, o in self.values.items():
+            for k, v in o.items():
+                if (n, k) not in self.own and k not in self.secrets[n]:
+                    s.setValue("opt/%s/%s" % (n, k), v)
         s.setValue("display", self.display.currentData())
 
     def build(self):

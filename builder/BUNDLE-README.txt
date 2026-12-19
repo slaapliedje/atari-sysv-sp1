@@ -72,6 +72,9 @@ Making an image
        for you and greyed out. Click a feature to see what it does and to
        set its options, such as screen size, window manager, network card
        or TT-RAM size.
+       The window remembers your picks in asv-patcher.ini, a text file in
+       this folder. Nothing is kept in the Windows registry; delete the
+       file to start afresh. Passwords are never saved.
 
 4. Click Build. The bar, the clock and the log show each step as it runs.
    Hatari boots ASV in the background, installs your picks, and shuts ASV

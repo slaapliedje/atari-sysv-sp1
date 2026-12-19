@@ -20,7 +20,9 @@ drop-down where feature.json lists `choices` (with `labels` for the
 names; `advanced` options, paths to build inputs, are tucked away), and
 runs asvbuild.py with the build's log in the window. The command line it
 runs is shown, so the same image can be built again from a terminal. It
-remembers the last picks.
+remembers the last picks in `asv-patcher.ini` (in a release bundle's own
+folder; under the user's settings folder for a source tree), never
+passwords, and never paths into a bundle.
 
 On Linux, Hatari runs hidden in an Xvfb (xvfb-run) if there is one; on a
 Mac or Windows "hidden" means SDL's dummy video driver. Hatari has to be
