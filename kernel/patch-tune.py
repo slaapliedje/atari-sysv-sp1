@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """patch-tune.py NAME FILE-IN FILE-OUT
+patch-tune.py loader-wait SECONDS IMAGE-IN IMAGE-OUT
 patch-tune.py --list
 
 Small speed-ups for the ASV kernel: each is a few bytes, found by the code
@@ -34,6 +35,26 @@ ttram-first
 
     (After a description by Theiman on atari-forum.com, who found the
     allocation order and measured it on a real TT.)
+
+ldterm-512
+    The terminal line discipline (object /boot/LDTERM) cuts what a program
+    writes to a terminal into blocks of 64 bytes (OBSIZE), each allocated,
+    queued and sent down on its own. ldtermwput() passes the size to
+    ldterm_output_msg(), which allocates blocks of that size and nothing
+    else, so the one operand can simply be larger: 512. Screens of text
+    (ls -l, a pager, an editor's redraw) then take an eighth of the
+    blocks.
+
+        ldtermwput+0x23e   pea 0x40  ->  pea 0x200
+        ...                jsr ldterm_output_msg
+
+    (Theiman's finding as well.)
+
+loader-wait
+    Not in the kernel: the boot loader, in the first blocks of the disk,
+    waits 20 seconds for a key before it loads the kernel. The count is a
+    long in the loader's data (20, right before the 0x8000 it reads next
+    to it); the low byte is changed. With 0 the loader does not wait.
 """
 import sys
 
@@ -44,7 +65,40 @@ PATCHES = {
         bytes.fromhex("18"), bytes.fromhex("04"),
         bytes.fromhex("228122084a8a"),
     ),
+    "ldterm-512": (
+        bytes.fromhex("66ff0000001c082a0002001367ff00000032082a0001001367ff0000002642a74878"),
+        bytes.fromhex("0040"), bytes.fromhex("0200"),
+        bytes.fromhex("2f0a42a72f0c2f0d4eb9"),
+    ),
 }
+
+# the object in /boot each patch is in (the linked kernels have them all)
+OBJECTS = {"ttram-first": "KERNEL", "ldterm-512": "LDTERM"}
+
+# the loader's data around its key wait: ..., 1, WAIT, 0x8000
+LOADER_BEFORE = bytes(8) + bytes.fromhex("00000001") + bytes(3)
+LOADER_AFTER = bytes.fromhex("00008000")
+LOADER_AREA = 0x19000           # the loader is in front of the first partition
+
+
+def loader_wait(d, seconds):
+    """(the bytes of D with the loader waiting SECONDS, offset, seconds before)
+
+    D is the start of a disk image, LOADER_AREA bytes or more."""
+    if not 0 <= seconds <= 255:
+        sys.exit("loader-wait: 0 to 255 seconds")
+    area = d[:LOADER_AREA]
+    hits = []
+    at = area.find(LOADER_BEFORE)
+    while at >= 0:
+        o = at + len(LOADER_BEFORE)
+        if area[o + 1:o + 1 + len(LOADER_AFTER)] == LOADER_AFTER:
+            hits.append(o)
+        at = area.find(LOADER_BEFORE, at + 1)
+    if len(hits) != 1:
+        sys.exit("loader-wait: the loader's wait was found %d times, not once" % len(hits))
+    o = hits[0]
+    return d[:o] + bytes([seconds]) + d[o + 1:], o, d[o]
 
 
 def find(d, name):
@@ -74,6 +128,12 @@ def patch(d, name):
 def main(argv):
     if argv[1:] == ["--list"]:
         print("\n".join(sorted(PATCHES)))
+        return
+    if len(argv) == 5 and argv[1] == "loader-wait":
+        d = open(argv[3], "rb").read()
+        out, at, was = loader_wait(d, int(argv[2]))
+        open(argv[4], "wb").write(out)
+        print("%s: loader waits %s s (was %d) at offset 0x%x" % (argv[4], argv[2], was, at))
         return
     if len(argv) != 4 or argv[1] not in PATCHES:
         sys.exit(__doc__.split("\n\n")[0])

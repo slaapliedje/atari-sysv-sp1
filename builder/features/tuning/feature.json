@@ -1,18 +1,32 @@
 {
   "title": "Tuning: a faster system",
-  "description": "Small changes that make the same system quicker. TT-RAM first: the kernel hands out ST-RAM before TT-RAM, so everything started at boot (the X server, the shells) runs from ST-RAM, which a TT reads several times slower; one byte in the kernel's page allocator (sp1/kernel/patch-tune.py) turns the order round, and ST-RAM stays free for what needs it (DMA buffers). Goes into /boot/KERNEL, /stand/unix and the loader's mini kernel. Needs TT-RAM to gain anything; harmless without.",
+  "description": "Small changes that make the same system quicker (sp1/kernel/patch-tune.py). TT-RAM first: the kernel hands out ST-RAM before TT-RAM, so everything started at boot (the X server, the shells) runs from ST-RAM, which a TT reads several times slower; one byte in the page allocator turns the order round, and ST-RAM stays free for what needs it (DMA buffers). Needs TT-RAM to gain anything; harmless without. Terminal output: the kernel sends terminal output down in 64-byte blocks; 512 means an eighth of the blocks for a screen of text. Loader wait: the boot loader waits 20 seconds for a key before it loads System V; a key in that time gives its prompt (to start another kernel, say). The kernel changes go into the objects in /boot, /stand/unix and the loader's mini kernel.",
   "requires": [],
   "host": "host.py",
   "options": {
-    "ttram_first": "yes"
+    "ttram_first": "yes",
+    "tty_buffer": "512",
+    "loader_wait": "5"
   },
   "choices": {
     "ttram_first": [
       "yes",
       "no"
+    ],
+    "tty_buffer": [
+      "512",
+      "64"
+    ],
+    "loader_wait": [
+      "3",
+      "5",
+      "10",
+      "20"
     ]
   },
   "labels": {
-    "ttram_first": "TT-RAM first"
+    "ttram_first": "TT-RAM first",
+    "tty_buffer": "Terminal output block (bytes)",
+    "loader_wait": "Loader waits for a key (seconds)"
   }
 }
