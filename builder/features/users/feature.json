@@ -1,5 +1,7 @@
 {
   "title": "Passwords and a user account",
+  "version": 1,
+  "changes": {"1": "First numbered version (patcher 1.2)."},
   "description": "Sets the root password and adds your own account. A stock ASV image lets anyone in: root has no password, and nor do croot and kroot (root with csh and ksh), setup (root's admin menu) and guest; with the network feature, telnet and ftp take them from anywhere on the LAN. root_password goes to all four root logins (root, croot, kroot, setup); guest=lock locks the guest login. user adds an account with its password, full name and shell, its home in /home. ssh_key (a public key line, ssh-ed25519 ...) lets that user log in with ssh, root_ssh_key root. The passwords are hashed on your computer with DES crypt, ASV's own password hash, and only the hash goes into the image; the window does not save them. ASV's DES crypt uses only a password's first 8 characters. An empty password leaves that login as it was.",
   "boot": "any",
   "host": "host.py",

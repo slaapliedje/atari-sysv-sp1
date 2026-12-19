@@ -10,6 +10,19 @@
 # writable by any user
 umask 022
 REL=/home/rel; STATE=$REL/state; export REL STATE
+# a step's start and end: into the log (stdout), onto the console so
+# Hatari's window is not silent for minutes, and the log so far to the PC
+# now and not only at the next reboot, so the patcher can show progress
+say() {
+	echo "$*"
+	echo "asvbuild: $*" > /dev/console
+	cat $REL/log > /dev/dsk/c3d0sf
+	sync
+}
+# and every half minute while a step runs, so what the step itself prints
+# (a download's progress, an error it is waiting on) reaches the PC too
+( while :; do sleep 30; cat $REL/log > /dev/dsk/c3d0sf; done ) &
+FLUSH=$!
 [ -d $STATE ] || mkdir $STATE
 echo "== asvbuild boot `cat $STATE/boots 2>/dev/null || echo 0` `date`"
 expr `cat $STATE/boots 2>/dev/null || echo 0` + 1 > $STATE/boots
@@ -19,17 +32,19 @@ for f in `cat $REL/features.list`; do
 	if [ -f $STATE/reboot -a ! -f $FEAT/anyboot ]; then
 		rm -f $STATE/reboot
 		echo "== reboot before $f"
+		kill $FLUSH
 		cat $REL/log > /dev/dsk/c3d0sf
 		sync; sync
 		/sbin/init 6
 		exit 0
 	fi
 	if [ -f $FEAT/install.sh ]; then
-		echo "== feature $f"
+		say "== feature $f"
 		if sh $FEAT/install.sh; then
-			echo "== feature $f done"
+			say "== feature $f done"
 		else
 			echo "== feature $f FAILED"
+			kill $FLUSH
 			echo "BUILD FAILED $f"
 			exit 1
 		fi
@@ -42,16 +57,31 @@ if [ -f $STATE/reboot ]; then
 	rm -f $STATE/reboot
 	if [ -n "`find /stand/system -newer /stand/unix -print`" ]; then
 		echo "== reboot for the kernel's relink"
+		kill $FLUSH
 		cat $REL/log > /dev/dsk/c3d0sf
 		sync; sync
 		/sbin/init 6
 		exit 0
 	fi
 fi
+# the record of what is installed (name version patcher date), for a later
+# patcher: this build's features replace their old lines, the rest stay
+M=/etc/asvfeatures
+{
+	echo "# features installed by the ASV patcher: name version patcher date"
+	[ -f $M ] && grep -v '^#' $M | while read n rest; do
+		grep "^$n " $REL/features.new > /dev/null || echo "$n $rest"
+	done
+	cat $REL/features.new
+} > /tmp/asvfeatures.new
+cp /tmp/asvfeatures.new $M && chmod 644 $M
+rm -f /tmp/asvfeatures.new
+echo "== $M"; cat $M
 echo "== all features done; restoring /etc/rc2.d/S75rpc and halting"
 cp $REL/S75rpc.orig /etc/rc2.d/S75rpc
 chmod 744 /etc/rc2.d/S75rpc
 rm -rf $STATE $REL/features $REL/run.sh $REL/features.list $REL/S75rpc.orig
+kill $FLUSH
 echo "BUILD DONE"
 cat $REL/log > /dev/dsk/c3d0sf
 rm -rf $REL

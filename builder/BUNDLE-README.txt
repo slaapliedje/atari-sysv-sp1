@@ -73,10 +73,17 @@ Making an image
        set its options, such as screen size, window manager, network card
        or TT-RAM size.
 
-4. Click Build. The log shows each step. Hatari boots ASV in the
-   background, installs your picks, and shuts ASV down cleanly. Depending
-   on your computer this takes from a few minutes to half an hour. When the
-   log ends with "done", your image is ready.
+4. Click Build. The bar, the clock and the log show each step as it runs.
+   Hatari boots ASV in the background, installs your picks, and shuts ASV
+   down cleanly. Depending on your computer this takes a few minutes; with
+   Motif and CDE ticked, which download about 75 MB inside ASV, up to 40.
+   When the status line says "Done", your image is ready.
+   To watch ASV at work, set "Hatari's screen" to "in a window" before you
+   click Build: its console names each step and its status bar shows the
+   disk light. Stop ends the build and the Hatari under it.
+
+   Every image records what it was given in /etc/asvfeatures (feature,
+   version, patcher, date), so a later patcher can tell what is installed.
 
 The window shows the matching command line, so you can repeat a build from
 a terminal. The patcher program runs the builder's scripts itself, or use

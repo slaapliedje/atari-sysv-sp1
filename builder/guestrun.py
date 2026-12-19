@@ -17,7 +17,7 @@ RUN = os.path.join(HERE, "guest", "run.sh")
 RC_HOOK = "/etc/rc2.d/S75rpc"
 
 
-def payload_tar(path, features, order, work):
+def payload_tar(path, features, order, work, release="source"):
     """rel/run.sh, rel/features.list, rel/S75rpc.orig and
     rel/features/<name>/ (install.sh + payload/*) as a root-owned ustar"""
     def add(tf, arc, data=None, src=None, mode=0o644):
@@ -36,6 +36,11 @@ def payload_tar(path, features, order, work):
     with tarfile.open(path, "w", format=tarfile.USTAR_FORMAT) as tf:
         add(tf, "rel/run.sh", src=RUN)
         add(tf, "rel/features.list", ("\n".join(order) + "\n").encode())
+        # what this build installs, for /etc/asvfeatures: a later patcher
+        # reads it to know what the system has (name version patcher date)
+        day = time.strftime("%Y-%m-%d")
+        add(tf, "rel/features.new", "".join(
+            "%s %s %s %s\n" % (n, features[n].get("version", 1), release, day) for n in order).encode())
         add(tf, "rel/S75rpc.orig", open(os.path.join(work, "S75rpc.orig"), "rb").read(), mode=0o744)
         for n in order:
             f = features[n]
@@ -100,6 +105,10 @@ class Hatari:
             env.pop("WAYLAND_DISPLAY", None); env["SDL_VIDEODRIVER"] = "x11"
         elif display == "dummy":
             env["SDL_VIDEODRIVER"] = "dummy"
+        elif display == "window":
+            # shown: Hatari's own status bar, whose HD light tells a step
+            # that is writing from one that waits
+            cmd[cmd.index("--statusbar") + 1] = "on"
         elif display.startswith(":"):
             env["DISPLAY"] = display; self.display = display
         log("hatari:", " ".join(cmd))
@@ -133,7 +142,7 @@ def exchange_text(path):
 
 
 def run_guest(img, features, order, work, log, hatari, tos, display="auto", deadline=3600, ttram=32,
-              extra_disks=None):
+              extra_disks=None, release="source"):
     """install the guest parts of ORDER's features on IMG (asvlib.Image)"""
     gw = os.path.join(work, "guest"); os.makedirs(gw, exist_ok=True)
     orig = img.root.read(RC_HOOK)
@@ -141,7 +150,7 @@ def run_guest(img, features, order, work, log, hatari, tos, display="auto", dead
     hook = open(HOOK, "rb").read()
     if len(hook) > len(orig):
         raise SystemExit("hook.sh is longer than %s (%d > %d bytes)" % (RC_HOOK, len(hook), len(orig)))
-    tar = os.path.join(gw, "payload.tar"); payload_tar(tar, features, order, work)
+    tar = os.path.join(gw, "payload.tar"); payload_tar(tar, features, order, work, release)
     pay = os.path.join(gw, "payload.img"); raw_disk(tar, pay)
     ex = os.path.join(gw, "exchange.img")
     with open(ex, "wb") as f:

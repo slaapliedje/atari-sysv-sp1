@@ -24,5 +24,15 @@ if [ "$amix_base_stub" = yes ] && [ ! -d /var/sadm/pkg/amxbase ]; then
 fi
 PATH=/usr/apkg/bin:/opt/amix/bin:$PATH; export PATH
 grep -v '^#' /etc/apkg.conf | grep .
-apkg update || { echo "apkg update failed (is the network up?)"; exit 1; }
+# what the network looks like from here, in the log before the one step
+# that needs it: a build that sits in "apkg update" then shows why
+echo "== network before apkg update: `date`"
+cat /etc/resolv.conf 2>/dev/null
+netstat -rn 2>/dev/null | egrep 'default|^Destination'
+gw=`netstat -rn 2>/dev/null | awk '$1 == "default" { print $2; exit }'`
+ns=`awk '$1 == "nameserver" { print $2; exit }' /etc/resolv.conf 2>/dev/null`
+for h in $gw $ns; do /usr/sbin/ping $h 5 2>&1; done
+echo "== apkg update: `date`"
+apkg update || { echo "apkg update failed (is the network up?) `date`"; exit 1; }
+echo "== apkg update done: `date`"
 apkg list | head -5

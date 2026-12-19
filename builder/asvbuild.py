@@ -23,7 +23,7 @@ With a release bundle (bundle/ beside this script, made by mkbundle.py)
 nothing is compiled: a feature.json's "bundle" map points options at the
 bundle's prebuilt files, and Hatari comes from bundle/hatari/.
 """
-import argparse, json, os, re, shutil, subprocess, sys, tempfile, time
+import argparse, json, os, re, shutil, signal, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -243,6 +243,9 @@ def finish_card(a, built, order, log):
 
 
 def main():
+    # the window's Stop (and a plain kill): leave through the finally that
+    # stops Hatari, or it runs on, hidden, still writing the image
+    signal.signal(signal.SIGTERM, lambda *a: sys.exit("stopped"))
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--list", action="store_true", help="list the features and exit")
     ap.add_argument("--base", help="the base image (left untouched)")
@@ -266,7 +269,7 @@ def main():
             sec = f.get("secret", [])
             opts = "".join("\n      %s=%s" % (k, "(secret: or $%s)" % secret_env(n, k) if k in sec else v)
                            for k, v in f.get("options", {}).items())
-            print("  %-16s %s%s\n      %s%s" % (n, f["title"], req, f["description"], opts))
+            print("  %-16s %s (version %s)%s\n      %s%s" % (n, f["title"], f.get("version", 1), req, f["description"], opts))
         return
     if not (a.base and a.out):
         ap.error("--base and --out are needed (or --list)")
@@ -305,9 +308,11 @@ def main():
     log("base", a.base, "->", card_out or a.out)
     if card_out:
         log("build folder (logs; removed when the build succeeds):", work)
+    release = "source"          # which patcher: recorded in the image's /etc/asvfeatures
     if bundle_dir():
         m = json.load(open(os.path.join(bundle_dir(), "MANIFEST.json")))
         log("bundle:", m.get("name", "?"), "sp1", m.get("sp1", "?"))
+        release = re.sub(r"[^A-Za-z0-9._-]", "_", m.get("name", "bundle"))
     if os.path.exists(a.out) and os.path.samefile(a.base, a.out):
         sys.exit("--out must not be the base image")
     if open(a.base, "rb").read(4) == b"LZIP":
@@ -356,7 +361,7 @@ def main():
         for r in extras:
             more.update(r.get("guest_disks", {}))
         guestrun.run_guest(img, features, order, work, log, a.hatari, a.tos,
-                           display=a.display, extra_disks=more,
+                           display=a.display, extra_disks=more, release=release,
                            deadline=a.deadline + sum(r.get("guest_seconds", 0) for r in extras))
     for n in order:             # host steps that must not be in the way of the in-ASV boots
         if features[n].get("host_after_guest"):

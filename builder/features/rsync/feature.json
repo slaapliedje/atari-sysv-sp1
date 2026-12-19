@@ -1,5 +1,7 @@
 {
   "title": "rsync",
+  "version": 1,
+  "changes": {"1": "First numbered version (patcher 1.2)."},
   "description": "rsync 3.4.1 (sp1/rsync), a static program in /usr/local/bin: copies files to and from other machines, over rsync:// or through ssh, sending only what changed. OpenUA's ua-getdata uses it. Not set up as a daemon (sp1/rsync/install.sh does that, for backups to a PC).",
   "requires": [
     "net"

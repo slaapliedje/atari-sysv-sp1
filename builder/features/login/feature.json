@@ -1,5 +1,7 @@
 {
   "title": "Login: X or text, and a serial terminal",
+  "version": 1,
+  "changes": {"1": "First numbered version (patcher 1.2)."},
   "description": "Where the system ends up after booting. start=x (the images' default) is run level 4: the X login screen (xdm). start=text is run level 2: the plain Console login, no X until you start it; right for a TT with no monitor X can use. serial puts a login on one of the TT's serial ports as well (ttymon in /etc/inittab), for a terminal or a PC's terminal program on a null-modem cable, 8 data bits, no parity: a way in when the screen and the network are not working. The ports by their names on the TT's back: modem1 is /dev/term/m1, modem2 m2, serial1 s1, serial2 s2. The boot loader's own messages always go to modem1 at 9600. Also stops the stock X login screen holding the X server to itself (xdm's grabServer), which made any X program started from a telnet or serial login hang until somebody logged in at the screen.",
   "requires": [],
   "boot": "any",

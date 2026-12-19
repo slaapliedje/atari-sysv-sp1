@@ -81,6 +81,12 @@ vanilla 1.1-06 runtime image in Hatari):
 - `kernel-ttram`: the ~128 MB RAM ceiling lifted; 4 MB ST + 256 MB TT
   boots where the stock kernel reset-looped.
 - `ident`: /etc/asvbuild, the features and date of the build.
+
+Every feature has a `version` and a `changes` list in its feature.json.
+A build that runs steps inside ASV writes `/etc/asvfeatures` on the image
+(name, version, patcher, date per feature; a build on top of an earlier
+image keeps the other lines), whether or not `ident` is picked: it is what
+a later patcher reads to know what a system has.
 - `drivers`: the loadable-module loader linked into the kernel and every
   sp1 driver as a module: DaynaPORT (/dev/en0), NetUSBee Ethernet
   (/dev/nu0, nuup.sh by hand), SidecarTridge WiFi with the MD/Net

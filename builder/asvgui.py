@@ -10,7 +10,7 @@ you. The build itself is asvbuild.py, run as a separate process; the
 window shows its log and the command line it ran, which can be pasted
 into a terminal to build the same image again.
 """
-import os, shlex, sys, time
+import os, shlex, subprocess, sys, time
 from math import gcd
 
 from PySide6.QtCore import QProcess, QProcessEnvironment, QSettings, Qt, QTimer
@@ -298,7 +298,8 @@ class Patcher(QMainWindow):
         n = it.data(Qt.UserRole); f = self.features[n]
         self.current = n
         req = f.get("requires", [])
-        html = "<h3>%s</h3><p>%s</p>" % (f["title"], f["description"])
+        html = "<h3>%s</h3><p>%s</p><p><small>Version %s</small></p>" % (
+            f["title"], f["description"], f.get("version", 1))
         if req:
             html += "<p><i>Needs: %s</i></p>" % ", ".join(self.features[r]["title"] for r in req)
         self.desc.setHtml(html)
@@ -486,16 +487,31 @@ class Patcher(QMainWindow):
         self.status.setText(done if ok else "The build stopped (exit %d): see the log" % code)
         self.proc = None
 
+    def end_build(self):
+        """stop asvbuild and the Hatari under it. Killing asvbuild alone
+        left its Hatari running, hidden, still writing the image: the next
+        build to the same file then shared it with a second Hatari."""
+        proc = self.proc
+        if not proc:
+            return
+        if sys.platform == "win32":
+            subprocess.run(["taskkill", "/PID", str(proc.processId()), "/T", "/F"],
+                           capture_output=True, creationflags=0x08000000)    # no console window
+        else:
+            proc.terminate()                    # asvbuild stops its Hatari, then exits
+        if not proc.waitForFinished(10000):
+            proc.kill()
+
     def stop(self):
         if self.proc and QMessageBox.question(
                 self, "Stop?", "Stop the build? The new image will be incomplete.") == QMessageBox.Yes:
-            self.proc.kill()
+            self.end_build()
 
     def closeEvent(self, ev):
         if self.proc:
             if QMessageBox.question(self, "Quit?", "A build is running. Stop it and quit?") != QMessageBox.Yes:
                 ev.ignore(); return
-            self.proc.kill(); self.proc.waitForFinished(5000)
+            self.end_build()
         self.save()
         ev.accept()
 

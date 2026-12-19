@@ -1,5 +1,7 @@
 {
   "title": "Data disk: a second disk, formatted and mounted",
+  "version": 1,
+  "changes": {"1": "First numbered version (patcher 1.2)."},
   "description": "Makes a second disk image beside the system's, already labelled and formatted, and sets the system up to mount it at every boot: more room than the 1 GB system disk has, without ASV's own disk set-up tools (whose partinit fails on larger disks). ASV cannot use a filesystem bigger than 2 GB, so the disk is cut into filesystems of up to 2 GB each: the first is mounted at /data, the next at /data2, /data3 and so on. size is the whole disk in GB. id is the SCSI ID to give the disk: the image is written as NAME-data.img beside the new system image, or as HD1.bin (for ID 1) on an SD card, and that ID must be free on the machine (0 is the system disk, 4 the network device, 7 the TT itself). A boot without the disk attached just goes on without /data. Formatting takes a few minutes per 2 GB while the image is built. On an SD card a data disk of 4 GB or more needs the card formatted as exFAT (FAT32 cannot hold a file that big).",
   "requires": [],
   "boot": "any",
