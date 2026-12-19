@@ -35,6 +35,10 @@ Nothing else: the patcher carries its own Python and Qt.
 Making an image
 ---------------
 1. Unzip this bundle anywhere.
+     Windows: right-click the zip and choose "Extract All...". Do not start
+              the patcher from inside the zip: double-clicking a zip only
+              shows its contents, and a program run from there is copied
+              out alone, without the folders it needs.
 
 2. Start the patcher:
      Windows: double-click "ASV Patcher.exe". If SmartScreen says "Windows
