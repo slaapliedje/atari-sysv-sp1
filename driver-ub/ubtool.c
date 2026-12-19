@@ -17,7 +17,9 @@
  *   ubtool hid              the keyboards and mice
  *   ubtool ikbd HH ...      bytes as from the keyboard controller (root)
  *   ubtool joy              the joysticks (/dev/joyN)
- *   ubtool joy N [SECONDS]  joystick N's state, a line whenever it changes
+ *   ubtool joy N [SECONDS]  joystick N's controls by name, a line when a
+ *                           button or hat changes or an axis changes zone
+ *   ubtool joy N SECONDS raw  every report that differs, as numbers
  */
 #include <stdio.h>
 #include <string.h>
@@ -132,7 +134,7 @@ char **argv;
 	int n, i, r;
 
 	if (argc < 2) {
-		printf("usage: ubtool start [lightning|netusbee]|stop|poll [N]|devs|stor|read UNIT LBA N|dd UNIT LBA N|daemon|hid|joy [N [SECONDS]]|ikbd HH ...\n");
+		printf("usage: ubtool start [lightning|netusbee]|stop|poll [N]|devs|stor|read UNIT LBA N|dd UNIT LBA N|daemon|hid|joy [N [SECONDS [raw]]]|ikbd HH ...\n");
 		return 2;
 	}
 	if ((fd = open("/dev/ub0", O_RDWR)) < 0)
@@ -210,24 +212,93 @@ char **argv;
 				printf(" %s", un[ji[n].axis_usage[i] < 15 ? ji[n].axis_usage[i] : 0]);
 			printf("\n");
 		}
-		for (t = 0; t < secs * 20; t++) {
-			if (read(jfd, (char *)&st, sizeof st) != sizeof st)
-				fail("read");
-			if (t == 0 || st.reports != was.reports || st.present != was.present) {
-				if (!st.present)
-					printf("no joystick\n");
-				else {
-					printf("%lu:", st.reports);
-					for (i = 0; i < st.naxes; i++)
-						printf(" %d", st.axis[i]);
-					printf(" |");
+		if (argc > 4 && strcmp(argv[4], "raw") == 0) {
+			for (t = 0; t < secs * 20; t++) {
+				if (read(jfd, (char *)&st, sizeof st) != sizeof st)
+					fail("read");
+				if (t == 0 || st.reports != was.reports || st.present != was.present) {
+					if (!st.present)
+						printf("no joystick\n");
+					else {
+						printf("%lu:", st.reports);
+						for (i = 0; i < st.naxes; i++)
+							printf(" %d", st.axis[i]);
+						printf(" |");
+						for (i = 0; i < st.nhats; i++)
+							printf(" %d", st.hat[i]);
+						printf(" | %08lx %08lx\n", st.buttons[1], st.buttons[0]);
+					}
+					was = st;
+				}
+				poll((struct pollfd *)0, 0, 50);
+			}
+		} else {
+			/*
+			 * By name, and quiet while nothing is touched: an axis is
+			 * low, middle or high, and has to pass a zone's edge by
+			 * some way before it counts as back.
+			 */
+			static char *zn[] = { "low", "middle", "high" };
+			static char *hn[] = { "up", "up-right", "right", "down-right", "down",
+				"down-left", "left", "up-left" };
+			static int zone[UB_JOY_AXES];
+			int z, v, first = 1;
+
+			for (t = 0; t < secs * 20; t++) {
+				if (read(jfd, (char *)&st, sizeof st) != sizeof st)
+					fail("read");
+				if (!st.present) {
+					if (first || was.present)
+						printf("no joystick\n");
+					was = st;
+					first = 0;
+					fflush(stdout);
+					poll((struct pollfd *)0, 0, 50);
+					continue;
+				}
+				if (first || !was.present) {
+					for (i = 0; i < st.naxes; i++) {
+						v = st.axis[i];
+						zone[i] = v < -16384 ? 0 : v > 16384 ? 2 : 1;
+						printf("%s is %s (%d)\n", un[ji[n].axis_usage[i] < 15 ? ji[n].axis_usage[i] : 0],
+						    zn[zone[i]], v);
+					}
+					for (i = 0; i < st.nbuttons; i++)
+						if (st.buttons[i >> 5] >> (i & 31) & 1)
+							printf("button %d is on\n", i);
+					printf("move or press something\n");
+				} else {
+					for (i = 0; i < st.naxes; i++) {
+						v = st.axis[i];
+						z = zone[i];
+						if (z != 0 && v < -20000)
+							z = 0;
+						else if (z != 2 && v > 20000)
+							z = 2;
+						else if (z != 1 && v > -10000 && v < 10000)
+							z = 1;
+						if (z != zone[i]) {
+							zone[i] = z;
+							printf("%s %s (%d)\n", un[ji[n].axis_usage[i] < 15 ? ji[n].axis_usage[i] : 0],
+							    zn[z], v);
+						}
+					}
 					for (i = 0; i < st.nhats; i++)
-						printf(" %d", st.hat[i]);
-					printf(" | %08lx %08lx\n", st.buttons[1], st.buttons[0]);
+						if (st.hat[i] != was.hat[i]) {
+							if (st.nhats > 1)
+								printf("hat %d %s\n", i, st.hat[i] < 0 || st.hat[i] > 7 ? "centre" : hn[st.hat[i]]);
+							else
+								printf("hat %s\n", st.hat[i] < 0 || st.hat[i] > 7 ? "centre" : hn[st.hat[i]]);
+						}
+					for (i = 0; i < st.nbuttons; i++)
+						if ((st.buttons[i >> 5] ^ was.buttons[i >> 5]) >> (i & 31) & 1)
+							printf("button %d %s\n", i, st.buttons[i >> 5] >> (i & 31) & 1 ? "on" : "off");
 				}
 				was = st;
+				first = 0;
+				fflush(stdout);
+				poll((struct pollfd *)0, 0, 50);
 			}
-			poll((struct pollfd *)0, 0, 50);
 		}
 	} else if (strcmp(argv[1], "joy") == 0) {
 		static struct ub_joyinfo ji[UB_NJOY];

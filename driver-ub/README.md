@@ -231,8 +231,10 @@ protocol has its report descriptor read and parsed (ubjoy.c); axes come
 out as -32768..32767, hats 0..7 or -1, buttons as bits.  On the TT with a
 Saitek X-56 Rhino (stick 0738:2221, throttle 0738:a221) behind a hub on
 the Lightning: /dev/joy0 = 5 axes, 1 hat, 17 buttons, /dev/joy1 = 8
-axes, 36 buttons; `ubtool joy` lists them, `ubtool joy N` prints the
-state as it changes; about 30 polls a second with both in, the daemon at
+axes, 36 buttons; `ubtool joy` lists them, `ubtool joy N [SECONDS]`
+names what changes ("button 3 on", "hat right", "Rz low"; an axis only
+when it passes between low, middle and high, so a resting stick prints
+nothing) and `ubtool joy N SECONDS raw` prints the numbers; about 30 polls a second with both in, the daemon at
 some 4% of the CPU.  The interrupt list takes 8 transfers of up to 32
 bytes now (isp116x_poll_int; was 4 of 8).  Reports longer than the
 endpoint's packet, or than 32 bytes, are refused.  `ubuser -r` dumps
