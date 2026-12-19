@@ -10,14 +10,14 @@ you. The build itself is asvbuild.py, run as a separate process; the
 window shows its log and the command line it ran, which can be pasted
 into a terminal to build the same image again.
 """
-import os, shlex, sys
+import os, shlex, sys, time
 from math import gcd
 
 from PySide6.QtCore import QProcess, QProcessEnvironment, QSettings, Qt, QTimer
 from PySide6.QtGui import QFont, QTextCursor
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFileDialog, QFormLayout,
                                QGroupBox, QHBoxLayout, QLabel, QLineEdit, QListWidget,
-                               QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit,
+                               QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar,
                                QPushButton, QSplitter, QTextBrowser, QVBoxLayout, QWidget)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -168,6 +168,15 @@ class Patcher(QMainWindow):
         self.stop_btn = QPushButton("Stop"); self.stop_btn.clicked.connect(self.stop); self.stop_btn.setEnabled(False)
         bl.addWidget(self.build_btn); bl.addWidget(self.stop_btn)
         top.addLayout(bl)
+        # one notch per finished step; the clock shows a long step is alive
+        pl = QHBoxLayout()
+        self.bar = QProgressBar(); self.bar.setTextVisible(False); self.bar.setRange(0, 1); self.bar.setValue(0)
+        self.clock = QLabel("")
+        self.clock.setMinimumWidth(self.clock.fontMetrics().horizontalAdvance("00:00:00"))
+        self.clock.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        pl.addWidget(self.bar, 1); pl.addWidget(self.clock)
+        top.addLayout(pl)
+        self.tick = QTimer(self); self.tick.setInterval(1000); self.tick.timeout.connect(self.show_clock)
         self.log = QPlainTextEdit(); self.log.setReadOnly(True)
         self.log.setFont(QFont("monospace")); self.log.setMaximumBlockCount(20000)
         top.addWidget(self.log, 2)
@@ -423,18 +432,56 @@ class Patcher(QMainWindow):
         self.proc.setProcessEnvironment(env)
         self.proc.start(sys.executable, ["-u"] + self.args())
         self.build_btn.setEnabled(False); self.stop_btn.setEnabled(True)
-        self.status.setText("Building: %s" % ", ".join(self.needed()))
+        self.status.setText("Preparing the image")
+        self.partial = ""; self.steps = []; self.doing = ""
+        self.bar.setRange(0, 0)                 # busy until the steps are known
+        self.started = time.monotonic(); self.show_clock(); self.tick.start()
+
+    def show_clock(self):
+        t = int(time.monotonic() - self.started)
+        self.clock.setText("%d:%02d:%02d" % (t // 3600, t // 60 % 60, t % 60))
 
     def read_output(self):
         text = bytes(self.proc.readAllStandardOutput()).decode("utf-8", "replace")
         self.log.moveCursor(QTextCursor.End); self.log.insertPlainText(text); self.log.moveCursor(QTextCursor.End)
-        for line in text.splitlines():
-            if line.startswith("== feature ") or "BUILD DONE" in line or "FAILED" in line:
-                self.status.setText(line.strip("= "))
+        lines = (self.partial + text).split("\n")
+        self.partial = lines.pop()
+        for line in lines:
+            self.progress(line.rstrip("\r"))
+
+    def progress(self, line):
+        """the status line and the bar from asvbuild's and the guest's lines"""
+        if "== in-ASV steps: " in line:
+            self.steps = line.split("== in-ASV steps: ", 1)[1].split(", ")
+            self.bar.setRange(0, len(self.steps) + 1); self.bar.setValue(1)
+            self.status.setText("Starting ASV in Hatari: the first step follows in a few minutes")
+            return
+        if not line.startswith("== "):
+            return
+        w = line.strip("= ").split()
+        n = len(self.steps)
+        if w[:1] == ["feature"] and len(w) == 2:
+            self.doing = w[1]
+            at = self.steps.index(w[1]) + 1 if w[1] in self.steps else 0
+            self.status.setText("Installing %s (step %d of %d). Some steps take 10 minutes or more."
+                                % (w[1], at, n) if at else "Installing %s" % w[1])
+        elif w[:1] == ["feature"] and w[-1:] == ["done"]:
+            if w[1] in self.steps:
+                self.bar.setValue(self.steps.index(w[1]) + 2)
+        elif w[:1] == ["reboot"] or (w[:2] == ["asvbuild", "boot"] and w[2:3] != ["0"]):
+            self.status.setText("Restarting ASV in Hatari (a few minutes)")
+        elif w == ["BUILD", "DONE"]:
+            self.status.setText("Finishing the image")
+        elif "FAILED" in line:
+            self.status.setText(line.strip("= "))
 
     def finished(self, code, status):
         self.build_btn.setEnabled(True); self.stop_btn.setEnabled(False)
+        self.tick.stop(); self.show_clock()
         ok = code == 0 and status == QProcess.NormalExit
+        if self.bar.maximum() == 0:             # no in-ASV steps, or stopped before them
+            self.bar.setRange(0, 1)
+        self.bar.setValue(self.bar.maximum() if ok else self.bar.value())
         done = ("Done: the SD card is ready (%s)" % self.out.text() if self.card() else "Done: %s" % self.out.text())
         self.status.setText(done if ok else "The build stopped (exit %d): see the log" % code)
         self.proc = None

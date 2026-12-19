@@ -58,7 +58,10 @@ Making an image
      Linux:   double-click "ASV Patcher", or run ./"ASV Patcher".
 
 3. In the window:
-     - Base image: the stock ASV image (.img or .img.lz).
+     - Base image: the stock ASV image (.img or .img.lz) from osarchive,
+       or an image this patcher built. Not sp1's ready-made card image
+       (HD0.bin): that is a finished system with an older kernel, and the
+       patcher stops with a message if it is given one.
      - Write to: "a disk image file", or "an SD card for a ZuluSCSI" or
        "for a BlueSCSI". With an SD card, pick the card itself (or a folder
        to copy onto it) and type your WiFi network and password; the

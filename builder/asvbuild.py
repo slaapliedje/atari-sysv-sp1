@@ -60,6 +60,28 @@ def secret_env(feature, option):
     return "ASV_SECRET_%s_%s" % (feature.replace("-", "_").upper(), option.upper())
 
 
+def other_kernel(img):
+    """why this image's kernel is not the one the features are made for
+    (None when it is): the kernel patches, the modules and the X unpacking
+    all assume the stock 1.1-06 system or an image this patcher built"""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "patch_ttram", os.path.join(os.path.dirname(HERE), "kernel", "patch-ttram.py"))
+    pt = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(pt)
+    try:
+        d = bytearray(img.root.read("/boot/PLATFORM"))
+        m = pt.symbol(d, "memsize")
+        if m is None:
+            return "/boot/PLATFORM has no memsize"
+        pt._memsize_state(d, pt.text_and_relocs(d, ".text")[0] + m, "/boot/PLATFORM")
+    except SystemExit as e:
+        return str(e)
+    except Exception as e:
+        return "/boot/PLATFORM could not be read: %s" % e
+    return None
+
+
 def load_features(bundle=None):
     """feature.json for every feature; with a bundle, the options its
     "bundle" map names default to the bundle's prebuilt files"""
@@ -298,6 +320,14 @@ def main():
         log(t)
     img = asvlib.Image(a.out)
     log("image:", img.describe())
+    why = other_kernel(img)
+    if why:
+        os.remove(a.out)
+        sys.exit("This base image does not have the 1.1-06 kernel the patcher is made for\n"
+                 "(%s).\n"
+                 "sp1's ready-made card image (HD0.bin) is one such: it is a finished system,\n"
+                 "not a base. Start from a stock image instead, for example asv-ultimate.img.lz\n"
+                 "from http://osarchive.ftp.sh/os/asv/diskimages/" % why)
     log("features:", ", ".join(order) or "(none)")
     extras = []                 # what host steps returned: more disks, more output files
     def host_step(n):
