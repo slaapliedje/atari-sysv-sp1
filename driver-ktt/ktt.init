@@ -1,0 +1,16 @@
+#!/sbin/sh
+# /etc/init.d/ktt - the kernel's code runs from TT-RAM (sp1 driver-ktt).
+# Loads the ktt module, after every other boot script: it copies the
+# kernel's code to TT-RAM and has the MMU fetch instructions from there.
+# It changes nothing where it cannot work (no TT-RAM, or the kernel hands
+# out ST-RAM first), and says so on the console.  KTT=no in
+# /etc/default/ktt leaves it out.  Linked as /etc/rc2.d/S99ktt.
+case "$1" in
+start)
+	KTT=yes
+	[ -r /etc/default/ktt ] && . /etc/default/ktt
+	[ "$KTT" = yes -a -x /sbin/modadmin -a -f /etc/conf/mod.d/ktt ] || exit 0
+	{ /sbin/modadmin -Q ktt || /sbin/modadmin -l ktt; } > /dev/null 2>&1
+	;;
+esac
+exit 0

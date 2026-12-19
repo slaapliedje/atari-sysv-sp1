@@ -30,7 +30,7 @@ bus=`cat usb_bus`
 sed "s/^BUS=.*/BUS=$bus/" /etc/default/ub > /tmp/ub.default && cp /tmp/ub.default /etc/default/ub || exit 1
 rm -f /tmp/ub.default
 # the modules
-for m in dp nu md tlk ub snd midi ide acsi
+for m in dp nu md tlk ub snd midi ide acsi ktt
 do
 	cp mod.d/$m /etc/conf/mod.d/$m && chmod 644 /etc/conf/mod.d/$m || exit 1
 done
@@ -45,6 +45,12 @@ for m in ide acsi
 do	grep "^$m\$" /etc/conf/mod_try > /dev/null || echo $m >> /etc/conf/mod_try
 done
 chmod 644 /etc/conf/mod_register /etc/conf/mod_load /etc/conf/mod_try
+# ktt: the kernel's code in TT-RAM, loaded by the last boot script (it
+# refuses, and changes nothing, where the copy would not be in TT-RAM)
+cp ktt.init /etc/init.d/ktt && chmod 744 /etc/init.d/ktt || exit 1
+rm -f /etc/rc2.d/S99ktt; ln /etc/init.d/ktt /etc/rc2.d/S99ktt || exit 1
+echo "KTT=`cat kernel_ttram`" > /etc/default/ktt && chmod 644 /etc/default/ktt || exit 1
+cat /etc/default/ktt
 # the device nodes: en0 is dp's (c 63 41) until the net feature's netcard
 # finds a Riebl at boot (the stock la driver, c 63 5); nu0 the NetUSBee's,
 # md0 a SidecarTridge's WiFi (MD/Net)

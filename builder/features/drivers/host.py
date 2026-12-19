@@ -7,7 +7,7 @@ DLM = os.path.join(SP1, "dlm", "asv")
 # module name -> its driver directory
 MODULES = {"dp": "driver-dp", "nu": "driver-nu", "md": "driver-md", "tlk": "driver-tlk",
            "ub": "driver-ub", "snd": "driver-snd", "midi": "driver-midi",
-           "ide": "driver-ide", "acsi": "driver-acsi"}
+           "ide": "driver-ide", "acsi": "driver-acsi", "ktt": "driver-ktt"}
 # what driver-ub/install.sh reads (its cat line) and installs
 UB_FILES = ("install.sh ub.init ub.default master.d-ub ub.c ub.h ub_io.c usb.c usb.h usb_defs.h "
             "usb_api.h hub.c hub.h ucd.c udd.c isp116x.c isp116x.h ubstor.c ubstor.h ubhid.c "
@@ -21,22 +21,29 @@ def sh(work, name, args, env=None):
         raise SystemExit("drivers: %s failed: see %s/%s.out" % (name, work, name))
 
 
-def run(img, work, log, usb_bus="", prebuilt=""):
+def settings(pay, usb_bus, kernel_ttram):
+    open(os.path.join(pay, "usb_bus"), "w", newline="\n").write(usb_bus + "\n")
+    open(os.path.join(pay, "kernel_ttram"), "w", newline="\n").write(kernel_ttram + "\n")
+
+
+def run(img, work, log, usb_bus="", kernel_ttram="yes", prebuilt=""):
     """prebuilt: a release bundle's drivers directory (payload/ and exports):
     the loader and modules come out byte-identical whichever kernel the
     exports came from (they link on ASV at load time), so one serves all"""
     if usb_bus not in ("", "lightning", "netusbee"):
         raise SystemExit("drivers: usb_bus is lightning, netusbee or empty, not %r" % usb_bus)
+    if kernel_ttram not in ("yes", "no"):
+        raise SystemExit("drivers: kernel_ttram is yes or no, not %r" % kernel_ttram)
     pay = os.path.join(work, "payload")
     shutil.rmtree(pay, ignore_errors=True)
     if prebuilt:
         shutil.copytree(os.path.join(prebuilt, "payload"), pay)
         shutil.copy(os.path.join(prebuilt, "exports"), os.path.join(work, "exports"))
-        open(os.path.join(pay, "usb_bus"), "w", newline="\n").write(usb_bus + "\n")
+        settings(pay, usb_bus, kernel_ttram)
         log("loader + modules from %s" % prebuilt)
         return
     build(img.stand.read("unix"), work, pay, log)
-    open(os.path.join(pay, "usb_bus"), "w", newline="\n").write(usb_bus + "\n")
+    settings(pay, usb_bus, kernel_ttram)
 
 
 def build(kernel, work, pay, log):
@@ -78,6 +85,8 @@ def build(kernel, work, pay, log):
         os.makedirs(os.path.join(pay, n))
         shutil.copy(os.path.join(SP1, "driver-" + n, "master.d-" + n), os.path.join(pay, n))
         shutil.copy(os.path.join(b, "spare.o"), os.path.join(pay, n, n + ".o"))
+    # ktt: its boot script
+    shutil.copy(os.path.join(SP1, "driver-ktt", "ktt.init"), pay)
     # nu: bringing nu0 up by hand
     for f in ("nuup.sh", "strcf.nu"):
         shutil.copy(os.path.join(SP1, "driver-nu", f), pay)

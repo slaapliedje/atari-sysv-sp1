@@ -88,7 +88,8 @@ vanilla 1.1-06 runtime image in Hatari):
   (/dev/dsk/ide0s0...; see driver-ide/README.md), ACSI disks
   (/dev/dsk/acsi0s0...; see driver-acsi/README.md), USB on the Lightning VME or the NetUSBee
   (sticks on /dev/dsk/usbN, keyboards and mice, ubtool and its daemon),
-  the ATW800/2's transputer links, sound and MIDI. A module loads at the
+  the ATW800/2's transputer links, sound and MIDI, and the kernel's code
+  run from TT-RAM (driver-ktt, kernel_ttram=no to leave it out). A module loads at the
   first open of its device and only where its card answers, so the ones
   for absent hardware cost nothing. Option `usb_bus=lightning|netusbee`
   picks the USB card when a machine has both. The kernel relinks once, at
