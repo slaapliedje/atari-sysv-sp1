@@ -1,6 +1,8 @@
 # /etc/X11/wms - the window managers an X session can start: a name (for
 # setwm and ~/.wm), the program, and the label on the login screen's
-# chooser (wmchooser). A line whose program is missing is left out.
+# chooser (wmchooser). A line whose program is missing is left out. A name
+# that ends in -panel also gets the front panel (ttpanel) along the bottom.
+olvwm-panel	/usr/openwin/bin/olvwm	OpenLook + panel
 olvwm	/usr/openwin/bin/olvwm	OpenLook
 twm	/usr/x11r6/bin/twm	twm
 jwm	/usr/x11r6/bin/jwm	JWM

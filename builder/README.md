@@ -108,7 +108,8 @@ a later patcher reads to know what a system has.
   says "no supported network device detected" and leaves the network on
   loopback instead of failing on en0.
 - `x11`: sp1's X11R6.3 with Xatw, XView/OpenWindows, xdm and its
-  window-manager chooser (olvwm by default), under /home/sp1.
+  session chooser (OpenLook with the front panel by default; `default_wm=`
+  picks another, `panel=no` leaves the panel's session out), under /home/sp1.
 - `amx`: runs AMIX 2.1 programs (the amx module, AMIX's libc in /usr/amx).
 - `apkg`: the AMIX package client and engine from pkg.amigaux.org,
   limited to /opt/amix (on /home).

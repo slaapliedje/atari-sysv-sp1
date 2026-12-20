@@ -40,23 +40,27 @@ if test -z "$prog" -o ! -x "$prog"; then
 	done
 fi
 xsetroot -solid '#5f7f9f'
-# OpenLook's icons along the top (olvwm's default is the bottom, where the
-# panel is: the panel would cover them)
-case "$prog" in
-*/olvwm|*/olwm)	echo 'OpenWindows.IconLocation: top' | xrdb -nocpp -merge ;;
+# OpenLook's icons along the top in the panel's session (olvwm's default
+# is the bottom, where the panel is: the panel would cover them)
+case "$wm:$prog" in
+*-panel:*/olvwm|*-panel:*/olwm)	echo 'OpenWindows.IconLocation: top' | xrdb -nocpp -merge ;;
 esac
 # the window manager will have this shell's pid: ttpanel's Log out ends
 # the session through it when olvwm is not there to ask
 TTPANEL_WM_PID=$$; export TTPANEL_WM_PID
-# a terminal, and the front panel along the bottom (ttpanel: the buttons
-# come from ~/.ttpanelrc, see ttpanel.c). JWM starts the terminal itself
+# a terminal. JWM starts the terminal itself
 # once it manages windows (its StartupCommand): an xterm still starting up
 # when JWM takes it over comes out at its smallest size
 case "$prog" in
 */jwm)	;;
 *)	xterm -geometry 80x24+30+30 & ;;
 esac
-ttpanel &
+# the front panel along the bottom, in the sessions named for it in
+# /etc/X11/wms (NAME-panel); its buttons come from ~/.ttpanelrc, see
+# ttpanel.c. In any other session "ttpanel &" in a terminal starts it
+case "$wm" in
+*-panel)	ttpanel & ;;
+esac
 # Motif's mwm (stock 1.1.1 or the AMIX 2.3.8, see /usr/local/lib/sp1/mwm)
 # reaches Xatw only over TCP: it has no local connection their libraries
 # know. Its resources come from sp1's app-defaults first (mwmcolour picks

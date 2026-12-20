@@ -10,7 +10,7 @@ SP1 = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.ab
 MODES = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "feature.json")))["choices"]["mode"]
 
 
-def run(img, work, log, rel="~/dev/asv-release", default_wm="olvwm", mwm_colour="yes", mode="1024x768"):
+def run(img, work, log, rel="~/dev/asv-release", default_wm="olvwm-panel", mwm_colour="yes", mode="1024x768", panel="yes"):
     rel = os.path.expanduser(rel)
     pay = os.path.join(work, "payload")
     shutil.rmtree(pay, ignore_errors=True); os.makedirs(pay)
@@ -29,6 +29,15 @@ def run(img, work, log, rel="~/dev/asv-release", default_wm="olvwm", mwm_colour=
     shutil.copy(os.path.join(SP1, "xserver-r6", "jwm", "system.jwmrc"), pay)
     for f in ("xdm.sh", "console.sh"):
         shutil.copy(os.path.join(SP1, "release", f), pay)
+    if panel not in ("yes", "no"):
+        raise SystemExit("x11: panel is yes or no")
+    if panel == "no":
+        # no "OpenLook + panel" session on the login screen
+        wms = os.path.join(pay, "wms")
+        t = open(wms).read().split("\n")
+        open(wms, "w", newline="\n").write("\n".join(l for l in t if not l.startswith("olvwm-panel\t")))
+        if default_wm == "olvwm-panel":
+            default_wm = "olvwm"
     open(os.path.join(pay, "default_wm"), "w", newline="\n").write(default_wm + "\n")
     if mwm_colour not in ("yes", "no"):
         raise SystemExit("x11: mwm_colour is yes or no")

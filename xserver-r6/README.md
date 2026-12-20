@@ -82,7 +82,10 @@ a launcher opens a menu with Edit..., Add after..., Remove, Move left and
 Move right (elsewhere on the panel, Add... and Reload), and Edit and Add
 open a dialog with the label, the command and the twelve icons to pick
 from. With olvwm the panel also has a workspace switcher and a Log out
-button. There is one panel per screen: started again (twm's and JWM's
+button. The panel runs in the "OpenLook + panel" session only (the
+login screen's chooser, or `setwm olvwm-panel`); plain OpenLook, twm, JWM
+and Motif come up without it, and `ttpanel &` starts it there by hand.
+There is one panel per screen: started again (twm's and JWM's
 menus have it), ttpanel brings the running one out, unfolded and on top. The OpenLook Workspace menu (right button on the
 background) has the terminal and the file manager too.
 

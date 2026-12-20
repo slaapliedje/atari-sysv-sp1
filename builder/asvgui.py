@@ -85,7 +85,7 @@ def choice_label(feature, option, value):
     if feature == "drivers" and option == "usb_bus":
         return {"lightning": "Lightning VME", "netusbee": "NetUSBee"}.get(value, value)
     if feature == "x11" and option == "default_wm":
-        return {"olvwm": "OpenLook (olvwm)", "twm": "twm", "jwm": "JWM", "mwm": "Motif (mwm)"}.get(value, value)
+        return {"olvwm-panel": "OpenLook + panel", "olvwm": "OpenLook (olvwm)", "twm": "twm", "jwm": "JWM", "mwm": "Motif (mwm)"}.get(value, value)
     return value
 
 
