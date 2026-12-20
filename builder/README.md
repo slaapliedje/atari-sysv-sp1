@@ -109,7 +109,7 @@ a later patcher reads to know what a system has.
   loopback instead of failing on en0.
 - `x11`: sp1's X11R6.3 with Xatw, XView/OpenWindows, xdm and its
   session chooser (OpenLook with the front panel by default; `default_wm=`
-  picks another, `panel=no` leaves the panel's session out), under /home/sp1.
+  picks another, `panel=no` leaves the panel's session out), in /opt/X11R6 and /opt/openwin.
 - `amx`: runs AMIX 2.1 programs (the amx module, AMIX's libc in /usr/amx).
 - `apkg`: the AMIX package client and engine from pkg.amigaux.org,
   limited to /opt/amix (on /home).

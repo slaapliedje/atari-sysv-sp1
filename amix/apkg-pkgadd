@@ -49,7 +49,11 @@ then
 	exit 1
 fi
 
-# the unpacked copy: $TMPDIR, else /home/tmp where a system keeps its room
+# the unpacked copy: $TMPDIR, else /opt/apkg/tmp or /home/tmp where a
+# system keeps its room
+if [ -z "$TMPDIR" ] && [ -d /opt/apkg/tmp ]
+then	TMPDIR=/opt/apkg/tmp
+fi
 # on /home (the vanilla 1.1-06 root and /var are small), else /var/tmp
 if [ -z "$TMPDIR" ] && [ -d /home/tmp ]
 then	TMPDIR=/home/tmp

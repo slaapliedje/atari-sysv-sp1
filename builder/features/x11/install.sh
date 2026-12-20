@@ -1,12 +1,33 @@
-# x11: the trees under /home/sp1, linked from /usr; sp1's xdm set-up;
-# the ATW800/2 detection at boot and init's xd/cx lines
+# x11: the trees in /opt (/opt/X11R6, /opt/openwin), linked from /usr
+# (/usr/x11r6, /usr/openwin);
+# sp1's xdm set-up; the ATW800/2 detection at boot and init's xd/cx lines
 P=$FEAT/payload
 X=/usr/x11r6; OW=/usr/openwin
-[ -d /home/sp1 ] || mkdir /home/sp1
-chmod 755 /home/sp1
-(cd /home/sp1 && cpio -icdum < $P/xtrees.cpio) || exit 1
-for d in x11r6 openwin; do
-	[ -d /usr/$d ] || ln -s /home/sp1/$d /usr/$d || exit 1
+[ -d /opt ] || mkdir /opt
+# the trees an older patcher put under /home/sp1 move over
+for m in x11r6:X11R6 openwin:openwin; do
+	o=/home/sp1/`echo $m | sed 's/:.*//'`; n=/opt/`echo $m | sed 's/.*://'`
+	if [ -d $o -a ! -d $n ]; then
+		echo "x11: moving $o to $n"
+		mkdir $n || exit 1
+		(cd $o && find . -depth -print | cpio -pdm $n) || exit 1
+		rm -rf $o
+	fi
+done
+[ -d /opt/X11R6 ] || mkdir /opt/X11R6 || exit 1
+# the archive says x11r6: unpacked through a link of that name
+rm -f /opt/x11r6; ln -s X11R6 /opt/x11r6 || exit 1
+(cd /opt && cpio -icdum < $P/xtrees.cpio) || exit 1
+rm -f /opt/x11r6
+chmod 755 /opt/X11R6 /opt/openwin
+# /usr/x11r6 is the name the programs were built with (their library path
+# and resource files).  /usr/X11R6 is not ours to take: the AMIX X11R6.3
+# package (Motif and CDE need it) installs that name as its own link to
+# /opt/amix/X11R6, and pkgadd stops when it finds it pointing elsewhere.
+for l in x11r6:X11R6 openwin:openwin; do
+	u=/usr/`echo $l | sed 's/:.*//'`; t=/opt/`echo $l | sed 's/.*://'`
+	[ -h $u ] && rm -f $u
+	[ -d $u ] || ln -s $t $u || exit 1
 done
 ls $X/bin/Xatw $X/bin/xdm $OW/bin/olwm || exit 1
 cp $P/Xstartup $X/lib/X11/xdm/Xstartup && chmod 775 $X/lib/X11/xdm/Xstartup || exit 1
@@ -38,9 +59,10 @@ cp $P/system.jwmrc $X/lib/X11/jwm/system.jwmrc && chmod 644 $X/lib/X11/jwm/syste
 sh $P/mwminstall.sh $P `cat $P/mwm_colour` || exit 1
 for f in x11r6/bin/Xatw.acc x11r6/bin/Xatw.new x11r6/bin/Xatw.pre-bib x11r6/bin/Xatw.pre-vt x11r6/bin/Xatw.vt1 \
 	 x11r6/bin/ttpanel.old x11r6/bin/ttpanel.old2 x11r6/bin/xterm.dupecho openwin/bin/olvwm.pre-panel openwin/lib/openwin-menu.pre-panel; do
-	rm -f /home/sp1/$f
+	rm -f /usr/$f
 done
-find /home/sp1 -type f -perm -0002 -exec chmod o-w {} \;
+find /opt/X11R6 /opt/openwin -type f -perm -0002 -exec chmod o-w {} \;
+rmdir /home/sp1 2>/dev/null
 # the display manager and the console, picked when init starts them
 [ -d /usr/local/lib/sp1 ] || mkdir -p /usr/local/lib/sp1
 cp $P/xdm.sh /usr/local/lib/sp1/xdm && chmod 755 /usr/local/lib/sp1/xdm || exit 1

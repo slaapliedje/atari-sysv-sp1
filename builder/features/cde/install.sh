@@ -1,7 +1,7 @@
 # cde: the packages through apkg's hook (which amixifies every program), then
 # dtwm as a window manager xdm's chooser offers
 PATH=/usr/apkg/bin:/opt/amix/bin:$PATH; export PATH
-df /home | tail -1
+df /opt 2>/dev/null | tail -1
 # apkg.allow lists what the packages need outside /opt/amix
 apkg install cde < /dev/null || { echo "apkg install cde failed"; exit 1; }
 for f in /usr/dt/bin/dtwm /usr/dt/bin/dtterm /opt/amix/X11R6/bin/xterm; do
@@ -25,5 +25,5 @@ cat /etc/X11/wms | grep -v '^#'
 for f in /usr/dt/bin/dtterm /opt/amix/X11R6/bin/xterm; do
 	if grep /var/adm/utmp $f > /dev/null; then echo "cde: $f still writes /var/adm/utmp"; exit 1; fi
 done
-df /home | tail -1
+df /opt 2>/dev/null | tail -1
 exit 0

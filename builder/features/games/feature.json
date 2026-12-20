@@ -1,10 +1,14 @@
 {
   "title": "Games: NetHack, the city games, the BSD games",
-  "version": 1,
-  "changes": {"1": "First numbered version (patcher 1.2)."},
+  "version": 2,
+  "changes": {
+    "1": "First numbered version (patcher 1.2).",
+    "2": "Installs in /opt/NAME itself, no longer through links to /home/sp1/opt."
+  },
   "description": "Installs the game packages of github.com/slaapliedje/asv-games with pkgadd: NetHack 5.0 (in a terminal, or in an X window with tiles: nethack -x), ttycity and vtcity (Micropolis, the open-source SimCity, in a terminal) and the classic BSD terminal games (tetris-bsd, robots, snake, worm, hangman, adventure, trek, backgammon, hack and some thirty more). With x11, each package puts its games in the Games drawer of the panel (the joystick), and pkgrm takes them out again. The games are AMIX programs, so this adds amx. They take about 15 MB, on /home (the root filesystem has too little room): /opt/nethack and the others are links to /home/sp1/opt.",
   "requires": [
-    "amx"
+    "amx",
+    "optfs"
   ],
   "host": "host.py",
   "guest": "install.sh",

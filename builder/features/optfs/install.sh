@@ -34,4 +34,7 @@ mount /opt || { echo "cannot mount /opt"; exit 1; }
 # goes by it)
 ls -l /opt
 rm -f /tmp/of.vtoc /tmp/of.mkfs
+# the features that need the system as it boots get it with /opt mounted
+# from /etc/vfstab (and known to /etc/mnttab)
+touch $STATE/reboot
 exit 0
