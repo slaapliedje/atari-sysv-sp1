@@ -2,10 +2,10 @@
  * mount for pcfs - installed as /usr/lib/fs/pcfs/mount and
  * /etc/fs/pcfs/mount, run by mount -F pcfs:
  *
- *	mount -F pcfs [-r] [-o part=N[,ro]] special mountpoint
+ *	mount -F pcfs [-r] [-o rw,force,part=N] special mountpoint
  *
- * pcfs is read-only, so -r and ro are accepted and implied. part=N picks
- * the Nth FAT partition of a whole disk (default 1). The mount is recorded
+ * Read-only unless -o rw is given (-r wins over it). part=N picks the
+ * Nth FAT partition of a whole disk (default 1). The mount is recorded
  * in /etc/mnttab, as the stock mount commands do.
  */
 #include <sys/types.h>
@@ -19,6 +19,7 @@
 struct pcfs_args {
 	int	part;
 	long	tzoff;	/* seconds west of GMT, now (FAT times are local) */
+	int	flags;	/* 1: write though not cleanly unmounted */
 };
 
 /* <time.h> declares these only for non-ANSI compiles */
@@ -29,7 +30,7 @@ static char *prog = "mount";
 static void
 usage(void)
 {
-	fprintf(stderr, "Usage: mount -F pcfs [-r] [-o part=N] special mountpoint\n");
+	fprintf(stderr, "Usage: mount -F pcfs [-r] [-o rw,force,part=N] special mountpoint\n");
 	exit(2);
 }
 
@@ -39,9 +40,10 @@ main(int argc, char **argv)
 	struct pcfs_args args;
 	char opts[64], *o, *p, *special, *dir;
 	FILE *f;
-	int i;
+	int i, rw = 0, ro = 0;
 
 	args.part = 1;
+	args.flags = 0;
 	{
 		time_t now = time(NULL);
 		struct tm *tm;
@@ -51,12 +53,24 @@ main(int argc, char **argv)
 		args.tzoff = tm->tm_isdst ? altzone : timezone;
 	}
 	for (i = 1; i < argc && argv[i][0] == '-'; i++) {
-		if (strcmp(argv[i], "-r") == 0)
+		if (strcmp(argv[i], "-r") == 0) {
+			ro = 1;
 			continue;
+		}
 		if (strcmp(argv[i], "-o") == 0 && i + 1 < argc) {
 			for (o = strtok(argv[++i], ","); o; o = strtok(NULL, ",")) {
-				if (strcmp(o, "ro") == 0)
+				if (strcmp(o, "ro") == 0) {
+					rw = 0;
 					continue;
+				}
+				if (strcmp(o, "rw") == 0) {
+					rw = 1;
+					continue;
+				}
+				if (strcmp(o, "force") == 0) {
+					args.flags |= 1;	/* PCFS_FORCE */
+					continue;
+				}
 				if (strncmp(o, "part=", 5) == 0) {
 					args.part = (int)strtol(o + 5, &p, 10);
 					if (*p || args.part < 1) {
@@ -65,7 +79,7 @@ main(int argc, char **argv)
 					}
 					continue;
 				}
-				fprintf(stderr, "%s: pcfs option %s not known (read-only; part=N)\n",
+				fprintf(stderr, "%s: pcfs option %s not known (ro, rw, force, part=N)\n",
 				    prog, o);
 				exit(2);
 			}
@@ -77,7 +91,9 @@ main(int argc, char **argv)
 		usage();
 	special = argv[i];
 	dir = argv[i + 1];
-	if (mount(special, dir, MS_RDONLY | MS_DATA, "pcfs", (char *)&args,
+	if (ro)
+		rw = 0;
+	if (mount(special, dir, (rw ? 0 : MS_RDONLY) | MS_DATA, "pcfs", (char *)&args,
 	    sizeof args) < 0) {
 		int e = errno;
 
@@ -92,6 +108,17 @@ main(int argc, char **argv)
 		case EBUSY:
 			fprintf(stderr, "already mounted, or the mount point is busy\n");
 			break;
+		case EFBIG:
+			fprintf(stderr, "the partition is larger than 64 GB\n");
+			break;
+		case EROFS:
+		case EACCES:
+			fprintf(stderr, "the disk cannot be written; mount it without -o rw\n");
+			break;
+		case EBADMSG:
+			fprintf(stderr, "the volume was not unmounted cleanly: check it (on a PC, or\n"
+			    "under TOS), mount it read-only, or add -o force to write anyway\n");
+			break;
 		case ENOTBLK:
 			fprintf(stderr, "not a block device (use /dev/dsk/...)\n");
 			break;
@@ -102,9 +129,9 @@ main(int argc, char **argv)
 	}
 	if ((f = fopen("/etc/mnttab", "a")) != NULL) {
 		if (args.part == 1)
-			strcpy(opts, "ro");
+			strcpy(opts, rw ? "rw" : "ro");
 		else
-			sprintf(opts, "ro,part=%d", args.part);
+			sprintf(opts, "%s,part=%d", rw ? "rw" : "ro", args.part);
 		fprintf(f, "%s\t%s\tpcfs\t%s\t%ld\n", special, dir, opts, (long)time(NULL));
 		fclose(f);
 	}

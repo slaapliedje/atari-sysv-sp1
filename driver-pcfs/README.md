@@ -1,14 +1,18 @@
 # pcfs: the TOS side of a disk, mounted from Atari System V
 
-pcfs is a read-only FAT12/16/32 filesystem for the ASV kernel. It lets
-Unix read the GEMDOS partitions that TOS uses:
+pcfs is a FAT12/16/32 filesystem for the ASV kernel. It lets Unix read
+and write the GEMDOS partitions that TOS uses:
 
 ```
 mkdir /tos
-mount -F pcfs /dev/dsk/c1d0sf /tos            # first FAT partition
+mount -F pcfs /dev/dsk/c1d0sf /tos            # first FAT partition, read-only
 mount -F pcfs -o part=2 /dev/dsk/c1d0sf /tos2 # the second
+mount -F pcfs -o rw /dev/dsk/c1d0sf /tos      # to change it as well
 umount /tos
 ```
+
+A mount is read-only unless `-o rw` is given (`-o rw,part=2` for both).
+Unmount (or shut down properly) before going back to TOS.
 
 Give it the whole-disk device (slice `f`). It finds the partition from:
 
@@ -25,12 +29,14 @@ What works:
 - GEMDOS partitions are read as FAT16 whatever their cluster count, as
   TOS does, with logical sectors of any size from 512 bytes up. BGM
   partitions use 1 KB or larger sectors.
-- Long (VFAT) names are shown. Plain 8.3 names are shown in lower case.
-  Lookups ignore case, so `/tos/auto` and `/tos/AUTO` are the same
-  folder.
-- Files are owned by root, mode 444; folders are mode 555. FAT times
-  are local time, as TOS writes them: `mount` passes the time zone it
-  runs in (`TZ`) to the kernel.
+- Names are case-sensitive, as on any Unix filesystem, and are shown
+  as they are stored: what TOS wrote is in upper case (`/tos/AUTO`,
+  not `/tos/auto`), long (VFAT) names keep their own case.
+- Files are owned by root. On a read-only mount they are mode 444 and
+  folders 555; on a writable one 644 and 755, or 444 and 555 where the
+  FAT read-only attribute is set. Only root can change anything. FAT
+  times are local time, as TOS writes them: `mount` passes the time
+  zone it runs in (`TZ`) to the kernel.
 - Several partitions of one disk can be mounted at once. One quirk:
   both lines in `/etc/mnttab` name the same device, so the stock `df`
   and `umount` can show or remove the wrong line. The kernel still
@@ -38,10 +44,61 @@ What works:
 - `df` shows the size and free space; the free count is made on the
   first `df`, by reading the whole FAT.
 
-What doesn't, yet:
+Writing (`-o rw`):
 
-- **Writing.** Every change returns "Read-only file system". Writing,
-  and an `fsck` for FAT, are the next stage.
+- Files and folders can be made, written, appended to, cut short or
+  made longer, renamed, moved between folders and removed, on FAT12,
+  FAT16 (GEM and BGM partitions included) and FAT32.
+- A name keeps the case it was made with. An 8.3 name in upper case
+  is stored exactly as TOS would store it. An 8.3 name whose name part
+  or extension is in lower case (`readme.txt`, `README.txt`) is stored
+  the same way with the entry's case bits set: Unix, Linux and Windows
+  show the lower case, TOS shows `README.TXT`. Any other name (longer,
+  mixed case within a part, spaces, more than one dot) is stored as a
+  long name with a short alias such as `LONGFI~1.TXT`: Unix, MiNT and
+  Windows show the long name, plain TOS shows the alias.
+- FAT cannot hold two names in one folder that differ in case only,
+  because TOS and every other system would take them for the same
+  file. Making `Readme.txt` beside `README.TXT` fails with "File
+  exists". `mv README.TXT readme.txt` changes the case.
+- The characters `" * / : < > ? \ |` and control characters cannot be
+  used in a name, nor can a name end in a space or a dot.
+- `chmod` sets or clears the FAT read-only attribute (from the owner's
+  write bit). Owners, groups and the other mode bits are not stored;
+  `chown` is accepted and does nothing. A changed file gets the archive
+  attribute, as under TOS.
+- A file that is removed while a program has it open stays readable
+  until it is closed.
+- Both copies of the FAT are kept the same. On FAT32 the free-space
+  record is marked unknown at the first change and set right at
+  unmount.
+- Every change is handed to the disk when the call returns, so little
+  is lost if the machine is switched off, but FAT has no journal: after
+  a crash in the middle of a change, lost clusters or a half-made entry
+  are possible.
+- **Clean unmount.** FAT16 and FAT32 volumes carry a "cleanly
+  unmounted" mark (a bit in FAT entry 1, which TOS ignores). pcfs
+  clears it before the first change and sets it again at `umount`, at
+  every `sync`, and at shutdown (`shutdown`, `init 0`, `init 6`
+  unmount everything). So a volume is marked in use only while changes
+  are on their way.
+- A volume that is found marked in use (the machine lost power in the
+  middle of a change, or another system left it so) is not mounted
+  read-write: `mount` says so. Mount it read-only, check it on a PC or
+  under TOS, or add `-o force` (`-o rw,force`) to write anyway; pcfs
+  then leaves the mark as it found it. FAT12 volumes (floppies) and
+  volumes whose FAT entry 1 holds something else have no mark and are
+  always taken as clean.
+
+Limits:
+
+- **No checker yet.** pcfs does not verify a volume before writing to
+  it. Do not mount a volume read-write that TOS or another system left
+  damaged. An `fsck` for FAT is the next stage.
+- **No links, devices or pipes**: FAT has none. `ln` and `mknod` fail.
+- **Files end below 2 GB, volumes at 64 GB.**
+- The root folder of a FAT12 or FAT16 volume has a fixed size and can
+  fill up ("No space left on device") while the volume has room.
 - **Running programs from it, and mmap.** Files can be read but not
   mapped, so `exec` of a file on it fails. Copy the program off first.
 
@@ -69,16 +126,24 @@ init 6
 `INCLUDE:PCFS` to `/stand/system` and relinks the kernel with
 `buildsys`, as `amx` does. pcfs is linked into the kernel like s5 and
 bfs, not loaded as a module, because the DLM loader doesn't do
-filesystem types on ASV yet. It adds 7.5 KB to the kernel and prints
-`pcfs 0.1 (read-only)` at boot.
+filesystem types on ASV yet. It prints `pcfs 0.2` at boot.
 
 ## How it works
 
 - **Kernel entry.** `master.d-pcfs` gives the kernel a filesystem row
   named `pcfs`. `pcinit()` fills in its operations at boot.
-- **Reading.** Everything goes through the kernel's buffer cache in
-  512-byte blocks. The cache is emptied at mount and unmount, so after
+- **Reading and writing.** Everything goes through the kernel's buffer
+  cache in 512-byte blocks. A change is left in the cache as a delayed
+  write and the volume's blocks are sent to the driver at the end of
+  each operation. The cache is emptied at mount and unmount, so after
   TOS has changed the disk, an unmount and a new mount see the change.
+- **One operation at a time.** A sleep lock per mounted volume is held
+  around every operation that reads or changes it.
+- **Order of changes.** A new entry is written before the old one goes
+  (rename), clusters are freed after the entry that names them, and a
+  chain is linked before the size that needs it is written, so an
+  interrupted change leaves lost clusters rather than two files
+  sharing one.
 - **Nodes.** Folders are known by their first cluster and files by the
   place of their directory entry, so the same file always gets the same
   node and inode number.
