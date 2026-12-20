@@ -1,0 +1,60 @@
+Saitek/Mad Catz X-56 Rhino: what each control is in driver-ub's numbering
+(/dev/joyN, ubtool joy).  Axes are in the order the device's report
+descriptor gives them; buttons count from 0.  Checked 2026-12-20 on a
+Linux PC with the real units: each control moved in turn and logged from
+Linux's joystick interface, and ubjoy.c's parser run on the PC against
+the units' own report descriptors (same fields, same bit positions).
+Linux numbers axes by kind (X Y Z Rx Ry Rz ...), so its numbers differ
+where noted.
+
+STICK (0738:2221): 11-byte report, 5 axes, 1 hat, 17 buttons
+
+  axis 0   X     stick left/right          left = low
+  axis 1   Y     stick forward/back        forward = low
+  axis 2   Rz    twist                     (Linux: axis 4)
+  axis 3   Rx    mini-stick left/right     right = high   (Linux: axis 2)
+  axis 4   Ry    mini-stick up/down        up = low       (Linux: axis 3)
+  hat 0          POV hat, top centre, 8 directions
+
+  button 0       trigger
+  button 1       A (red, top of the stick)
+  button 2       B (right side of the head)
+  button 3       mini-stick pressed in
+  button 4       D (pinky button)
+  button 5       pinky lever (behind the pinky button)
+  button 6-9     hat 1 (upper thumb hat): up, right, down, left
+  button 10-13   hat 2 (lower thumb hat): up, right, down, left
+  button 14-16   nothing on the stick sets them
+
+THROTTLE (0738:a221): 13-byte report, 8 axes, no hat, 36 buttons
+
+  axis 0   X       left throttle           forward = low
+  axis 1   Y       right throttle          forward = low
+  axis 2   Z       rotary F
+  axis 3   Rx      mini-stick forward/back forward = high
+  axis 4   Rz      rotary G                (Linux: axis 5)
+  axis 5   Ry      mini-stick left/right   right = high   (Linux: axis 4)
+  axis 6   Slider  RTY 4 (base)
+  axis 7   Dial    RTY 3 (base)
+
+  button 0       E (thumb)
+  button 1       rotary F pressed in
+  button 2       rotary G pressed in
+  button 3       I
+  button 4       H
+  button 5-10    SW 1 to SW 6 (base)
+  button 11,12   TGL 1 up, down
+  button 13,14   TGL 2 up, down
+  button 15,16   TGL 3 up, down
+  button 17,18   TGL 4 up, down
+  button 19-22   hat 3: left, forward, right, back
+  button 23-26   hat 4: left, forward, right, back
+  button 27,28   black rocker on the left throttle: up, down
+  button 29,30   silver wheel on the left throttle, no end stop: one
+                 short pulse per click, 29 forward and 30 backward
+  button 31      mini-stick pressed in
+  button 32      silver slider on the right throttle: a two-position
+                 switch, held on in one position
+  button 33      mode switch at M1 (held on)
+  button 34      mode switch at M2
+  button 35      mode switch at S1
