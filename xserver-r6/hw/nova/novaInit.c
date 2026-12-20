@@ -103,31 +103,75 @@ novaDelay()
 }
 
 /*
- * The ICS2595: a 20-bit word, bit 0 first, clocked on FS3 with the data
- * on FS2 (CLOCK_CNTL bits 3 and 2), STROBE (bit 6) held. START 0, R/W 0,
- * the location L (0-15 pixel clocks, 16-19 memory clocks), N, EXTFREQ 0,
- * the post divider D, two stop bits. f = 14.31818 MHz * (N + 257) / 46 / d,
+ * The ICS2595 (ATI 18818): a word clocked in on FS3 with the data on FS2
+ * (CLOCK_CNTL bits 3 and 2).  In the word: START 0 (bit 0), R/W 0, the
+ * location L (0-15 pixel clocks, 16-19 memory clocks), N, EXTFREQ 0, the
+ * post divider D, two stop bits.  f = 14.31818 MHz * (N + 257) / 46 / d,
  * d = 8, 4, 2, 1 for D = 0..3.
+ *
+ * The sequence is the one the card's own TOS driver uses, which is also
+ * Linux's (drivers/video/fbdev/aty/mach64_gx.c, aty_set_pll18818): every
+ * value is written with STROBE (bit 6) low and the strobe raised by a
+ * second write, a 1 bit goes ahead of the word, and the CRTC is in its
+ * extended mode meanwhile.  Holding STROBE high through every write (as
+ * this did before) left the real card on the clock it had: 640x480 came
+ * up, 800x600 and 1024x768 did not.
  */
-#define CLK_FS2(x)	((x) << 2)
-#define CLK_FS3(x)	((x) << 3)
+#define CLK_FS2		0x04
+#define CLK_FS3		0x08
 #define CLK_STROBE	0x40
+
+static void
+novaClkStrobe()
+{
+    novaDelay();
+    REG(M64_CLOCK_CNTL) = REG(M64_CLOCK_CNTL) | CLK_STROBE;
+}
+
+static void
+novaClkBit(bit)
+    int bit;
+{
+    unsigned char c;
+
+    c = REG(M64_CLOCK_CNTL) & ~(CLK_FS2 | CLK_STROBE);
+    REG(M64_CLOCK_CNTL) = bit ? c | CLK_FS2 : c;
+    c = REG(M64_CLOCK_CNTL) & ~(CLK_FS3 | CLK_STROBE);
+    REG(M64_CLOCK_CNTL) = c;
+    novaClkStrobe();
+    c = REG(M64_CLOCK_CNTL) & ~CLK_STROBE;
+    REG(M64_CLOCK_CNTL) = c | CLK_FS3;
+    novaClkStrobe();
+}
+
+/* about 15 ms */
+static void
+novaClkWait()
+{
+    int i;
+
+    for (i = 0; i < 600; i++)
+	novaDelay();
+}
 
 static void
 novaProgClock(word)
     unsigned long word;
 {
-    REG(M64_CLOCK_CNTL) = CLK_FS2(0) | CLK_FS3(0) | CLK_STROBE;
-    novaDelay();
-    REG(M64_CLOCK_CNTL) = CLK_FS2(1) | CLK_FS3(0) | CLK_STROBE;
-    novaDelay();
-    while (word) {
-	REG(M64_CLOCK_CNTL) = CLK_FS2(word & 1) | CLK_FS3(0) | CLK_STROBE;
-	novaDelay();
-	REG(M64_CLOCK_CNTL) = CLK_FS2(word & 1) | CLK_FS3(1) | CLK_STROBE;
-	novaDelay();
+    int i;
+
+    novaClkWait();
+    REG(M64_CLOCK_CNTL) = 0;
+    novaClkStrobe();
+    REG(M64_CLOCK_CNTL) = 1;
+    novaClkStrobe();
+    novaClkBit(1);
+    for (i = 0; i < 20; i++) {
+	novaClkBit((int)(word & 1));
 	word >>= 1;
     }
+    novaClkWait();
+    (void)REG(M64_DAC_REGS);		/* the DAC's counter back to 0 */
 }
 
 /* the word for location loc at khz, or 0 if out of range */
@@ -557,7 +601,11 @@ novaSetMode(m)
     REG(M64_CRTC_GEN_CNTL + 3) = novaGen3;	/* accelerator mode */
     novaProgClock(clk);
     novaProgClock(NOVA_MCLK40);
-    REG(M64_CLOCK_CNTL) = NOVA_VCLK | CLK_STROBE;	/* CLOCK_SEL, divide by 1 */
+    REG(M64_CLOCK_CNTL) = NOVA_VCLK;		/* CLOCK_SEL, divide by 1 */
+    novaClkStrobe();
+    novaClkWait();
+    ErrorF("nova: pixel clock %d kHz, word %05lx, CLOCK_CNTL reads %02x\n",
+	   m->khz, clk, REG(M64_CLOCK_CNTL));
 
     REG(VGA_SETUP) = 0x10;			/* enable the card (EmuTOS) */
     REG(VGA_SETUP_CONTROL) = 0x01;
@@ -800,7 +848,8 @@ novaScreenInit(index, pScreen, argc, argv)
 	if (!novaSetMode(m))
 	    return FALSE;
 	novaTryLinear();
-	novaMemTest();
+	if (!novaLin)
+	    novaMemTest();	/* the window at A0000, when that is the path */
 	/* black, then the screen cleared to pixel 0 */
 	REG(M64_DAC_REGS) = 0;
 	for (i = 0; i < 3 * 256; i++)

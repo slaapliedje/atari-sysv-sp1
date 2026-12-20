@@ -33,7 +33,7 @@ probe() {	# the card's registers as they are now (read only)
 }
 
 look() {
-	sec "novareport 1, `date`"
+	sec "novareport 5, `date`"
 	uname -a
 	sec "the image"
 	for f in /etc/asvbuild /etc/asvfeatures
@@ -102,7 +102,6 @@ try() {
 	try1 A -mode 640x480
 	try1 B -mode 800x600
 	try1 C -mode 1024x768
-	try1 D -mode 640x480 -nolinear
 	if [ "$lvl" = 4 ]; then
 		echo "starting the X login again (init 4)"
 		init 4

@@ -6,13 +6,13 @@ login as root:
 
   novareport.sh   collects what the system and Xnova make of the card
   novaprobe       reads the card's registers (it writes nothing to the card)
-  Xnova           a newer X server for the card. New in this one: it
-                  reaches video memory the way the card's own TOS driver
-                  does (the "linear aperture", one plain block of memory
-                  at 0xFEC00000) and no longer through the paged VGA
-                  window, which is what gave bars and noise. "try" runs
-                  this one from where it is; the installed one is not
-                  touched.
+  Xnova           a newer X server for the card. The last one gave a
+                  working screen at 640x480 but not at 800x600 or
+                  1024x768. New in this one: the pixel clock is set the
+                  way the card's own TOS driver sets it; before, the
+                  card very likely stayed on one clock that only suits
+                  640x480. "try" runs this one from where it is; the
+                  installed one is not touched.
 
 1. Copy novakit.tar to the TT in BINARY mode, e.g. from the PC:
       ftp <tt-address>      (log in, then:)
@@ -25,20 +25,20 @@ login as root:
       cd novakit
 3. First, only look (nothing on the screen changes, about a minute):
       sh novareport.sh
-4. Then the test with pictures (about 3 minutes; the X login is stopped
+4. Then the test with pictures (about 2 minutes; the X login is stopped
    for it and started again at the end):
       sh novareport.sh try
-   It starts the new X server by hand four times, about 40 seconds each:
+   It starts the new X server by hand three times, about 40 seconds each:
       A  640x480
       B  800x600
       C  1024x768
-      D  640x480 the old way (the bars or noise of the last tests are
-         expected here; it is in for the log)
-   Each step should show the X stipple pattern, then a white screen,
-   then a grey one. The telnet window says which step is running.
+   Each step should show the X stipple pattern with an X-shaped mouse
+   pointer, then a white screen, then a grey one. The telnet window
+   says which step is running.
    Please note for each step what the monitor shows: nothing at all,
    "out of range" or similar, a rolling or torn picture, the right
-   picture, or anything else.
+   picture, or anything else. If the monitor can show it, the line and
+   refresh rate it reports for each step (e.g. 48 kHz / 60 Hz) helps.
 5. Fetch the report back (ftp, any mode: it is text):
       get /tmp/novareport.txt
    and send it with your notes from step 4. Step 4 replaces the file
