@@ -6,10 +6,14 @@
  * Where the card is (measured on a real Nova/Mach64, 2026-12, see
  * tools/novaprobe): its ISA I/O ports at 0xFE900000 + port, its first
  * 1 MB of ISA memory at 0xFE800000 (repeated through the rest of the
- * adapter's A24 range). The adapter passes no address line above A19,
- * so the Mach64's linear frame buffer (at 4 MB or above) is out of
- * reach: the screen is written through the two 32 KB "small apertures"
- * at ISA A0000-AFFFF, paged by MEM_VGA_WP_SEL.
+ * adapter's A24 range while the card is as it powers up). With the
+ * linear aperture switched on at ISA 4 MB (CONFIG_CNTL 0x15), video
+ * memory is one plain run of bytes at 0xFEC00000: this is what the
+ * card's own TOS driver uses, and what Xnova draws through. Should that
+ * not answer, the screen is written through the two 32 KB "small
+ * apertures" at ISA A0000-AFFFF, paged by MEM_VGA_WP_SEL (on the one
+ * real card tried, 2026-12-20, those went through the VGA's planes and
+ * did not page).
  *
  * A 68000 byte at an even or odd address is the ISA byte at that
  * address; a word puts its high byte at the even address (EmuTOS's
@@ -26,6 +30,8 @@
 #define NOVA_REG_SIZE	0x00010000UL
 #define NOVA_WIN_PHYS	0xFE8A0000UL	/* ISA A0000: the two small apertures */
 #define NOVA_WIN_SIZE	0x00010000UL
+#define NOVA_LIN_PHYS	0xFEC00000UL	/* the linear aperture (ISA 4 MB) */
+#define NOVA_LIN_SIZE	0x00100000UL	/* 1 MB of it: the video memory used */
 
 /* Mach64 registers, byte addresses in the sparse I/O map */
 #define M64_CRTC_H_TOTAL_DISP	0x02EC
@@ -49,6 +55,9 @@
 #define M64_GX_CHIP_ID		0xD7
 #define M64_DAC_ATI68860	5
 
+#define VGA_MISC_W		0x03C2
+#define VGA_SEQ_I		0x03C4
+#define VGA_SEQ_D		0x03C5
 #define VGA_GDC_I		0x03CE
 #define VGA_GDC_D		0x03CF
 #define VGA_SETUP		0x46E8		/* ROM_PAGE_SEL in EmuTOS */

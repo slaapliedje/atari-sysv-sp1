@@ -20,6 +20,7 @@
 #include <errno.h>
 #include <sys/types.h>
 #include <sys/mman.h>
+#include <sys/wait.h>
 #include <sys/resource.h>
 
 #include "atw.h"
@@ -41,6 +42,8 @@ atwScreenRec	atwScreen;	/* for atwIo.c: vt 0, always on show */
 
 static volatile unsigned char *novaReg;	/* ISA I/O */
 static volatile unsigned char *novaWin;	/* ISA A0000-AFFFF */
+static volatile unsigned char *novaLin;	/* the linear aperture, when it answers */
+static int	novaNoLinear;		/* -nolinear: the paged window only */
 static unsigned char *novaShadowFb;	/* what cfb draws */
 static unsigned char *novaSent;		/* what the card holds */
 static int	novaPage = -1;		/* the 32 KB page at A0000 */
@@ -219,6 +222,22 @@ novaCardWrite(off, src, n)
 {
     unsigned long in, chunk;
 
+    if (novaLin) {
+	/* the linear aperture: video memory as it is, no pages */
+	if (novaCopyWidth == 4) {
+	    volatile unsigned long *d = (volatile unsigned long *)(novaLin + off);
+	    unsigned long *sl = (unsigned long *)src, k = n >> 2;
+
+	    while (k-- > 0)
+		*d++ = *sl++;
+	} else {
+	    volatile unsigned char *d = novaLin + off;
+
+	    while (n-- > 0)
+		*d++ = *src++;
+	}
+	return;
+    }
     while (n > 0) {
 	novaSetPage((int)(off >> 15));
 	in = off & 0x7FFF;
@@ -250,6 +269,195 @@ novaCardWrite(off, src, n)
 	src += chunk;
 	n -= chunk;
     }
+}
+
+/*
+ * The linear aperture: is video memory at p? Four bytes are written at
+ * eight places across the megabyte and read back; got[] takes the first
+ * byte read at each (right: 80 81 .. 87). Returns the bytes that differ.
+ * While the card is as it powers up this address holds a copy of ISA's
+ * first megabyte, where only the VGA window (place 5) keeps a byte.
+ */
+static unsigned long novaLinAt[8] = {
+    0x00000, 0x10000, 0x20000, 0x40000, 0x80000, 0xA0000, 0xC0000, 0xF0000
+};
+
+static int
+novaLinearCheck(p, got)
+    volatile unsigned char *p;
+    unsigned char *got;
+{
+    int i, bad = 0;
+
+    for (i = 0; i < 8; i++) {
+	volatile unsigned char *q = p + novaLinAt[i];
+
+	q[0] = 0x80 + i;
+	q[1] = ~(0x80 + i);
+	q[2] = 0x55;
+	q[3] = 0xAA;
+    }
+    for (i = 0; i < 8; i++) {
+	volatile unsigned char *q = p + novaLinAt[i];
+
+	if (got)
+	    got[i] = q[0];
+	bad += q[0] != 0x80 + i;
+	bad += q[1] != (unsigned char)~(0x80 + i);
+	bad += q[2] != 0x55;
+	bad += q[3] != 0xAA;
+    }
+    return bad;
+}
+
+/*
+ * Switch the linear aperture on and see whether it is there. The first
+ * touch is made by a child process: an address nothing answers at ends
+ * that child, not the server. Leaves novaLin set when video memory is
+ * there, and the card on the small apertures alone when not.
+ */
+static void
+novaTryLinear()
+{
+    int fd, st = 0, bad;
+    pid_t pid;
+    caddr_t p;
+    unsigned char got[8];
+
+    novaLin = 0;
+    if (novaNoLinear)
+	return;
+    REG(M64_CONFIG_CNTL) = 0x15;	/* 4 MB aperture at ISA 4 MB, and the small ones */
+    REG(M64_CONFIG_CNTL + 1) = 0x00;
+    pid = fork();
+    if (pid == 0) {
+	fd = open("/dev/mem", O_RDWR);
+	if (fd < 0)
+	    _exit(3);
+	p = mmap((caddr_t)0, NOVA_LIN_SIZE, PROT_READ | PROT_WRITE, MAP_SHARED,
+		 fd, (off_t)NOVA_LIN_PHYS);
+	if (p == (caddr_t)-1)
+	    _exit(3);
+	_exit(novaLinearCheck((volatile unsigned char *)p, (unsigned char *)0) ? 1 : 0);
+    }
+    if (pid < 0 || waitpid(pid, &st, 0) != pid || !WIFEXITED(st) || WEXITSTATUS(st) == 3) {
+	ErrorF("nova: linear aperture at %lx: the test could not run (status %04x)\n",
+	       NOVA_LIN_PHYS, st);
+	goto off;
+    }
+    fd = open("/dev/mem", O_RDWR);
+    p = fd < 0 ? (caddr_t)-1 : mmap((caddr_t)0, NOVA_LIN_SIZE, PROT_READ | PROT_WRITE,
+				    MAP_SHARED, fd, (off_t)NOVA_LIN_PHYS);
+    if (fd >= 0)
+	close(fd);
+    if (p == (caddr_t)-1) {
+	ErrorF("nova: linear aperture at %lx: cannot map it (errno %d)\n", NOVA_LIN_PHYS, errno);
+	goto off;
+    }
+    bad = novaLinearCheck((volatile unsigned char *)p, got);
+    ErrorF("nova: linear aperture at %lx: reads %02x %02x %02x %02x %02x %02x %02x %02x (right is 80 81 82 83 84 85 86 87), %d of 32 bytes wrong\n",
+	   NOVA_LIN_PHYS, got[0], got[1], got[2], got[3], got[4], got[5], got[6], got[7], bad);
+    if (bad == 0) {
+	novaLin = (volatile unsigned char *)p;
+	ErrorF("nova: drawing through the linear aperture\n");
+	return;
+    }
+    munmap(p, NOVA_LIN_SIZE);
+off:
+    REG(M64_CONFIG_CNTL) = 0x04;
+    REG(M64_CONFIG_CNTL + 1) = 0x00;
+    ErrorF("nova: drawing through the paged window at A0000\n");
+}
+
+/*
+ * Does video memory take what is written through the window, and give it
+ * back? Said in the log at every start: 256 bytes at the start of pages 0
+ * and 4 (128 KB further), written and read back a byte, a word and a
+ * longword at a time. The screen is redrawn in full afterwards.
+ */
+static void
+novaMemTest()
+{
+    static char *how[3] = { "bytes", "words", "longwords" };
+    int w, i, pg, bad, badodd, first;
+    unsigned char want, got;
+
+    for (w = 0; w < 3; w++) {
+	bad = badodd = 0;
+	first = -1;
+	for (pg = 0; pg <= 4; pg += 4) {
+	    novaSetPage(pg);
+	    for (i = 0; i < 256; i += 1 << w) {
+#define PAT(k)	((unsigned char)(((k) * 7 + 0x35 + pg * 16 + w) ^ ((k) & 1 ? 0xA5 : 0)))
+		if (w == 0)
+		    novaWin[i] = PAT(i);
+		else if (w == 1)
+		    *(volatile unsigned short *)(novaWin + i) =
+			(unsigned short)PAT(i) << 8 | PAT(i + 1);
+		else
+		    *(volatile unsigned long *)(novaWin + i) =
+			(unsigned long)PAT(i) << 24 | (unsigned long)PAT(i + 1) << 16 |
+			(unsigned long)PAT(i + 2) << 8 | PAT(i + 3);
+	    }
+	}
+	for (pg = 0; pg <= 4; pg += 4) {
+	    novaSetPage(pg);
+	    for (i = 0; i < 256; i++) {
+		want = PAT(i);
+		got = novaWin[i];
+		if (got != want) {
+		    bad++;
+		    if (i & 1)
+			badodd++;
+		    if (first < 0) {
+			first = i;
+			ErrorF("nova: memory test, %s: page %d byte %d reads %02x, not %02x\n",
+			       how[w], pg, i, got, want);
+		    }
+		}
+	    }
+	}
+	ErrorF("nova: memory test, written as %s: %d of 512 bytes wrong (%d at odd addresses)\n",
+	       how[w], bad, badodd);
+    }
+    {
+	unsigned short a;
+	unsigned long b;
+
+	novaSetPage(0);
+	for (i = 0; i < 8; i++)
+	    novaWin[i] = 0x10 + i;
+	a = *(volatile unsigned short *)(novaWin + 2);
+	b = *(volatile unsigned long *)(novaWin + 4);
+	ErrorF("nova: memory test, 10..17 by bytes read as a word at 2: %04x, a longword at 4: %08lx\n",
+	       a, b);
+    }
+    {
+	/* Do the pages select different memory? A byte in each half of
+	 * the window for seven pages; a page's upper half is the next
+	 * page's lower half, so some are overwritten on purpose. */
+	static int pgs[7] = { 0, 1, 2, 3, 4, 8, 16 };
+	unsigned char lo[7], hi[7];
+
+	for (i = 0; i < 7; i++) {
+	    novaSetPage(pgs[i]);
+	    novaWin[0x100] = 0x40 + i;
+	    novaWin[0x8100] = 0x60 + i;
+	}
+	for (i = 0; i < 7; i++) {
+	    novaSetPage(pgs[i]);
+	    lo[i] = novaWin[0x100];
+	    hi[i] = novaWin[0x8100];
+	}
+	ErrorF("nova: page test, lower half reads %02x %02x %02x %02x %02x %02x %02x (right is 40 41 42 43 44 45 46)\n",
+	       lo[0], lo[1], lo[2], lo[3], lo[4], lo[5], lo[6]);
+	ErrorF("nova: page test, upper half reads %02x %02x %02x %02x %02x %02x %02x (right is 41 42 43 44 64 65 66)\n",
+	       hi[0], hi[1], hi[2], hi[3], hi[4], hi[5], hi[6]);
+	ErrorF("nova: CRTC_GEN_CNTL reads %02x %02x %02x %02x (low byte first)\n",
+	       REG(M64_CRTC_GEN_CNTL), REG(M64_CRTC_GEN_CNTL + 1),
+	       REG(M64_CRTC_GEN_CNTL + 2), REG(M64_CRTC_GEN_CNTL + 3));
+    }
+#undef PAT
 }
 
 /*
@@ -290,6 +498,21 @@ novaFlush()
 }
 
 /* Power-up to accelerator mode at m. */
+/* -olddac: the card set up as before 2026-12-19 (no 68860 device set-up,
+ * 6-bit palette); -dsra N: the 68860's Device Setup Register A */
+static int novaNoVga = 0;		/* -novga: leave the VGA's registers */
+/* CRTC_GEN_CNTL's upper bytes. Byte 3: EXT_DISP_EN, CRTC_EN and VGA_LINEAR
+ * (bit 27). Without VGA_LINEAR the window at A0000 goes through the VGA's
+ * four planes: of every 16 bytes of video memory only 4 can be written,
+ * and MEM_VGA_WP_SEL pages nothing (a real card, 2026-12-20: white bars 4
+ * pixels wide every 16, pages 0 and 4 the same memory). XFree86's ati
+ * driver sets the bit for this aperture; the bit's name and place are in
+ * Linux's include/video/mach64.h. -gen3 N / -gen2 N to try others. */
+static int novaGen3 = 0x0B, novaGen2 = 0x00;
+static int novaOldDac = 0;
+static int novaDsra = 0x60 | 0x08;	/* accelerator pixel port, 1 MB */
+static int novaDac8 = 0;		/* 8 bits a primary */
+
 static Bool
 novaSetMode(m)
     struct novaMode *m;
@@ -317,6 +540,9 @@ novaSetMode(m)
     wr32(M64_GEN_TEST_CNTL, 0);
     REG(M64_MEM_CNTL) = 0xF1;			/* 1 MB */
     REG(M64_MEM_CNTL + 1) = 0x01;
+    REG(M64_MEM_CNTL + 2) = 0x00;		/* no memory kept back for the VGA
+						 * (the real card held 07 here:
+						 * a 1 MB boundary, enabled) */
     REG(M64_CONFIG_CNTL) = 0x04;		/* small apertures, no linear one */
     REG(M64_CONFIG_CNTL + 1) = 0x00;
     REG(M64_DAC_CNTL) = 0x00;
@@ -327,7 +553,8 @@ novaSetMode(m)
 	return FALSE;
     }
 
-    REG(M64_CRTC_GEN_CNTL + 3) = 0x03;		/* accelerator mode */
+    REG(M64_CRTC_GEN_CNTL + 2) = novaGen2;
+    REG(M64_CRTC_GEN_CNTL + 3) = novaGen3;	/* accelerator mode */
     novaProgClock(clk);
     novaProgClock(NOVA_MCLK40);
     REG(M64_CLOCK_CNTL) = NOVA_VCLK | CLK_STROBE;	/* CLOCK_SEL, divide by 1 */
@@ -335,6 +562,26 @@ novaSetMode(m)
     REG(VGA_SETUP) = 0x10;			/* enable the card (EmuTOS) */
     REG(VGA_SETUP_CONTROL) = 0x01;
     REG(VGA_SETUP) = 0x08;
+    if (!novaNoVga) {
+	/* The window at A0000 is the VGA's: its memory decode is off until
+	 * the Misc Output register says so (bit 1; a PC's BIOS or TOS's
+	 * driver does this, and the real card read back 08 without), and
+	 * bytes go through the sequencer's and the graphics controller's
+	 * write path: all planes, chain 4, write mode 0, no masking. */
+	static unsigned char seq[5] = { 0x03, 0x01, 0x0F, 0x00, 0x0E };
+	static unsigned char gdc[9] = { 0, 0, 0, 0, 0, 0x40, 0x05, 0x0F, 0xFF };
+	int i;
+
+	REG(VGA_MISC_W) = 0xE3;
+	for (i = 0; i < 5; i++) {
+	    REG(VGA_SEQ_I) = i;
+	    REG(VGA_SEQ_D) = seq[i];
+	}
+	for (i = 0; i < 9; i++) {
+	    REG(VGA_GDC_I) = i;
+	    REG(VGA_GDC_D) = gdc[i];
+	}
+    }
     REG(VGA_GDC_I) = 6;				/* memory at A0000-AFFFF */
     REG(VGA_GDC_D) = 0x05;
 
@@ -344,7 +591,31 @@ novaSetMode(m)
     REG(M64_DAC_REGS + 2) = 0x1D;
     REG(M64_DAC_REGS + 3) = 0x83;
     REG(M64_DAC_REGS) = 0x02;
-    REG(M64_DAC_CNTL) = 0x00;
+    if (!novaOldDac) {
+	/* Registers 12-15 (RS3:RS2 = 3): Device Setup Register A takes
+	 * the DAC's pixels from the accelerator's port and not the VGA's
+	 * (bit 0), with the port width for the video memory fitted (0x04
+	 * under 1 MB, 0x08 1 MB, 0x0C more); its bit 7 is kept. A PC's
+	 * video BIOS leaves this done; here nothing has. Then DAC_CNTL
+	 * and the pixel-width bits of MEM_CNTL. All as Linux's atyfb does
+	 * for this DAC on Atari ISA adapters (mach64_gx.c,
+	 * aty_set_dac_ATI68860_B; atyfb_set_par). */
+	unsigned char t;
+
+	REG(M64_DAC_CNTL) = 0x03;
+	t = REG(M64_DAC_REGS);
+	REG(M64_DAC_REGS) = (novaDsra & 0x7F) | (t & 0x80);
+	REG(M64_DAC_CNTL) = 0x00;
+	REG(M64_DAC_CNTL + 1) = 0x21;		/* DAC ports open, 8-bit */
+	REG(M64_DAC_CNTL + 2) = 0x05;
+	REG(M64_DAC_CNTL + 3) = 0x47;
+	novaDac8 = 1;
+	t = REG(M64_MEM_CNTL + 3);
+	REG(M64_MEM_CNTL + 3) = (t & 0xF0) | 0x02;	/* 8 bpp */
+    } else {
+	REG(M64_DAC_CNTL) = 0x00;
+	novaDac8 = 0;
+    }
     REG(M64_DAC_REGS + 2) = 0xFF;		/* pixel mask */
 
     /* the CRTC: characters of 8 pixels, totals and positions minus one */
@@ -357,8 +628,8 @@ novaSetMode(m)
     wr32(M64_CRTC_OFF_PITCH, (unsigned long)(m->w / 8) << 22);
     REG(M64_CRTC_GEN_CNTL) = 0x00;
     REG(M64_CRTC_GEN_CNTL + 1) = 0x02;		/* 8 bpp */
-    REG(M64_CRTC_GEN_CNTL + 2) = 0x00;
-    REG(M64_CRTC_GEN_CNTL + 3) = 0x03;		/* EXT_DISP_EN, CRTC_EN */
+    REG(M64_CRTC_GEN_CNTL + 2) = novaGen2;
+    REG(M64_CRTC_GEN_CNTL + 3) = novaGen3;	/* EXT_DISP_EN, CRTC_EN, VGA_LINEAR */
     novaPage = -1;
     return TRUE;
 }
@@ -386,9 +657,15 @@ novaUpdateColormap(cmap, first, n)
 	    g = pent->co.local.green;
 	    b = pent->co.local.blue;
 	}
-	REG(M64_DAC_REGS + 1) = r >> 10;
-	REG(M64_DAC_REGS + 1) = g >> 10;
-	REG(M64_DAC_REGS + 1) = b >> 10;
+	if (novaDac8) {
+	    REG(M64_DAC_REGS + 1) = r >> 8;
+	    REG(M64_DAC_REGS + 1) = g >> 8;
+	    REG(M64_DAC_REGS + 1) = b >> 8;
+	} else {
+	    REG(M64_DAC_REGS + 1) = r >> 10;
+	    REG(M64_DAC_REGS + 1) = g >> 10;
+	    REG(M64_DAC_REGS + 1) = b >> 10;
+	}
     }
 }
 
@@ -522,6 +799,8 @@ novaScreenInit(index, pScreen, argc, argv)
 	    return FALSE;
 	if (!novaSetMode(m))
 	    return FALSE;
+	novaTryLinear();
+	novaMemTest();
 	/* black, then the screen cleared to pixel 0 */
 	REG(M64_DAC_REGS) = 0;
 	for (i = 0; i < 3 * 256; i++)
@@ -659,6 +938,12 @@ void atwVtSwitch(n) int n; { }
  * -mode WxH       640x480, 800x600 or 1024x768 (the default)
  * -copy8, -copy16 write the card a byte or a word at a time (default:
  *                 longwords, which the VME bus splits into words)
+ * -dsra N         the ATI-68860's Device Setup Register A (default 0x68:
+ *                 0x60 + 0x08 for 1 MB of video memory; 0x64 less, 0x6C more)
+ * -olddac         do not write it, nor DAC_CNTL's upper half and MEM_CNTL's
+ *                 pixel width, and load the palette with 6 bits a primary
+ * -novga          do not set up the VGA's memory path (Misc Output,
+ *                 sequencer, graphics controller) for the window at A0000
  * -listmodes      print the modes and exit
  * -probe          exit 0 if a Nova/Mach64 GX answers, 1 if not (the boot's
  *                 /etc/init.d/atw; it only reads the chip id and tries
@@ -687,6 +972,30 @@ ddxProcessArgument(argc, argv, i)
 	novaCopyWidth = 2;
 	return 1;
     }
+    if (strcmp(argv[i], "-nolinear") == 0) {
+	novaNoLinear = 1;
+	return 1;
+    }
+    if (strcmp(argv[i], "-novga") == 0) {
+	novaNoVga = 1;
+	return 1;
+    }
+    if (strcmp(argv[i], "-gen3") == 0 && i + 1 < argc) {
+	novaGen3 = (int)strtol(argv[i + 1], (char **)0, 0) & 0xFF;
+	return 2;
+    }
+    if (strcmp(argv[i], "-gen2") == 0 && i + 1 < argc) {
+	novaGen2 = (int)strtol(argv[i + 1], (char **)0, 0) & 0xFF;
+	return 2;
+    }
+    if (strcmp(argv[i], "-olddac") == 0) {
+	novaOldDac = 1;
+	return 1;
+    }
+    if (strcmp(argv[i], "-dsra") == 0 && i + 1 < argc) {
+	novaDsra = (int)strtol(argv[i + 1], (char **)0, 0);
+	return 2;
+    }
     if (strcmp(argv[i], "-probe") == 0) {
 	j = novaMapCard();
 	ErrorF("nova: %s\n", j ? "Nova/Mach64 GX found" : "no Nova/Mach64");
@@ -705,6 +1014,11 @@ ddxUseMsg()
 {
     ErrorF("-mode WxH              Nova/Mach64 video mode (default 1024x768)\n");
     ErrorF("-copy8, -copy16        write video memory by bytes or words\n");
+    ErrorF("-dsra N                the DAC's Device Setup Register A (default 0x68)\n");
+    ErrorF("-nolinear              draw through the paged window at A0000 only\n");
+    ErrorF("-gen3 N / -gen2 N      CRTC_GEN_CNTL's bytes 3 and 2 (default 0x0B and 0)\n");
+    ErrorF("-novga                 leave the VGA registers that open the memory window\n");
+    ErrorF("-olddac                leave the DAC's device set-up alone, 6-bit palette\n");
     ErrorF("-listmodes             list the modes and exit\n");
     ErrorF("-probe                 exit 0 if the card is there, else 1\n");
 }

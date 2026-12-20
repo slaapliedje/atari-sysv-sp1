@@ -1,0 +1,57 @@
+Nova report kit for Atari System V - why does Xnova show nothing?
+=================================================================
+
+Three files, used on the TT under Atari System V from a telnet (or ssh)
+login as root:
+
+  novareport.sh   collects what the system and Xnova make of the card
+  novaprobe       reads the card's registers (it writes nothing to the card)
+  Xnova           a newer X server for the card. New in this one: it
+                  reaches video memory the way the card's own TOS driver
+                  does (the "linear aperture", one plain block of memory
+                  at 0xFEC00000) and no longer through the paged VGA
+                  window, which is what gave bars and noise. "try" runs
+                  this one from where it is; the installed one is not
+                  touched.
+
+1. Copy novakit.tar to the TT in BINARY mode, e.g. from the PC:
+      ftp <tt-address>      (log in, then:)
+      binary
+      put novakit.tar /tmp/novakit.tar
+      quit
+2. telnet in, become root, and unpack it:
+      cd /tmp
+      tar xf novakit.tar
+      cd novakit
+3. First, only look (nothing on the screen changes, about a minute):
+      sh novareport.sh
+4. Then the test with pictures (about 3 minutes; the X login is stopped
+   for it and started again at the end):
+      sh novareport.sh try
+   It starts the new X server by hand four times, about 40 seconds each:
+      A  640x480
+      B  800x600
+      C  1024x768
+      D  640x480 the old way (the bars or noise of the last tests are
+         expected here; it is in for the log)
+   Each step should show the X stipple pattern, then a white screen,
+   then a grey one. The telnet window says which step is running.
+   Please note for each step what the monitor shows: nothing at all,
+   "out of range" or similar, a rolling or torn picture, the right
+   picture, or anything else.
+5. Fetch the report back (ftp, any mode: it is text):
+      get /tmp/novareport.txt
+   and send it with your notes from step 4. Step 4 replaces the file
+   from step 3 and holds everything step 3 found as well.
+
+6. If steps A, B and C gave a good picture, the new server can go in
+   place of the old one (which is kept as Xnova.old):
+      sh novareport.sh install
+
+The report holds: the system version, which sp1 features the image has,
+what the boot detected, the X server's messages, and the card's register
+values before and during each step. No passwords, addresses or other
+personal data.
+
+Source: https://github.com/slaapliedje/atari-sysv-sp1 (tools/novaprobe).
+GNU General Public License version 2.
