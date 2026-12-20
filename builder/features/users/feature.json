@@ -1,8 +1,11 @@
 {
   "title": "Passwords and a user account",
-  "version": 1,
-  "changes": {"1": "First numbered version (patcher 1.2)."},
-  "description": "Sets the root password and adds your own account. A stock ASV image lets anyone in: root has no password, and nor do croot and kroot (root with csh and ksh), setup (root's admin menu) and guest; with the network feature, telnet and ftp take them from anywhere on the LAN. root_password goes to all four root logins (root, croot, kroot, setup); guest=lock locks the guest login. user adds an account with its password, full name and shell, its home in /home. ssh_key (a public key line, ssh-ed25519 ...) lets that user log in with ssh, root_ssh_key root. The passwords are hashed on your computer with DES crypt, ASV's own password hash, and only the hash goes into the image; the window does not save them. ASV's DES crypt uses only a password's first 8 characters. An empty password leaves that login as it was.",
+  "version": 2,
+  "changes": {
+    "1": "First numbered version (patcher 1.2).",
+    "2": "root_home: root's home can be /root instead of / (patcher 1.5)."
+  },
+  "description": "Sets the root password and adds your own account. A stock ASV image lets anyone in: root has no password, and nor do croot and kroot (root with csh and ksh), setup (root's admin menu) and guest; with the network feature, telnet and ftp take them from anywhere on the LAN. root_password goes to all four root logins (root, croot, kroot, setup); guest=lock locks the guest login. user adds an account with its password, full name and shell, its home in /home. ssh_key (a public key line, ssh-ed25519 ...) lets that user log in with ssh, root_ssh_key root. The passwords are hashed on your computer with DES crypt, ASV's own password hash, and only the hash goes into the image; the window does not save them. ASV's DES crypt uses only a password's first 8 characters. root_home=/root gives root (and croot and kroot) the home directory /root instead of /, as on later Unix systems, and moves the dot-files there, so that / is not littered with them; it stays on the root filesystem, so a single-user boot has it too. An empty password leaves that login as it was.",
   "boot": "any",
   "host": "host.py",
   "guest": "install.sh",
@@ -14,7 +17,8 @@
     "full_name": "",
     "shell": "/sbin/sh",
     "ssh_key": "",
-    "root_ssh_key": ""
+    "root_ssh_key": "",
+    "root_home": "/"
   },
   "secret": [
     "root_password",
@@ -29,6 +33,10 @@
       "/sbin/sh",
       "/bin/ksh",
       "/bin/csh"
+    ],
+    "root_home": [
+      "/",
+      "/root"
     ]
   },
   "labels": {
@@ -39,9 +47,11 @@
     "full_name": "Your full name",
     "shell": "Your shell",
     "ssh_key": "Your SSH public key",
-    "root_ssh_key": "Root's SSH public key"
+    "root_ssh_key": "Root's SSH public key",
+    "root_home": "Root's home directory"
   },
   "advanced": [
     "root_ssh_key"
-  ]
+  ],
+  "final": "final.sh"
 }

@@ -47,6 +47,8 @@ def payload_tar(path, features, order, work, release="source"):
             if not f.get("guest"):
                 continue
             add(tf, "rel/features/%s/install.sh" % n, src=os.path.join(f["dir"], f["guest"]))
+            if f.get("final"):              # runs after every feature's install.sh
+                add(tf, "rel/features/%s/final.sh" % n, src=os.path.join(f["dir"], f["final"]))
             if f.get("boot") == "any":     # runs with a reboot still pending
                 add(tf, "rel/features/%s/anyboot" % n, b"")
             pay = os.path.join(f["dir"], "payload")

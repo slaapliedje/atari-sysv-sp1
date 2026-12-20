@@ -24,7 +24,9 @@ def key(v, what):
 
 
 def run(img, work, log, root_password="", guest="lock", user="", user_password="", full_name="",
-        shell="/sbin/sh", ssh_key="", root_ssh_key=""):
+        shell="/sbin/sh", ssh_key="", root_ssh_key="", root_home="/"):
+    if root_home not in ("/", "/root"):
+        raise SystemExit("users: root_home must be / or /root")
     if guest not in ("lock", "keep"):
         raise SystemExit("users: guest must be lock or keep")
     if user and (not LOGIN.match(user) or user in TAKEN):
@@ -50,6 +52,7 @@ def run(img, work, log, root_password="", guest="lock", user="", user_password="
         f.write("user_hash=%s\n" % q(crypt(user_password) if user_password else ""))
         f.write("full_name=%s\n" % q(full_name))
         f.write("shell=%s\n" % q(shell))
+        f.write("root_home=%s\n" % q(root_home))
     for name, k in (("user.key", ssh_key), ("root.key", root_ssh_key)):
         if k:
             open(os.path.join(pay, name), "w", newline="\n").write(k + "\n")

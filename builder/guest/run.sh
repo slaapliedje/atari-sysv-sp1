@@ -64,6 +64,23 @@ if [ -f $STATE/reboot ]; then
 		exit 0
 	fi
 fi
+# a feature's final.sh: what can only be done once every feature has put
+# its files down (moving root's home, with all that the others left in it)
+for f in `cat $REL/features.list`; do
+	FEAT=$REL/features/$f; export FEAT
+	[ -f $FEAT/final.sh ] || continue
+	[ -f $STATE/$f.final ] && continue
+	say "== feature $f, final step"
+	if sh $FEAT/final.sh; then
+		say "== feature $f, final step done"
+	else
+		echo "== feature $f FAILED (final step)"
+		kill $FLUSH
+		echo "BUILD FAILED $f"
+		exit 1
+	fi
+	touch $STATE/$f.final
+done
 # the record of what is installed (name version patcher date), for a later
 # patcher: this build's features replace their old lines, the rest stay
 M=/etc/asvfeatures
