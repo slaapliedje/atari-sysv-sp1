@@ -35,7 +35,10 @@
  * A tab at the panel's left end moves it: drag its grip to put the panel
  * anywhere on the screen (it snaps to the edges), click the grip to fold
  * the panel down to the tab and back, and click the padlock above the
- * grip to lock the panel where it is (a locked panel still folds). Where
+ * grip to lock the panel where it is (a locked panel still folds). The
+ * cross at the foot of the tab closes the panel (so does Close panel in
+ * its menu): the session goes on without it, and "ttpanel &" in a
+ * terminal brings it back. Where
  * it is, locked or not and folded or not are kept in ~/.ttpanel-place.
  *
  * With olvwm (as patched for Atari System V) the panel also has a
@@ -80,6 +83,7 @@
 #define MAXBTN	24
 #define TAB_W	18		/* the tab: padlock and grip */
 #define LOCK_H	22
+#define CLOSE_H	14		/* the cross at the tab's foot: the panel closes */
 #define SNAP	12		/* a dragged panel snaps to an edge this near */
 
 #define MAXITEM	64		/* buttons in drawers, all drawers together */
@@ -686,8 +690,10 @@ static void draw_exit(int sunk)
 		    PAD + BTN_H - 6 + sunk, l, (int)strlen(l));
 }
 
-/* the tab at the left end: the padlock (sunk and shut: locked) and the
- * grip's ridges */
+static int close_down;		/* the cross is held down */
+
+/* the tab at the left end: the padlock (sunk and shut: locked), the
+ * grip's ridges and the cross that closes the panel */
 static void draw_tab(void)
 {
 	int y, t = PAD + 3;
@@ -707,10 +713,18 @@ static void draw_tab(void)
 	}
 	rect(C_DARK, 4, t + 8, 10, 8);
 	rect(C_YELLOW, 5, t + 9, 8, 6);
-	for (y = PAD + LOCK_H + 5; y + 2 < panel_h - PAD; y += 4) {
+	for (y = PAD + LOCK_H + 5; y + 2 < panel_h - PAD - CLOSE_H - 3; y += 4) {
 		line(C_LIGHT, 5, y, TAB_W - 6, y);
 		line(C_SHADOW, 5, y + 1, TAB_W - 6, y + 1);
 	}
+	/* the cross */
+	y = panel_h - PAD - CLOSE_H;
+	rect(C_FACE, 2, y, TAB_W - 4, CLOSE_H);
+	bevel(2, y, TAB_W - 4, CLOSE_H, close_down);
+	line(C_DARK, 6, y + 4, 11, y + 9);
+	line(C_DARK, 7, y + 4, 12, y + 9);
+	line(C_DARK, 11, y + 4, 6, y + 9);
+	line(C_DARK, 12, y + 4, 7, y + 9);
 }
 
 static void draw_all(void)
@@ -816,13 +830,17 @@ static void send_root(Atom what, long arg)
 }
 
 /* what is at (x, y): a launcher's index, 100 + n for switcher screen n,
- * 200 for Log out, 300 the padlock, 301 the grip, -1 for nothing */
+ * 200 for Log out, 300 the padlock, 301 the grip, 302 the cross, -1 for
+ * nothing */
 static int hit(int x, int y)
 {
 	int i, cx, cy, cw, ch;
 
-	if (x < TAB_W)
+	if (x < TAB_W) {
+		if (y >= panel_h - PAD - CLOSE_H && y < panel_h - PAD)
+			return 302;
 		return y >= PAD && y < PAD + LOCK_H ? 300 : 301;
+	}
 	if (folded)
 		return -1;
 	if (y < PAD || y >= PAD + BTN_H)
@@ -849,9 +867,10 @@ static const char *icon_names[] = { "term", "files", "edit", "calc", "book",
 #define ICON_COLS	7
 #define CELL		44
 
-enum { M_EDIT, M_ADD, M_REMOVE, M_LEFT, M_RIGHT, M_RELOAD, M_ADDIN };
+enum { M_EDIT, M_ADD, M_REMOVE, M_LEFT, M_RIGHT, M_RELOAD, M_ADDIN, M_CLOSE };
 static const char *menu_text[] = { "Edit...", "Add after...", "Remove",
-	"Move left", "Move right", "Reload ~/.ttpanelrc", "Add to drawer..." };
+	"Move left", "Move right", "Reload ~/.ttpanelrc", "Add to drawer...",
+				   "Close panel" };
 static XFontStruct *dlgfont;
 static Window	menu_win, dlg_win;
 static int	menu_target;		/* the launcher under the menu, or -1 */
@@ -1034,6 +1053,7 @@ static void open_menu(int target, int xroot)
 	} else
 		menu_ids[menu_n++] = M_ADD;
 	menu_ids[menu_n++] = M_RELOAD;
+	menu_ids[menu_n++] = M_CLOSE;
 	menu_ih = dlgfont->ascent + dlgfont->descent + 8;
 	menu_w = 0;
 	for (i = 0; i < menu_n; i++) {
@@ -1135,6 +1155,10 @@ static void menu_act(int id)
 		load_config();
 		relayout();
 		break;
+	case M_CLOSE:
+		/* the session goes on; "ttpanel &" starts the panel again */
+		XCloseDisplay(dpy);
+		exit(0);
 	}
 }
 
@@ -1901,7 +1925,10 @@ int main(int argc, char **argv)
 				break;
 			}
 			pressed = hit(ev.xbutton.x, ev.xbutton.y);
-			if (pressed >= 0 && pressed < MAXBTN)
+			if (pressed == 302) {
+				close_down = 1;
+				draw_tab();
+			} else if (pressed >= 0 && pressed < MAXBTN)
 				draw_button(pressed);
 			else if (pressed == 200)
 				draw_exit(1);
@@ -1927,6 +1954,17 @@ int main(int argc, char **argv)
 					draw_all();
 				}
 				save_place();
+				break;
+			}
+			if (pressed == 302) {
+				pressed = -1;
+				close_down = 0;
+				draw_tab();
+				XFlush(dpy);
+				if (hit(ev.xbutton.x, ev.xbutton.y) == 302) {
+					XCloseDisplay(dpy);
+					exit(0);
+				}
 				break;
 			}
 			if (pressed == 300) {
