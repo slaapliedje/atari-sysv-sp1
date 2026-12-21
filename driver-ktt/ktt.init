@@ -8,11 +8,13 @@ case "$0" in */rc2.d/*) case "`/sbin/who -r`" in *S|*1|*"S "|*"1 ") ;; *) exit 0
 # kernel's code to TT-RAM and has the MMU fetch instructions from there.
 # It changes nothing where it cannot work (no TT-RAM, or the kernel hands
 # out ST-RAM first), and says so on the console.  KTT=no in
-# /etc/default/ktt leaves it out.  Linked as /etc/rc2.d/S99ktt.
+# /etc/opt/sp1/ktt (an older install: /etc/default/ktt) leaves it out.  Linked as /etc/rc2.d/S99ktt.
 case "$1" in
 start)
 	KTT=yes
-	[ -r /etc/default/ktt ] && . /etc/default/ktt
+	for c in /etc/opt/sp1/ktt /etc/default/ktt
+	do	[ -r $c ] && { . $c; break; }
+	done
 	[ "$KTT" = yes -a -x /sbin/modadmin -a -f /etc/conf/mod.d/ktt ] || exit 0
 	{ /sbin/modadmin -Q ktt || /sbin/modadmin -l ktt; } > /dev/null 2>&1
 	;;

@@ -8,8 +8,11 @@ case "$0" in */rc2.d/*) case "`/sbin/who -r`" in *S|*1|*"S "|*"1 ") ;; *) exit 0
 # the bus, serves the disk devices (/dev/dsk/usbN, /dev/rdsk/usbN, the
 # ub: drives of mtools) and polls the hubs.  Without it a disk open
 # fails with ENXIO.  Linked as /etc/rc2.d/S75ub and /etc/rc0.d/K75ub.
-# /etc/default/ub names the bus to start on (BUS=netusbee|lightning)
-# when the TT has both; without it the kernel picks the Lightning.
+# /etc/opt/sp1/ub (an older install: /etc/default/ub) names the bus to
+# start on (BUS=netusbee|lightning) when the TT has both; without it the
+# kernel picks the Lightning.  ubtool is /opt/sp1/bin's, or /usr/bin's.
+U=/opt/sp1/bin/ubtool
+[ -x $U ] || U=/usr/bin/ubtool
 pid=`/usr/bin/ps -e | /usr/bin/grep 'ubtool$' | /usr/bin/sed -e 's/^  *//' -e 's/ .*//'`
 case $1 in
 'start')
@@ -20,19 +23,21 @@ case $1 in
 		{ /sbin/modadmin -Q ub || /sbin/modadmin -l ub; } >/dev/null 2>&1 || exit 0
 	fi
 	# no host controller (ubtool status exits 1): no daemon, no memory
-	if [ "${pid}" = "" -a -x /usr/bin/ubtool -a -c /dev/ub0 ] &&
-	   /usr/bin/ubtool status >/dev/null 2>&1
+	if [ "${pid}" = "" -a -x $U -a -c /dev/ub0 ] &&
+	   $U status >/dev/null 2>&1
 	then
 		BUS=
-		[ -r /etc/default/ub ] && . /etc/default/ub
+		for c in /etc/opt/sp1/ub /etc/default/ub
+		do	[ -r $c ] && { . $c; break; }
+		done
 		if [ "${BUS}" != "" ]
 		then
 			# the stack up on that bus first; when the bus is not
 			# there the kernel stays on its own choice and the
 			# daemon starts the stack there
-			/usr/bin/ubtool start ${BUS} >/dev/null 2>&1
+			$U start ${BUS} >/dev/null 2>&1
 		fi
-		/usr/bin/nohup /usr/bin/ubtool daemon </dev/null >/dev/null 2>&1 &
+		/usr/bin/nohup $U daemon </dev/null >/dev/null 2>&1 &
 	fi
 	;;
 'stop')

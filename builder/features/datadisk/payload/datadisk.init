@@ -3,7 +3,7 @@
 # and 4 (init 3, init 4).  From /etc/rc2.d this one acts only at boot
 # (the state before, last in "who -r", is S or 1); by hand it always runs.
 case "$0" in */rc2.d/*) case "`/sbin/who -r`" in *S|*1|*"S "|*"1 ") ;; *) exit 0 ;; esac ;; esac
-# datadisk: the data disk's filesystems (/etc/datadisk.conf: device, raw
+# datadisk: the data disk's filesystems (/etc/opt/sp1/datadisk.conf: device, raw
 # device, mount point), mounted if the disk is there.  (asvbuild's
 # datadisk option)
 #
@@ -15,7 +15,8 @@ case "$0" in */rc2.d/*) case "`/sbin/who -r`" in *S|*1|*"S "|*"1 ") ;; *) exit 0
 # (-m) says it needs it.  Every command in the loops gets /dev/null to
 # read: one that read its input would take the list's other lines.
 PATH=/sbin:/usr/sbin:/usr/bin:/etc; export PATH
-C=/etc/datadisk.conf
+C=/etc/opt/sp1/datadisk.conf
+[ -f $C ] || C=/etc/datadisk.conf
 [ -f $C ] || exit 0
 case "$1" in
 start)

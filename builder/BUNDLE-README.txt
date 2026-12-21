@@ -85,7 +85,7 @@ Making an image
    click Build: its console names each step and its status bar shows the
    disk light. Stop ends the build and the Hatari under it.
 
-   Every image records what it was given in /etc/asvfeatures (feature,
+   Every image records what it was given in /etc/opt/sp1/features (feature,
    version, patcher, date), so a later patcher can tell what is installed.
 
 The window shows the matching command line, so you can repeat a build from
@@ -100,8 +100,23 @@ your own Python 3.8 or newer:
 
 Using the image
 ---------------
-The new image is a whole SCSI disk, 1 GB for the osarchive bases. Use it
-as SCSI ID 0, the boot disk.
+The new image is a whole SCSI disk: 3 GB with most features (they need
+the /opt filesystem the patcher adds behind the stock system), 1 GB for an
+osarchive base with only kernel patches. Use it as SCSI ID 0, the boot
+disk.
+
+Where things are on the image: everything the patcher adds is under /opt
+(/opt/sp1 for sp1's own tools, /opt/X11R6, /opt/manx and so on), with its
+settings in /etc/opt/sp1 and one directory, /opt/sp1/bin, added to the
+PATH. The stock system's own directories stay as they were, apart from
+kernel modules, boot scripts and a few links that must have a fixed name.
+builder/README.md has the full list.
+
+Nova/Mach64 graphics card: Xnova has three screen sizes, 640x480, 800x600
+and 1024x768, all 4:3. On a 16:9 flat panel the picture can come up
+off-centre or with a strip missing at one side: run the monitor's
+auto-adjust with a desktop on screen, or set the monitor to 4:3. Xnova
+runs on one real card so far; reports from others are welcome.
 
   Hatari (our fork is in builder/bundle/hatari/, or any TT-capable Hatari):
       hatari --machine tt --tos tos306us.img --scsi 0=asv-mytt.img

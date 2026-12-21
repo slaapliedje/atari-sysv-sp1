@@ -61,9 +61,11 @@ en0for() {
 # a lease for card $1, nothing written: "ADDRESS NETMASK", or nothing.
 # dhcpc talks DLPI to the driver, so this must run before slink.
 lease() {
-	[ -x /usr/local/bin/dhcpc ] || return 0
+	C=/etc/opt/sp1/boot/dhcpc
+	[ -x $C ] || C=/usr/local/bin/dhcpc
+	[ -x $C ] || return 0
 	en0for $1
-	set -- `/usr/local/bin/dhcpc -n -t 15 /dev/\`ifof $1\` 2>/dev/null`
+	set -- `$C -n -t 15 /dev/\`ifof $1\` 2>/dev/null`
 	la_a= la_m=
 	while [ $# -ge 2 ]
 	do

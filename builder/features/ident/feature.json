@@ -1,8 +1,11 @@
 {
   "title": "Build identity",
-  "version": 1,
-  "changes": {"1": "First numbered version (patcher 1.2)."},
-  "description": "Writes /etc/asvbuild: the features this image was built with and when. Also the smallest test of the in-ASV install path.",
+  "version": 2,
+  "changes": {
+    "1": "First numbered version (patcher 1.2).",
+    "2": "The record is /etc/opt/sp1/build, no longer /etc/asvbuild."
+  },
+  "description": "Writes /etc/opt/sp1/build: the features this image was built with and when. Also the smallest test of the in-ASV install path.",
   "requires": [],
   "boot": "any",
   "guest": "install.sh"

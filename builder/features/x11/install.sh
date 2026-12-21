@@ -38,7 +38,8 @@ cp $P/ttpanel $X/bin/ttpanel && chmod 755 $X/bin/ttpanel || exit 1
 cp $P/Xsetup_0 $X/lib/X11/xdm/Xsetup_0 && chmod 775 $X/lib/X11/xdm/Xsetup_0 || exit 1
 cp $P/Xatw $X/bin/Xatw && chmod 755 $X/bin/Xatw || exit 1
 if [ -f $P/Xnova ]; then cp $P/Xnova $X/bin/Xnova && chmod 755 $X/bin/Xnova || exit 1; fi
-cp $P/atwkbd.sh /usr/bin/atwkbd && chmod 755 /usr/bin/atwkbd || exit 1
+rm -f /usr/bin/atwkbd /usr/bin/setwm /usr/bin/mwmcolour
+cp $P/atwkbd.sh /opt/sp1/bin/atwkbd && chmod 755 /opt/sp1/bin/atwkbd || exit 1
 cp $P/Xsession $X/lib/X11/xdm/Xsession && chmod 775 $X/lib/X11/xdm/Xsession || exit 1
 cp $P/wmchooser $X/lib/X11/xdm/wmchooser && chmod 755 $X/lib/X11/xdm/wmchooser || exit 1
 [ -d /etc/X11 ] || mkdir /etc/X11
@@ -47,7 +48,7 @@ cp $P/wmchooser $X/lib/X11/xdm/wmchooser && chmod 755 $X/lib/X11/xdm/wmchooser |
 chmod 755 /etc/X11/ttpanel.d
 cp $P/wms /etc/X11/wms && chmod 644 /etc/X11/wms || exit 1
 cp $P/default_wm /etc/X11/wm && chmod 644 /etc/X11/wm || exit 1
-cp $P/setwm.sh /usr/bin/setwm && chmod 755 /usr/bin/setwm || exit 1
+cp $P/setwm.sh /opt/sp1/bin/setwm && chmod 755 /opt/sp1/bin/setwm || exit 1
 [ -d $X/lib/X11/twm ] || mkdir $X/lib/X11/twm
 cp $P/system.twmrc $X/lib/X11/twm/system.twmrc && chmod 644 $X/lib/X11/twm/system.twmrc || exit 1
 cp $P/jwm $X/bin/jwm && chmod 755 $X/bin/jwm || exit 1
@@ -55,7 +56,6 @@ cp $P/jwm $X/bin/jwm && chmod 755 $X/bin/jwm || exit 1
 cp $P/system.jwmrc $X/lib/X11/jwm/system.jwmrc && chmod 644 $X/lib/X11/jwm/system.jwmrc || exit 1
 # Motif's mwm: the chooser's entry (stock 1.1.1, or 2.3.8 with the motif
 # feature) and its resources, colour or the stock monochrome set
-[ -d /usr/local/lib/sp1 ] || mkdir -p /usr/local/lib/sp1
 sh $P/mwminstall.sh $P `cat $P/mwm_colour` || exit 1
 for f in x11r6/bin/Xatw.acc x11r6/bin/Xatw.new x11r6/bin/Xatw.pre-bib x11r6/bin/Xatw.pre-vt x11r6/bin/Xatw.vt1 \
 	 x11r6/bin/ttpanel.old x11r6/bin/ttpanel.old2 x11r6/bin/xterm.dupecho openwin/bin/olvwm.pre-panel openwin/lib/openwin-menu.pre-panel; do
@@ -63,16 +63,19 @@ for f in x11r6/bin/Xatw.acc x11r6/bin/Xatw.new x11r6/bin/Xatw.pre-bib x11r6/bin/
 done
 find /opt/X11R6 /opt/openwin -type f -perm -0002 -exec chmod o-w {} \;
 rmdir /home/sp1 2>/dev/null
-# the display manager and the console, picked when init starts them
-[ -d /usr/local/lib/sp1 ] || mkdir -p /usr/local/lib/sp1
-cp $P/xdm.sh /usr/local/lib/sp1/xdm && chmod 755 /usr/local/lib/sp1/xdm || exit 1
-cp $P/console.sh /usr/local/lib/sp1/console && chmod 755 /usr/local/lib/sp1/console || exit 1
-grep -v '^cx:' /etc/inittab | sed 's|^xd:4:respawn:.*|xd:4:respawn:/usr/local/lib/sp1/xdm|' > /tmp/inittab.new
-grep '^xd:4:respawn:/usr/local/lib/sp1/xdm$' /tmp/inittab.new > /dev/null || { echo "inittab: no xd line to replace"; exit 1; }
-echo 'cx:4:respawn:/usr/local/lib/sp1/console' >> /tmp/inittab.new
+# the display manager and the console, picked when init starts them: in
+# /etc/opt/sp1/boot, on the root filesystem (init needs them whether or
+# not /opt is mounted).  An older patcher's /usr/local/lib/sp1 goes
+B=/etc/opt/sp1/boot
+cp $P/xdm.sh $B/xdm && chmod 755 $B/xdm || exit 1
+cp $P/console.sh $B/console && chmod 755 $B/console || exit 1
+rm -rf /usr/local/lib/sp1
+grep -v '^cx:' /etc/inittab | sed "s|^xd:4:respawn:.*|xd:4:respawn:$B/xdm|" > /tmp/inittab.new
+grep "^xd:4:respawn:$B/xdm\$" /tmp/inittab.new > /dev/null || { echo "inittab: no xd line to replace"; exit 1; }
+echo "cx:4:respawn:$B/console" >> /tmp/inittab.new
 cp /tmp/inittab.new /etc/inittab && chmod 644 /etc/inittab && rm -f /tmp/inittab.new || exit 1
 # the card's presence at boot, before xdm: the tlk module loads only where it answers
-[ -d /etc/sp1 ] || mkdir /etc/sp1
+rm -f /etc/sp1/atw800 /etc/sp1/nova; rmdir /etc/sp1 2>/dev/null
 cat > /etc/init.d/atw <<'EOT'
 #!/sbin/sh
 # rc2 runs every S script again at each change between run levels 2, 3
@@ -80,20 +83,19 @@ cat > /etc/init.d/atw <<'EOT'
 # (the state before, last in "who -r", is S or 1); by hand it always runs.
 case "$0" in */rc2.d/*) case "`/sbin/who -r`" in *S|*1|*"S "|*"1 ") ;; *) exit 0 ;; esac ;; esac
 # /etc/init.d/atw - is the ATW800/2 there? (asvbuild x11). The tlk module
-# loads only where the card's CPLD answers; /etc/sp1/atw800 is read by
-# /usr/local/lib/sp1/xdm and console when init starts them. Without it, is
+# loads only where the card's CPLD answers; /etc/opt/sp1/atw800 is read by
+# /etc/opt/sp1/boot/xdm and console when init starts them. Without it, is
 # there a Nova with a Mach64 (Xnova -probe reads its chip id through
-# /dev/mem, which refuses an address nothing answers): /etc/sp1/nova.
+# /dev/mem, which refuses an address nothing answers): /etc/opt/sp1/nova.
 case "$1" in
 start)
 	atw=no
 	[ -f /etc/conf/mod.d/tlk -a -x /sbin/modadmin ] && { /sbin/modadmin -Q tlk || /sbin/modadmin -l tlk; } > /dev/null 2>&1 && atw=yes
-	[ -d /etc/sp1 ] || mkdir /etc/sp1
-	echo $atw > /etc/sp1/atw800
+	echo $atw > /etc/opt/sp1/atw800
 	echo "ATW800/2: $atw" > /dev/console
 	nova=no
 	[ $atw = no -a -x /usr/x11r6/bin/Xnova ] && /usr/x11r6/bin/Xnova -probe > /dev/null 2>&1 && nova=yes
-	echo $nova > /etc/sp1/nova
+	echo $nova > /etc/opt/sp1/nova
 	[ $nova = yes ] && echo "Nova/Mach64: yes" > /dev/console
 	# The loader's Riebl (Lance) probe.  Either card's memory answers at
 	# the Riebl's address, 0xFEC10000, and the stock driver then hangs the

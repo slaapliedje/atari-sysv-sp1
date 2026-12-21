@@ -7,9 +7,8 @@ apkg install cde < /dev/null || { echo "apkg install cde failed"; exit 1; }
 for f in /usr/dt/bin/dtwm /usr/dt/bin/dtterm /opt/amix/X11R6/bin/xterm; do
 	[ -f $f ] || { echo "cde: no $f"; exit 1; }
 done
-[ -d /usr/local/lib/sp1 ] || mkdir -p /usr/local/lib/sp1
 # Xatw has no unix socket: AMIX clients go over TCP
-cat > /usr/local/lib/sp1/dtwm <<'EOT'
+cat > /opt/sp1/lib/dtwm <<'EOT'
 #!/sbin/sh
 # CDE's window manager for sp1's xdm session (asvbuild cde)
 n=`echo "${DISPLAY:-:0}" | sed 's/.*:\([0-9]*\).*/\1/'`
@@ -18,8 +17,8 @@ PATH=/usr/dt/bin:/opt/amix/X11R6/bin:$PATH
 export DISPLAY PATH
 exec /usr/dt/bin/dtwm
 EOT
-chmod 755 /usr/local/lib/sp1/dtwm || exit 1
-grep '^dtwm[ 	]' /etc/X11/wms > /dev/null || echo 'dtwm	/usr/local/lib/sp1/dtwm	CDE' >> /etc/X11/wms
+chmod 755 /opt/sp1/lib/dtwm || exit 1
+grep '^dtwm[ 	]' /etc/X11/wms > /dev/null || echo 'dtwm	/opt/sp1/lib/dtwm	CDE' >> /etc/X11/wms
 cat /etc/X11/wms | grep -v '^#'
 # the login records stay apart (amixify)
 for f in /usr/dt/bin/dtterm /opt/amix/X11R6/bin/xterm; do

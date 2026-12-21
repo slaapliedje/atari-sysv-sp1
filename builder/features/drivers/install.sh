@@ -21,13 +21,15 @@ do	N=`echo $n | tr '[a-z]' '[A-Z]'`
 	grep "^INCLUDE:$N\$" /stand/system > /dev/null || echo "INCLUDE:$N" >> /stand/system
 done
 # ub: the device nodes, ubtool, /etc/init.d/ub (it loads the module and
-# starts the daemon where a host controller answers), /etc/default/ub, and
+# starts the daemon where a host controller answers), /etc/opt/sp1/ub, and
 # the empty driver into the kernel: buildsys relinks it now, the loader too
-(cd ub && sh ./install.sh) || exit 1
+[ -f /etc/default/ub -a ! -f /etc/opt/sp1/ub ] && mv /etc/default/ub /etc/opt/sp1/ub
+rm -f /usr/bin/ubtool
+(cd ub && UB_BIN=/opt/sp1/bin UB_CONF=/etc/opt/sp1/ub sh ./install.sh) || exit 1
 grep '^INCLUDE:UB$' /stand/system > /dev/null || { echo "no INCLUDE:UB"; exit 1; }
 grep '^INCLUDE:DLM$' /stand/system > /dev/null || { echo "no INCLUDE:DLM"; exit 1; }
 bus=`cat usb_bus`
-sed "s/^BUS=.*/BUS=$bus/" /etc/default/ub > /tmp/ub.default && cp /tmp/ub.default /etc/default/ub || exit 1
+sed "s/^BUS=.*/BUS=$bus/" /etc/opt/sp1/ub > /tmp/ub.default && cp /tmp/ub.default /etc/opt/sp1/ub || exit 1
 rm -f /tmp/ub.default
 # the modules
 for m in dp nu md tlk ub snd midi ide acsi ktt
@@ -49,8 +51,9 @@ chmod 644 /etc/conf/mod_register /etc/conf/mod_load /etc/conf/mod_try
 # refuses, and changes nothing, where the copy would not be in TT-RAM)
 cp ktt.init /etc/init.d/ktt && chmod 744 /etc/init.d/ktt || exit 1
 rm -f /etc/rc2.d/S99ktt; ln /etc/init.d/ktt /etc/rc2.d/S99ktt || exit 1
-echo "KTT=`cat kernel_ttram`" > /etc/default/ktt && chmod 644 /etc/default/ktt || exit 1
-cat /etc/default/ktt
+echo "KTT=`cat kernel_ttram`" > /etc/opt/sp1/ktt && chmod 644 /etc/opt/sp1/ktt || exit 1
+rm -f /etc/default/ktt
+cat /etc/opt/sp1/ktt
 # the device nodes: en0 is dp's (c 63 41) until the net feature's netcard
 # finds a Riebl at boot (the stock la driver, c 63 5); nu0 the NetUSBee's,
 # md0 a SidecarTridge's WiFi (MD/Net)
@@ -58,8 +61,10 @@ rm -f /dev/en0 /dev/nu0 /dev/md0
 mknod /dev/en0 c 63 41 && chmod 644 /dev/en0 || exit 1
 mknod /dev/nu0 c 63 45 && chmod 600 /dev/nu0 || exit 1
 mknod /dev/md0 c 63 47 && chmod 600 /dev/md0 || exit 1
-[ -d /usr/local/bin ] || mkdir -p /usr/local/bin || exit 1
-cp mdstat /usr/local/bin/mdstat && chmod 755 /usr/local/bin/mdstat || exit 1
+# the drivers' status tools, in /opt/sp1/bin (an older patcher: /usr/local/bin)
+B=/opt/sp1/bin
+rm -f /usr/local/bin/mdstat /usr/local/bin/idestat /usr/local/bin/acsistat
+cp mdstat $B/mdstat && chmod 755 $B/mdstat || exit 1
 # IDE disks: master 0 and slave 1, slices 0-f as on the SCSI disks
 # (minor unit * 16 + slice), block and raw
 for u in 0 1
@@ -71,7 +76,7 @@ do	n=0
 		chmod 600 /dev/dsk/ide${u}s$s /dev/rdsk/ide${u}s$s
 	done
 done
-cp idestat /usr/local/bin/idestat && chmod 755 /usr/local/bin/idestat || exit 1
+cp idestat $B/idestat && chmod 755 $B/idestat || exit 1
 # ACSI disks: targets 0-7, slices 0-f (minor target * 16 + slice)
 for u in 0 1 2 3 4 5 6 7
 do	n=0
@@ -82,7 +87,7 @@ do	n=0
 		chmod 600 /dev/dsk/acsi${u}s$s /dev/rdsk/acsi${u}s$s
 	done
 done
-cp acsistat /usr/local/bin/acsistat && chmod 755 /usr/local/bin/acsistat || exit 1
+cp acsistat $B/acsistat && chmod 755 $B/acsistat || exit 1
 # the links: root and group tlk only (a transputer after a reset answers
 # with whatever was left in its memory)
 grep '^tlk:' /etc/group > /dev/null || /usr/sbin/groupadd -g 110 tlk || exit 1
@@ -94,9 +99,11 @@ rm -f /dev/audio /dev/midi /dev/midit
 mknod /dev/audio c 43 0 && mknod /dev/midi c 44 0 && mknod /dev/midit c 44 1 || exit 1
 chmod 666 /dev/audio /dev/midi /dev/midit || exit 1
 # the NetUSBee's Ethernet by hand: nuup.sh ADDR [NETMASK]
-[ -d /usr/local/lib/netusbee ] || mkdir -p /usr/local/lib/netusbee || exit 1
-cp nuup.sh strcf.nu /usr/local/lib/netusbee/ || exit 1
-chmod 755 /usr/local/lib/netusbee/nuup.sh && chmod 644 /usr/local/lib/netusbee/strcf.nu
+N=/etc/opt/sp1/netusbee
+[ -d $N ] || mkdir $N || exit 1
+cp nuup.sh strcf.nu $N/ || exit 1
+chmod 755 $N/nuup.sh && chmod 644 $N/strcf.nu
+rm -rf /usr/local/lib/netusbee
 ls -l /etc/conf/mod.d; cat /etc/conf/mod_register /etc/conf/mod_load
 ls -l /dev/en0 /dev/nu0 /dev/md0 /dev/link0 /dev/link1 /dev/audio /dev/midi /dev/midit /dev/ub0
 ls -l /dev/dsk/ide0sf /dev/rdsk/ide1s0 /boot/IDE /dev/dsk/acsi0sf /dev/rdsk/acsi7s0 /boot/ACSI

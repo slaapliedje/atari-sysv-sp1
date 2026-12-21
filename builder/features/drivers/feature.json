@@ -1,7 +1,11 @@
 {
   "title": "Loadable drivers: the module loader and every sp1 driver",
-  "version": 2,
-  "changes": {"1": "First numbered version (patcher 1.2).", "2": "The boot script acts only at boot: Atari System V runs every rc2.d script again at each change between run levels 2, 3 and 4 (init 3, init 4), which ran the module loader and the USB and kernel-text scripts again."},
+  "version": 3,
+  "changes": {
+    "1": "First numbered version (patcher 1.2).",
+    "2": "The boot script acts only at boot: Atari System V runs every rc2.d script again at each change between run levels 2, 3 and 4 (init 3, init 4), which ran the module loader and the USB and kernel-text scripts again.",
+    "3": "The status tools (mdstat, idestat, acsistat, ubtool) are in /opt/sp1/bin, the settings in /etc/opt/sp1 (ub, ktt, netusbee), no longer in /usr/local, /usr/bin and /etc/default."
+  },
   "description": "The module loader (sp1/dlm, Ash Nazag's DLM) linked into the kernel, with every sp1 driver as a module that loads only where its hardware answers: dp (DaynaPORT SCSI/Link, /dev/en0), nu (NetUSBee Ethernet, /dev/nu0), md (WiFi through a SidecarTridge Multi-device running the MD/Net firmware, /dev/md0; mdstat shows its link and counters), tlk (the ATW800/2's transputer links, /dev/link0-1), ub (USB on the Lightning VME or the NetUSBee: sticks, keyboards, mice; ubtool and its daemon), ide (IDE disks on a Falcon-style interface at 0xF00000, as an IDE adapter for the TT has: /dev/dsk/ide0s0-f master, ide1 slave, slices from the disk's System V label, slice f the whole disk for pcfs; idestat lists them; untested on real hardware), acsi (disks on the ACSI port: /dev/dsk/acsi0s0-f for target 0 up to acsi7, slices and slice f as for ide; acsistat lists them; do not use the floppy at the same time; reads and writes work on one real TT with an UltraSatan; a System V filesystem on an ACSI disk has only run in Hatari), snd (/dev/audio, loaded at boot: 64 KB of ST-RAM for its DMA ring), midi (/dev/midi) and ktt (the kernel's own code copied to TT-RAM at the end of every boot and run from there through the MMU: system calls, pipes and program starts get about a third cheaper; it needs TT-RAM and the tuning feature's TT-RAM first, and changes nothing without them; measured on one real TT; kernel_ttram=no leaves it out). A card that is not there costs nothing. usb_bus= picks the USB card when a TT has both (lightning or netusbee; empty: the Lightning). Hatari: --scsi-net for the DaynaPORT, --usb lightning --usb-disk IMAGE for USB.",
   "requires": [],
   "boot": "any",

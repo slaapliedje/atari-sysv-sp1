@@ -35,11 +35,12 @@ do	echo "mkfs slice $s, $n sectors, for $mp"
 	echo "/dev/dsk/${D}s$s /dev/rdsk/${D}s$s $mp" >> /tmp/datadisk.conf
 done < $FEAT/payload/slices
 cp /tmp/vfstab.new /etc/vfstab && chmod 644 /etc/vfstab || exit 1
-cp /tmp/datadisk.conf /etc/datadisk.conf && chmod 644 /etc/datadisk.conf || exit 1
+cp /tmp/datadisk.conf /etc/opt/sp1/datadisk.conf && chmod 644 /etc/opt/sp1/datadisk.conf || exit 1
+rm -f /etc/datadisk.conf
 cp $FEAT/payload/datadisk.init /etc/init.d/datadisk && chmod 744 /etc/init.d/datadisk || exit 1
 rm -f /etc/rc2.d/S03datadisk /etc/rc0.d/K85datadisk
 ln /etc/init.d/datadisk /etc/rc2.d/S03datadisk && ln /etc/init.d/datadisk /etc/rc0.d/K85datadisk || exit 1
 rm -f /tmp/dd.vtoc /tmp/dd.mkfs /tmp/vfstab.new /tmp/datadisk.conf
-cat /etc/datadisk.conf
+cat /etc/opt/sp1/datadisk.conf
 ls -l /etc/rc2.d/S03datadisk
 exit 0

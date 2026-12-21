@@ -1,7 +1,9 @@
 # install.sh - build the ub driver (USB: the ISP1160 on the Lightning VME,
 # the NetUSBee next) into the kernel, make /dev/ub0 and the disk devices,
 # and install ubtool with its rc script (ub.init: `ubtool daemon` at
-# boot, /etc/rc2.d/S75ub; /etc/default/ub names the bus).  Run as root:
+# boot, /etc/rc2.d/S75ub; /etc/default/ub names the bus).  UB_BIN=dir and
+# UB_CONF=file choose other places for ubtool and the settings (the
+# patcher: /opt/sp1/bin, /etc/opt/sp1/ub).  Run as root:
 #   sh install.sh
 # Then reboot, or `/etc/init.d/ub start` if only the daemon changed.  The
 # object comes built on the PC (../kbuild.sh driver-ub/ub.c, GCC 2.7.2
@@ -22,12 +24,14 @@ for n in 0 1 2 3; do
 	[ -c /dev/joy$n ] || /sbin/mknod /dev/joy$n c 46 `expr 32 + $n`
 	chmod 444 /dev/joy$n
 done
+UB_BIN=${UB_BIN:-/usr/bin}; UB_CONF=${UB_CONF:-/etc/default/ub}
 if [ -f ubtool ]; then
-	cp ubtool /usr/bin/ubtool && chmod 755 /usr/bin/ubtool
+	rm -f $UB_BIN/ubtool
+	cp ubtool $UB_BIN/ubtool && chmod 755 $UB_BIN/ubtool
 fi
 cp ub.init /etc/init.d/ub && chmod 744 /etc/init.d/ub
 # the settings file is the machine's own once it exists
-[ -f /etc/default/ub ] || { cp ub.default /etc/default/ub && chmod 644 /etc/default/ub; }
+[ -f $UB_CONF ] || { cp ub.default $UB_CONF && chmod 644 $UB_CONF; }
 rm -f /etc/rc2.d/S75ub /etc/rc0.d/K75ub
 ln /etc/init.d/ub /etc/rc2.d/S75ub
 ln /etc/init.d/ub /etc/rc0.d/K75ub

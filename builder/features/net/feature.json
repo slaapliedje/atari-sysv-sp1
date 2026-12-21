@@ -1,7 +1,11 @@
 {
  "title": "Network set-up (en0)",
- "version": 2,
- "changes": {"1": "First numbered version (patcher 1.2).", "2": "The boot script acts only at boot: Atari System V runs every rc2.d script again at each change between run levels 2, 3 and 4 (init 3, init 4), which detected the card and asked for a DHCP lease again under whatever was using the network."},
+ "version": 3,
+ "changes": {
+  "1": "First numbered version (patcher 1.2).",
+  "2": "The boot script acts only at boot: Atari System V runs every rc2.d script again at each change between run levels 2, 3 and 4 (init 3, init 4), which detected the card and asked for a DHCP lease again under whatever was using the network.",
+  "3": "dhcpc is in /etc/opt/sp1/boot (on the root filesystem: the network comes up whether or not /opt is mounted), no longer in /usr/local/bin."
+ },
  "description": "Host name, /etc/inet/hosts, the ifconfig/route lines in rc.inet, the resolver, inetd registered with the SAC (telnet, ftp, rsh come in), root login allowed over the network. Address from DHCP (the default) installs sp1's dhcpc: the address, netmask, route and name server come from your router at every boot. A fixed address asks for the IP address and netmask, and optionally the gateway and name server; nothing is filled in for you. At every boot /etc/init.d/netcard brings up every card that answers: a SidecarTridge running MD/Net (WiFi, /dev/md0), NetUSBee (/dev/nu0), DaynaPORT and Riebl (/dev/en0). The main card (host name, default route) is the first with a DHCP lease, or in static mode the first present, in the order SidecarTridge, NetUSBee, DaynaPORT, Riebl (the SidecarTridge and the NetUSBee share the cartridge port; the SidecarTridge holds its own DHCP lease, which is read from it); the others get their own DHCP address, and a card with no answer is left down. /etc/inet/netcard.conf can name the cards and their order (for example \"nu dp\"), or say static to leave the files alone; with no card it says \"no supported network device detected\" and the network stays on loopback.",
  "requires": [
   "drivers"

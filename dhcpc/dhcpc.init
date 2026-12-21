@@ -29,7 +29,9 @@ case "$1" in
 		;;
 	*)
 		rm -f /etc/inet/dhcp.sh
-		if /usr/local/bin/dhcpc -w -t 40 $DEV; then
+		C=/etc/opt/sp1/boot/dhcpc
+		[ -x $C ] || C=/usr/local/bin/dhcpc
+		if $C -w -t 40 $DEV; then
 			:
 		else
 			echo "dhcpc: no lease on $DEV: the static address stays"

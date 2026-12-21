@@ -1118,7 +1118,7 @@ InitOutput(pScreenInfo, argc, argv)
     if (!novaReg) {
 	if (!novaMapCard())
 	    FatalError("nova: no Nova/Mach64 found\n");
-	ErrorF("nova: Xnova is untested on real hardware (it has only run in Hatari)\n");
+	ErrorF("nova: Xnova has run on one real Nova/Mach64 card so far; say how it does on yours\n");
     }
     if (!novaMode) {
 	for (i = 0; i < NOVA_NMODES; i++)

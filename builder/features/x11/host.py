@@ -10,6 +10,14 @@ SP1 = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.ab
 MODES = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "feature.json")))["choices"]["mode"]
 
 
+# old place -> new, the longer names first
+MOVED = (("/usr/local/lib/sp1/xdm", "/etc/opt/sp1/boot/xdm"),
+         ("/usr/local/lib/sp1/console", "/etc/opt/sp1/boot/console"),
+         ("/usr/local/lib/sp1", "/opt/sp1/lib"),
+         ("/usr/bin/mwmcolour", "/opt/sp1/bin/mwmcolour"),
+         ("/etc/sp1/", "/etc/opt/sp1/"))
+
+
 def run(img, work, log, rel="~/dev/asv-release", default_wm="olvwm-panel", mwm_colour="yes", mode="1024x768", panel="yes"):
     rel = os.path.expanduser(rel)
     pay = os.path.join(work, "payload")
@@ -29,6 +37,16 @@ def run(img, work, log, rel="~/dev/asv-release", default_wm="olvwm-panel", mwm_c
     shutil.copy(os.path.join(SP1, "xserver-r6", "jwm", "system.jwmrc"), pay)
     for f in ("xdm.sh", "console.sh"):
         shutil.copy(os.path.join(SP1, "release", f), pay)
+    # these files are the card image's too, and name its places: here
+    # they get the System V ABI's (/opt/sp1, /etc/opt/sp1)
+    for f in ("Xsession", "wms", "Xservers", "mwm.sh", "mwmcolour.sh", "mwminstall.sh", "xdm.sh", "console.sh"):
+        p = os.path.join(pay, f)
+        t = open(p).read()
+        for old, new in MOVED:
+            t = t.replace(old, new)
+        if "/usr/local/lib/sp1" in t or "/etc/sp1" in t:
+            raise SystemExit("x11: %s still names an old place" % f)
+        open(p, "w", newline="\n").write(t)
     if panel not in ("yes", "no"):
         raise SystemExit("x11: panel is yes or no")
     if panel == "no":

@@ -56,7 +56,8 @@ else
 fi
 chmod 644 /etc/default/login
 if [ "$mode" = dhcp ]; then
-	sh $FEAT/payload/dhcpc/install.sh /dev/en0 || exit 1
+	DHCPC_BIN=/etc/opt/sp1/boot sh $FEAT/payload/dhcpc/install.sh /dev/en0 || exit 1
+	rm -f /usr/local/bin/dhcpc
 fi
 rm -f /tmp/hosts.new /tmp/hosts.old /tmp/rc.inet.new /tmp/login.new
 # netcard: at every boot, every card that answers (NetUSBee, DaynaPORT,

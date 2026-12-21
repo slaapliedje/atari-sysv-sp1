@@ -82,10 +82,41 @@ vanilla 1.1-06 runtime image in Hatari):
 
 - `kernel-ttram`: the ~128 MB RAM ceiling lifted; 4 MB ST + 256 MB TT
   boots where the stock kernel reset-looped.
-- `ident`: /etc/asvbuild, the features and date of the build.
+- `ident`: /etc/opt/sp1/build, the features and date of the build.
+
+Where the features put their files (patcher 1.5 on): the System V ABI's
+places for add-on software, so that the stock system stays as it was.
+
+- `/opt/sp1/bin`: sp1's own tools (mdstat, idestat, acsistat, ubtool,
+  setwm, atwkbd, mwmcolour) and a link to every program of the other
+  packages below. It is the one directory added to the PATH:
+  `/etc/opt/sp1/profile` does that, read by `/etc/profile` and by the X
+  session.
+- `/opt/NAME`: each package of its own, `X11R6`, `openwin`, `dropbear`,
+  `rsync`, `manx`, the games, `amix` (apkg's packages). `/opt` is a
+  filesystem of its own (`optfs`).
+- `/opt/sp1/lib`: start scripts and resources (mwm, dtwm);
+  `/opt/sp1/amx`: AMIX's libraries.
+- `/etc/opt/sp1`: settings (`ub`, `ktt`, `datadisk.conf`, `netusbee/`),
+  what the boot found (`atw800`, `nova`), the build's record (`build`,
+  `features`), and in `boot/` what init and the boot scripts run: `xdm`,
+  `console`, `dhcpc`. Those are on the root filesystem on purpose, so the
+  console login and the network come up even when `/opt` does not mount.
+  `/etc/opt/dropbear`: the ssh host key.
+- `/var/opt/sp1/amx`: the AMIX programs' login records.
+
+What stays elsewhere, because something names the place: kernel modules
+and boot scripts (`/etc/conf/mod.d`, `/etc/init.d`, `/etc/rc2.d`,
+`/stand`), device nodes, `mount`'s `/usr/lib/fs/pcfs`, X's `/etc/X11`
+(the session list and the panel's drawers: packages install files there),
+apkg's own `/etc/apkg.conf` and `/var/apkg`, and three links: `/usr/x11r6`
+and `/usr/openwin` (the X programs were built with those names) and
+`/usr/amx` and `/var/amx` (written into every AMIX program in place of
+`/usr/lib` and `/var/adm`, at the same length). An image from an older
+patcher is moved over when a feature is installed on it again.
 
 Every feature has a `version` and a `changes` list in its feature.json.
-A build that runs steps inside ASV writes `/etc/asvfeatures` on the image
+A build that runs steps inside ASV writes `/etc/opt/sp1/features` on the image
 (name, version, patcher, date per feature; a build on top of an earlier
 image keeps the other lines), whether or not `ident` is picked: it is what
 a later patcher reads to know what a system has.
@@ -110,7 +141,7 @@ a later patcher reads to know what a system has.
 - `x11`: sp1's X11R6.3 with Xatw, XView/OpenWindows, xdm and its
   session chooser (OpenLook with the front panel by default; `default_wm=`
   picks another, `panel=no` leaves the panel's session out), in /opt/X11R6 and /opt/openwin.
-- `amx`: runs AMIX 2.1 programs (the amx module, AMIX's libc in /usr/amx).
+- `amx`: runs AMIX 2.1 programs (the amx module, AMIX's libc in /opt/sp1/amx, reached as /usr/amx).
 - `apkg`: the AMIX package client and engine from pkg.amigaux.org,
   limited to /opt/amix (on /home).
 - `cde`: CDE 2.5 from pkg.amigaux.org, dtwm in xdm's chooser.

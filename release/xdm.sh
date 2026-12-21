@@ -33,8 +33,15 @@ fi
 # the Nova: the same set-up with Xnova in place of Xservers' Xatw line
 # (by host name, as there: these X libraries have only TCP)
 if [ "`cat /etc/sp1/nova 2>/dev/null`" = yes -a -x /usr/x11r6/bin/xdm -a -x /usr/x11r6/bin/Xnova ]; then
+	# the mode is Xservers' (the patcher's choice, or the owner's edit),
+	# where it is one Xnova has
+	m=`sed -n 's/^[^#].* -mode \([0-9]*x[0-9]*\).*/\1/p' $xs 2>/dev/null | sed 1q`
+	case "$m" in
+	640x480|800x600|1024x768)	;;
+	*)	m=1024x768 ;;
+	esac
 	exec /usr/x11r6/bin/xdm -nodaemon -config /usr/x11r6/lib/X11/xdm/xdm-config \
-		-server "`uname -n`:0 local /usr/x11r6/bin/Xnova :0 -mode 1024x768" \
+		-server "`uname -n`:0 local /usr/x11r6/bin/Xnova :0 -mode $m" \
 		> /usr/x11r6/lib/X11/xdm/xdm-init.out 2>&1 < /dev/null
 fi
 exec /usr/bin/X11/xdm -nodaemon > /usr/lib/X11/xdm/xdm-init.out 2>&1 < /dev/null

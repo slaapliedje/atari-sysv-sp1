@@ -1,23 +1,37 @@
-# ssh: Dropbear under inetd, an Ed25519 host key made here
+# ssh: Dropbear under inetd, an Ed25519 host key made here.  The programs
+# in /opt/dropbear/bin with links in /opt/sp1/bin (on the PATH, a remote
+# command's too: scp); the host key and the seed in /etc/opt/dropbear
 . $FEAT/payload/options
-[ -d /usr/local/bin ] || mkdir -p /usr/local/bin || exit 1
-for p in dropbear dropbearkey dbclient scp
-do	cp $FEAT/payload/$p /usr/local/bin/$p && chmod 755 /usr/local/bin/$p || exit 1
-	chown bin /usr/local/bin/$p; chgrp bin /usr/local/bin/$p
+D=/opt/dropbear; E=/etc/opt/dropbear
+for d in $D $D/bin
+do	[ -d $d ] || mkdir $d || exit 1
 done
-[ -d /etc/dropbear ] || mkdir /etc/dropbear || exit 1
-chmod 700 /etc/dropbear
+chmod 755 $D $D/bin
+# an older patcher's place: its host key comes along (the machine keeps
+# its identity), the programs go
+if [ -d /etc/dropbear -a ! -d $E ]
+then	mv /etc/dropbear $E || exit 1
+fi
+[ -d $E ] || mkdir $E || exit 1
+chmod 700 $E
+for p in dropbear dropbearkey dbclient scp
+do	rm -f $D/bin/$p /usr/local/bin/$p
+	cp $FEAT/payload/$p $D/bin/$p && chmod 755 $D/bin/$p || exit 1
+	chown bin $D/bin/$p; chgrp bin $D/bin/$p
+	rm -f /opt/sp1/bin/$p; ln -s $D/bin/$p /opt/sp1/bin/$p || exit 1
+done
 # the random pool's seed: written by every connection, so root's alone
-cp $FEAT/payload/random-seed /etc/dropbear/random-seed && chmod 600 /etc/dropbear/random-seed || exit 1
-k=/etc/dropbear/dropbear_ed25519_host_key
+cp $FEAT/payload/random-seed $E/random-seed && chmod 600 $E/random-seed || exit 1
+k=$E/dropbear_ed25519_host_key
 if [ ! -f $k ]
-then	/usr/local/bin/dropbearkey -t ed25519 -f $k || exit 1
+then	$D/bin/dropbearkey -t ed25519 -f $k || exit 1
 fi
 chmod 600 $k
 # the service, and inetd's line for it
 grep '^ssh[ 	]' /etc/inet/services > /dev/null ||
 	echo "ssh		$port/tcp			# Secure Shell" >> /etc/inet/services
-grep '^ssh[ 	]' /etc/inet/inetd.conf > /dev/null ||
-	echo "ssh	stream	tcp	nowait	root	/usr/local/bin/dropbear	dropbear -i" >> /etc/inet/inetd.conf
+grep -v '^ssh[ 	]' /etc/inet/inetd.conf > /tmp/inetd.new
+echo "ssh	stream	tcp	nowait	root	$D/bin/dropbear	dropbear -i" >> /tmp/inetd.new
+cp /tmp/inetd.new /etc/inet/inetd.conf && rm -f /tmp/inetd.new || exit 1
 grep '^ssh' /etc/inet/services /etc/inet/inetd.conf
-ls -l /usr/local/bin/dropbear /etc/dropbear
+ls -l $D/bin $E

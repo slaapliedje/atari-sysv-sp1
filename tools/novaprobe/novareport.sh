@@ -36,11 +36,11 @@ look() {
 	sec "novareport 8, `date`"
 	uname -a
 	sec "the image"
-	for f in /etc/asvbuild /etc/asvfeatures
+	for f in /etc/opt/sp1/build /etc/opt/sp1/features /etc/asvbuild /etc/asvfeatures
 	do	[ -f $f ] && { echo "-- $f:"; head -30 $f; }
 	done
-	sec "what the boot found (/etc/sp1)"
-	for f in /etc/sp1/*
+	sec "what the boot found (/etc/opt/sp1, older: /etc/sp1)"
+	for f in /etc/opt/sp1/atw800 /etc/opt/sp1/nova /etc/sp1/*
 	do	[ -f $f ] || continue
 		n=`wc -c < $f`
 		[ $n -lt 400 ] && { echo "-- $f:"; cat $f; }

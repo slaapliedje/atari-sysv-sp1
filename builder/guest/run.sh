@@ -10,6 +10,28 @@
 # writable by any user
 umask 022
 REL=/home/rel; STATE=$REL/state; export REL STATE
+# sp1's places, as the System V ABI has them for an add-on package:
+# /opt/sp1 (bin: on the PATH, with a link to every other package's
+# programs; lib), /etc/opt/sp1 (settings, what the boot found, and in
+# boot/ what the boot needs with or without /opt mounted), /var/opt/sp1
+for d in /opt /opt/sp1 /opt/sp1/bin /opt/sp1/lib /etc/opt /etc/opt/sp1 /etc/opt/sp1/boot /var/opt /var/opt/sp1
+do	[ -d $d ] || { mkdir $d && chmod 755 $d; }
+done
+# what a login and an X session add to their environment
+cat > /etc/opt/sp1/profile <<'EOT'
+# /etc/opt/sp1/profile - sp1's additions to a login's environment: read
+# by /etc/profile and by the X session (asvbuild writes it)
+case ":$PATH:" in
+*:/opt/sp1/bin:*)	;;
+*)	PATH=$PATH:/opt/sp1/bin; export PATH ;;
+esac
+if [ -f /opt/manx/share/cacert.pem ]; then
+	MANX_CAFILE=/opt/manx/share/cacert.pem; export MANX_CAFILE
+fi
+EOT
+chmod 644 /etc/opt/sp1/profile
+grep '/etc/opt/sp1/profile' /etc/profile > /dev/null ||
+	echo '[ -r /etc/opt/sp1/profile ] && . /etc/opt/sp1/profile' >> /etc/profile
 # a step's start and end: into the log (stdout), onto the console so
 # Hatari's window is not silent for minutes, and the log so far to the PC
 # now and not only at the next reboot, so the patcher can show progress
@@ -83,7 +105,8 @@ for f in `cat $REL/features.list`; do
 done
 # the record of what is installed (name version patcher date), for a later
 # patcher: this build's features replace their old lines, the rest stay
-M=/etc/asvfeatures
+M=/etc/opt/sp1/features
+[ -f /etc/asvfeatures -a ! -f $M ] && mv /etc/asvfeatures $M
 {
 	echo "# features installed by the ASV patcher: name version patcher date"
 	[ -f $M ] && grep -v '^#' $M | while read n rest; do
