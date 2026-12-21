@@ -1,11 +1,12 @@
 {
   "title": "CDE on X11 (dtwm in the window-manager chooser)",
-  "version": 2,
+  "version": 3,
   "changes": {
     "1": "First numbered version (patcher 1.2).",
-    "2": "The session's start script is in /opt/sp1/lib, no longer /usr/local/lib/sp1."
+    "2": "The session's start script is in /opt/sp1/lib, no longer /usr/local/lib/sp1.",
+    "3": "The full CDE session: dtsession (session manager, ToolTalk, the File Manager and Help at first login, Log out from the workspace menu, the session saved and restored) in place of dtwm alone; dtwm alone if dtsession cannot start. Needs amx version 3."
   },
-  "description": "The CDE 2.5 packages from pkg.amigaux.org (Motif comes from the motif feature; with X11R6.3's shared libraries and what else they need, about 75 MB downloaded during the build) installed by apkg into /opt/amix, and CDE's window manager and front panel as a choice on the xdm login screen. dtwm is started on its own: dtsession and dtlogin are not used (dtsession crashes under amx).",
+  "description": "The CDE 2.5 packages from pkg.amigaux.org (Motif comes from the motif feature; with X11R6.3's shared libraries and what else they need, about 75 MB downloaded during the build) installed by apkg into /opt/amix, and the CDE desktop as a choice on the xdm login screen: the session manager (dtsession) with ToolTalk, the window manager and front panel, the File Manager, and Log out from the workspace menu. xdm stays the login screen (CDE's dtlogin is not used).",
   "requires": [
     "motif"
   ],

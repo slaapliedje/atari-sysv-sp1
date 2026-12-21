@@ -426,6 +426,7 @@ amx_trap0(fp)
 {
 	register int n, i;
 	int num, rv, post, err, args[NREGARGS], save[NREGARGS];
+	int sa0, sa1;
 	caddr_t sp, tmp, ubuf, ksrc;
 	char *kbuf = 0, *abuf;
 	long pc;
@@ -616,6 +617,15 @@ amx_trap0(fp)
 	 * already inside, so the result means nothing here */
 	(void) grow((int *)tmp);
 
+	/* AMIX's kernel hands back d0 and d1 and nothing else changed; ASV's
+	 * leaves the argument registers a0 and a1 as it pleases, which its own
+	 * C code allows. AMIX's hand-written libc does not: signal() keeps the
+	 * old handler in a0 and its table slot in a1 across the trap, and with
+	 * a0 left holding the signal number it returned that as the old
+	 * handler; CDE's dtsession put it back with signal() and its next
+	 * SIGCLD jumped to address 18. So a0 and a1 come back as they were. */
+	sa0 = fp[8];
+	sa1 = fp[9];
 	for (i = 0; i < n; i++) {
 		save[i] = fp[paramstoregs[i]];
 		fp[paramstoregs[i]] = args[i];
@@ -628,6 +638,8 @@ amx_trap0(fp)
 		goto done;
 	for (i = 3; i < n; i++)
 		fp[paramstoregs[i]] = save[i];
+	fp[8] = sa0;
+	fp[9] = sa1;
 
 	if (((char *)fp)[SR_LO] & 1) {		/* carry: failed */
 		fp[D0] = err_out(fp[D0]);

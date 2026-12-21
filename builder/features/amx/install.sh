@@ -15,6 +15,12 @@ fi
 rm -f /usr/amx; ln -s $L /usr/amx || exit 1
 (cd /opt/sp1 && tar xf $FEAT/payload/amx.tar) || exit 1
 chown -R bin $L && chgrp -R bin $L && chmod 755 $L || exit 1
+# AMIX's libnsl reads this in place of /etc/netconfig (amxtar.py): the
+# same transports, with AMIX's own name-to-address modules
+sed 's|/usr/lib/|/usr/amx/|g' /etc/netconfig > $L/netcf && chmod 644 $L/netcf || exit 1
+for m in straddr.so tcpip.so resolv.so
+do	[ -f $L/$m ] || { echo "amx: no $m in AMIX's core package"; exit 1; }
+done
 # AMIX programs' own login records (amixify points them here: AMIX's struct
 # utmp is 36 bytes, ASV's 40)
 V=/var/opt/sp1/amx

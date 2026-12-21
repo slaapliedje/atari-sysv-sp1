@@ -19,7 +19,14 @@ sys.path.insert(0, HERE)
 from amixify import amixify                     # noqa: E402
 
 SERVER = os.environ.get("AMIX_PKG_SERVER", "https://pkg.amigaux.org")
-LIBS = ("libc.so.1", "ld.so.1", "libsocket.so", "libnsl.so", "libsockhost.so", "libsockdns.so", "libdl.so")
+LIBS = ("libc.so.1", "ld.so.1", "libsocket.so", "libnsl.so", "libsockhost.so", "libsockdns.so", "libdl.so",
+        "straddr.so", "tcpip.so", "resolv.so")
+# AMIX's libnsl reads /etc/netconfig and loads the name-to-address modules
+# it names; ASV's /etc/netconfig names ASV's own, which an AMIX program
+# cannot use (ToolTalk's ttsession then fails to register with rpcbind and
+# exits). libnsl gets a netconfig of its own, the same length, which the amx
+# feature writes naming AMIX's modules in /usr/amx.
+NETCONFIG, AMX_NETCONFIG = b"/etc/netconfig\0", b"/usr/amx/netcf\0"
 
 
 def cpio_entries(d, pos):
@@ -102,6 +109,10 @@ def make(core, log=print):
         if base not in found:
             continue
         mtime, data = found[base]
+        if base == "libnsl.so":
+            n = data.count(NETCONFIG)
+            data = data.replace(NETCONFIG, AMX_NETCONFIG)
+            log("amxtar: libnsl.so: %d netconfig path(s)" % n)
         if base in ("libc.so.1", "ld.so.1"):
             data, n, m, u = amixify(data, base)
             log("amxtar: %s: %d libc reference(s), %d library dir(s), %d login path(s)" % (base, n, m, u))
