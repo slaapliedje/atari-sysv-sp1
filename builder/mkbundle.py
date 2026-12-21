@@ -29,6 +29,7 @@ DROPBEAR = os.path.expanduser("~/dev/asv/dropbear")
 GAMES = os.path.expanduser("~/dev/asv-games")
 GAMES_DIST = os.path.join(GAMES, "dist")
 MANX_DIST = os.path.expanduser("~/dev/manx/build/rel-sysv4")
+IRCII_DIST = os.path.expanduser("~/dev/asv-ircii/build/sysv4/stage/opt/ircii")
 VANILLA = os.path.expanduser("~/dev/asv/dl/vanilla-2026-12/asv-vanilla-runtime.img")
 
 # sp1 files the host steps read while building (with a bundle)
@@ -195,6 +196,11 @@ def main():
     for f, src in mx.files(MANX_DIST):
         shutil.copy(src, os.path.join(B, "manx", "bin", f))
     shutil.copy(mx.find_ca(MANX_DIST), os.path.join(B, "manx", "bin", mx.CA))
+    # ircii: asv-ircii's staged /opt/ircii (its files, not the versioned links)
+    for rel, src in feature_module("ircii").tree(IRCII_DIST):
+        dst = os.path.join(B, "ircii", *rel.split("/"))
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copy(src, dst)
     # ssh: Dropbear's build
     os.makedirs(os.path.join(B, "ssh"))
     for p in feature_module("ssh").PROGS:

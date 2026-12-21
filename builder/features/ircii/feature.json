@@ -1,0 +1,28 @@
+{
+  "title": "ircII: IRC chat with TLS",
+  "version": 1,
+  "changes": {
+    "1": "New in patcher 1.6: ircII 20260115 with the blocking-connect fix, so remote servers work."
+  },
+  "description": "ircII 20260115 (github.com/slaapliedje/asv-ircii), the classic IRC client, with TLS through Manx's network core: irc NICK joins irc.libera.chat on port 6697 with TLS; irc NICK server:port for another server, -nossl for a plain one. It uses Manx's certificate store and random seed, so it needs Manx (added with it): manxtrust seed once before the first TLS connection, as for https in Manx. The TLS handshake takes 2 to 20 seconds on a 68030. Installed in /opt/ircii with irc on the PATH, about 4 MB; with X, the panel's Internet drawer gets an IRC button.",
+  "requires": [
+    "net",
+    "amx",
+    "optfs",
+    "manx"
+  ],
+  "host": "host.py",
+  "guest": "install.sh",
+  "options": {
+    "dist": "~/dev/asv-ircii/build/sysv4/stage/opt/ircii"
+  },
+  "advanced": [
+    "dist"
+  ],
+  "labels": {
+    "dist": "ircII's installed tree for Atari System V (asv-ircii: mkpkg.sh's stage/opt/ircii)"
+  },
+  "bundle": {
+    "dist": "ircii"
+  }
+}

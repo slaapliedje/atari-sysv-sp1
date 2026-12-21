@@ -1,0 +1,40 @@
+"""ircii: /opt/ircii from asv-ircii's build (mkpkg.sh stages it in
+build/sysv4/stage/opt/ircii), as a tar the install unpacks"""
+import io, os, shutil, tarfile, time
+
+SKIP = ("bin/ircbug",)          # needs a mail transport
+
+
+def tree(dist):
+    """(name in /opt/ircii, path) for every file; bin/irc is the program
+    itself, not the link to the versioned copy, which is left out"""
+    dist = os.path.expanduser(dist)
+    if not os.path.isfile(os.path.join(dist, "bin", "irc")):
+        raise SystemExit("ircii: no bin/irc in %s (asv-ircii: ./fetch.sh, then ./mkpkg.sh)" % dist)
+    out = []
+    for root, dirs, files in os.walk(dist):
+        dirs.sort()
+        for f in sorted(files):
+            p = os.path.join(root, f)
+            rel = os.path.relpath(p, dist).replace(os.sep, "/")
+            if rel in SKIP or (rel.startswith("bin/irc-") and os.path.islink(os.path.join(dist, "bin", "irc"))):
+                continue
+            out.append((rel, os.path.realpath(p)))
+    return out
+
+
+def run(img, work, log, dist="~/dev/asv-ircii/build/sysv4/stage/opt/ircii"):
+    pay = os.path.join(work, "payload")
+    shutil.rmtree(pay, ignore_errors=True); os.makedirs(pay)
+    files = tree(dist)
+    total = 0
+    with tarfile.open(os.path.join(pay, "ircii.tar"), "w", format=tarfile.USTAR_FORMAT) as tf:
+        for rel, p in files:
+            data = open(p, "rb").read()
+            ti = tarfile.TarInfo("ircii/" + rel)
+            ti.size = len(data); ti.mtime = int(time.time())
+            ti.mode = 0o755 if os.access(p, os.X_OK) else 0o644
+            ti.uid = ti.gid = 2; ti.uname = ti.gname = "bin"
+            tf.addfile(ti, io.BytesIO(data))
+            total += len(data)
+    log("ircii: %d files, %d KB, from %s" % (len(files), total >> 10, os.path.expanduser(dist)))
