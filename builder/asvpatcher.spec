@@ -5,7 +5,11 @@ import sys
 
 a = Analysis(
     ["frozen.py"],
-    hiddenimports=["PySide6.QtCore", "PySide6.QtGui", "PySide6.QtWidgets", "certifi"],
+    # zoneinfo + tzdata: the clock feature's named time zones (host steps are
+    # loaded at run time, so PyInstaller never sees their imports; Windows
+    # has no zone database of its own, tzdata brings one)
+    hiddenimports=["PySide6.QtCore", "PySide6.QtGui", "PySide6.QtWidgets", "certifi",
+                   "zoneinfo", "tzdata", "calendar", "datetime"],
     excludes=["tkinter", "PySide6.QtNetwork", "PySide6.QtQml", "PySide6.QtQuick",
               "PySide6.QtWebEngineCore", "PySide6.QtMultimedia", "PySide6.QtPdf",
               "PySide6.QtOpenGL", "PySide6.QtSvg", "PySide6.Qt3DCore"],
