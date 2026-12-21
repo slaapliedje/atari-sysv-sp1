@@ -1,0 +1,29 @@
+{
+  "title": "Manx web browser (manx in a terminal, xmanx on X)",
+  "version": 1,
+  "changes": {
+    "1": "New in patcher 1.5."
+  },
+  "description": "Manx (github.com/slaapliedje/manx), a web browser written for old Unix machines: manx in a terminal and over telnet or ssh, xmanx in an X window (with x11; the panel gets an Internet drawer with it). HTTPS works: a bundle of certificate authorities comes with it, and Manx builds its own copy for each user at the first https page. Installed in /opt/manx with links from /usr/bin and X's bin directory, about 2 MB. The programs are AMIX programs, so this adds amx. Manx updates itself from its menu once installed.",
+  "requires": [
+    "amx",
+    "optfs"
+  ],
+  "host": "host.py",
+  "guest": "install.sh",
+  "options": {
+    "dist": "~/dev/manx/build/rel-sysv4",
+    "cafile": ""
+  },
+  "advanced": [
+    "dist",
+    "cafile"
+  ],
+  "labels": {
+    "dist": "Folder with Manx's programs for Atari System V",
+    "cafile": "Certificate bundle (empty: the one beside the programs, or this computer's)"
+  },
+  "bundle": {
+    "dist": "bin"
+  }
+}

@@ -28,6 +28,7 @@ REL = os.path.expanduser("~/dev/asv-release")
 DROPBEAR = os.path.expanduser("~/dev/asv/dropbear")
 GAMES = os.path.expanduser("~/dev/asv-games")
 GAMES_DIST = os.path.join(GAMES, "dist")
+MANX_DIST = os.path.expanduser("~/dev/manx/build/rel-sysv4")
 VANILLA = os.path.expanduser("~/dev/asv/dl/vanilla-2026-12/asv-vanilla-runtime.img")
 
 # sp1 files the host steps read while building (with a bundle)
@@ -185,6 +186,12 @@ def main():
     for opt in gm.SETS.values():
         for start, name in opt:
             shutil.copy(gm.newest(GAMES_DIST, start), os.path.join(B, "games", "pkgs"))
+    # manx: its programs for Atari System V and a CA bundle beside them
+    mx = feature_module("manx")
+    os.makedirs(os.path.join(B, "manx", "bin"))
+    for f, src in mx.files(MANX_DIST):
+        shutil.copy(src, os.path.join(B, "manx", "bin", f))
+    shutil.copy(mx.find_ca(MANX_DIST), os.path.join(B, "manx", "bin", mx.CA))
     # ssh: Dropbear's build
     os.makedirs(os.path.join(B, "ssh"))
     for p in feature_module("ssh").PROGS:
