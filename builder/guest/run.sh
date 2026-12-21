@@ -32,6 +32,14 @@ EOT
 chmod 644 /etc/opt/sp1/profile
 grep '/etc/opt/sp1/profile' /etc/profile > /dev/null ||
 	echo '[ -r /etc/opt/sp1/profile ] && . /etc/opt/sp1/profile' >> /etc/profile
+# a .profile that sets PATH outright (root's on some stock images, and
+# the one new accounts are given) undoes that: there the line goes last
+for p in /.profile /root/.profile /etc/skel/.profile
+do	[ -f $p ] || continue
+	grep '^PATH=/' $p > /dev/null || continue
+	grep '/etc/opt/sp1/profile' $p > /dev/null ||
+		echo '[ -r /etc/opt/sp1/profile ] && . /etc/opt/sp1/profile' >> $p
+done
 # a step's start and end: into the log (stdout), onto the console so
 # Hatari's window is not silent for minutes, and the log so far to the PC
 # now and not only at the next reboot, so the patcher can show progress
