@@ -102,6 +102,29 @@ Limits:
 - **Running programs from it, and mmap.** Files can be read but not
   mapped, so `exec` of a file on it fails. Copy the program off first.
 
+## Checking and repairing: fsck
+
+    fsck -F pcfs /dev/dsk/c1d0sf          look only (the default, also -n)
+    fsck -F pcfs -y /dev/dsk/c1d0sf       repair
+    fsck -F pcfs -y /dev/dsk/usb0         a USB stick
+    fsck -F pcfs -o part=2 /dev/dsk/c1d0sf
+
+It finds the partition as `mount` does and checks that the FAT copies
+agree, that every file's and folder's chain is whole and ends where its
+size says, that no cluster is in two chains or in none, that "." and ".."
+are right, and (FAT16/32) the cleanly-unmounted mark and FAT32's free
+count. `-y` mends what it finds: a chain is ended where it goes wrong or
+where its file ends, the later of two files sharing clusters loses them
+(emptied, or shortened), lost clusters are freed, the copies are made
+the same as the first and the mark is set clean. It will not repair a
+mounted volume. Exit status: 0 clean, 1 repaired, 4 problems left (-n),
+8 could not check.
+
+A USB stick is read through the USB driver directly; a SCSI disk through
+its raw device, where ASV cannot seek past 2 GB, so a FAT partition that
+ends beyond 2 GB on a SCSI disk cannot be checked yet. `fsck.c` also
+builds on the PC (`cc -o fsck fsck.c`) for disk image files.
+
 ## Build and install
 
 On the PC:
