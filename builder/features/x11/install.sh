@@ -75,6 +75,10 @@ cp /tmp/inittab.new /etc/inittab && chmod 644 /etc/inittab && rm -f /tmp/inittab
 [ -d /etc/sp1 ] || mkdir /etc/sp1
 cat > /etc/init.d/atw <<'EOT'
 #!/sbin/sh
+# rc2 runs every S script again at each change between run levels 2, 3
+# and 4 (init 3, init 4).  From /etc/rc2.d this one acts only at boot
+# (the state before, last in "who -r", is S or 1); by hand it always runs.
+case "$0" in */rc2.d/*) case "`/sbin/who -r`" in *S|*1|*"S "|*"1 ") ;; *) exit 0 ;; esac ;; esac
 # /etc/init.d/atw - is the ATW800/2 there? (asvbuild x11). The tlk module
 # loads only where the card's CPLD answers; /etc/sp1/atw800 is read by
 # /usr/local/lib/sp1/xdm and console when init starts them. Without it, is

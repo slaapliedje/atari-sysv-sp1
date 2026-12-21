@@ -1,4 +1,8 @@
 #!/sbin/sh
+# rc2 runs every S script again at each change between run levels 2, 3
+# and 4 (init 3, init 4).  From /etc/rc2.d this one acts only at boot
+# (the state before, last in "who -r", is S or 1); by hand it always runs.
+case "$0" in */rc2.d/*) case "`/sbin/who -r`" in *S|*1|*"S "|*"1 ") ;; *) exit 0 ;; esac ;; esac
 # datadisk: the data disk's filesystems (/etc/datadisk.conf: device, raw
 # device, mount point), mounted if the disk is there.  (asvbuild's
 # datadisk option)
@@ -20,6 +24,8 @@ start)
 		# no disk: say nothing (a second try: the first may be the unit attention)
 		prtvtoc $rdev < /dev/null > /dev/null 2>&1 ||
 		    prtvtoc $rdev < /dev/null > /dev/null 2>&1 || continue
+		# already mounted: nothing to do, and never an fsck of it
+		mount < /dev/null | grep "^$mp on " > /dev/null 2>&1 && continue
 		mount -F ufs $dev $mp < /dev/null > /dev/null 2>&1 && continue
 		if fsck -F ufs -m $rdev < /dev/null > /dev/null 2>&1; then
 			:		# clean: the mount is tried again below

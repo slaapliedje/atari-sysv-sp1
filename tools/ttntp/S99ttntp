@@ -1,4 +1,8 @@
 #!/sbin/sh
+# rc2 runs every S script again at each change between run levels 2, 3
+# and 4 (init 3, init 4).  From /etc/rc2.d this one acts only at boot
+# (the state before, last in "who -r", is S or 1); by hand it always runs.
+case "$0" in */rc2.d/*) case "`/sbin/who -r`" in *S|*1|*"S "|*"1 ") ;; *) exit 0 ;; esac ;; esac
 # /etc/rc2.d/S99ttntp - set the clock from the network at boot (sp1
 # tools/ttntp). The route to the time servers is the one in
 # /etc/defaultrouter, if the system has no default route of its own; the
