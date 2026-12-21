@@ -33,7 +33,7 @@ probe() {	# the card's registers as they are now (read only)
 }
 
 look() {
-	sec "novareport 5, `date`"
+	sec "novareport 8, `date`"
 	uname -a
 	sec "the image"
 	for f in /etc/asvbuild /etc/asvfeatures
@@ -102,6 +102,10 @@ try() {
 	try1 A -mode 640x480
 	try1 B -mode 800x600
 	try1 C -mode 1024x768
+	# the two changes of round 7, one at a time, to tell which one counts
+	try1 D -mode 1024x768 -leave 4
+	try1 E -mode 1024x768 -leave 8
+	try1 F -mode 1024x768 -leave 3
 	if [ "$lvl" = 4 ]; then
 		echo "starting the X login again (init 4)"
 		init 4
@@ -121,7 +125,7 @@ if [ "$1" = install ]; then
 fi
 look > $O 2>&1
 if [ "$1" = try ]; then
-	echo "Four steps of about 40 seconds each (A to D). For each, note what"
+	echo "Six steps of about 40 seconds each (A to F). For each, note what"
 	echo "the monitor shows: nothing, 'out of range', a rolling or torn picture,"
 	echo "white then grey, or anything else."
 	try >> $O 2>&1

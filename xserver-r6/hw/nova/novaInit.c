@@ -22,6 +22,7 @@
 #include <sys/mman.h>
 #include <sys/wait.h>
 #include <sys/resource.h>
+#include <sys/time.h>
 
 #include "atw.h"
 #include "servermd.h"
@@ -48,6 +49,12 @@ static unsigned char *novaShadowFb;	/* what cfb draws */
 static unsigned char *novaSent;		/* what the card holds */
 static int	novaPage = -1;		/* the 32 KB page at A0000 */
 static int	novaCopyWidth = 4;	/* -copy8 / -copy16 */
+/* -leave N, bits: what is left as it was before round 7, to tell the
+ * changes apart: 1 the FIFO mark at 0, 2 border and cursor as found,
+ * 4 memory size 1 MB and the DAC's set-up 0x68, 8 memory clock 40 MHz,
+ * 16 row pitch = width, 32 BUS_CNTL / GEN_TEST_CNTL after the mode */
+static int novaLeave = 0;
+static int novaPitch;			/* bytes from one row to the next on the card */
 static int	novaDac;
 static int	novaDebug;		/* NOVA_DEBUG set: log every flush */
 static ColormapPtr novaInstalledMap;
@@ -202,6 +209,96 @@ novaClockWord(loc, khz)
 #define NOVA_VCLK	4		/* the pixel clock location used */
 #define NOVA_MCLK40	0xE004CUL	/* MCLK3 = 40 MHz (EmuTOS) */
 
+/*
+ * What the card really does: CRTC_VLINE_CRNT_VLINE's upper half is the
+ * line being drawn, so the frames in a stretch of time can be counted
+ * and, with the totals just set, the pixel clock worked out.  Frames a
+ * thousand seconds, or 0 when the line counter does not move.
+ */
+#define M64_CRTC_CRNT_VLINE	0x12EE
+
+static int
+novaVline()
+{
+    int h, l;
+
+    do {
+	h = REG(M64_CRTC_CRNT_VLINE + 1) & 7;
+	l = REG(M64_CRTC_CRNT_VLINE);
+    } while (h != (REG(M64_CRTC_CRNT_VLINE + 1) & 7));
+    return h << 8 | l;
+}
+
+static long
+novaFrameRate(ms)
+    int ms;
+{
+    struct timeval t0, t, tf, tl;
+    int n = 0, prev, cur;
+    long us;
+
+    gettimeofday(&t0, (struct timezone *)0);
+    tf = tl = t0;
+    prev = novaVline();
+    for (;;) {
+	cur = novaVline();
+	gettimeofday(&t, (struct timezone *)0);
+	if (cur < prev) {
+	    if (n == 0)
+		tf = t;
+	    tl = t;
+	    n++;
+	}
+	prev = cur;
+	us = (t.tv_sec - t0.tv_sec) * 1000000L + (t.tv_usec - t0.tv_usec);
+	if (us < 0 || us > ms * 1000L)
+	    break;
+    }
+    us = (tl.tv_sec - tf.tv_sec) * 1000000L + (tl.tv_usec - tf.tv_usec);
+    if (n < 4 || us <= 0)
+	return 0;
+    return (long)((double)(n - 1) * 1e9 / (double)us);
+}
+
+/* the pixel clock in kHz that gives mhz frames a thousand seconds */
+static long
+novaRateKhz(m, mhz)
+    struct novaMode *m;
+    long mhz;
+{
+    double px = (double)(m->w + m->hfp + m->hsy + m->hbp) *
+		(double)(m->h + m->vfp + m->vsy + m->vbp);
+
+    return (long)(px * (double)mhz / 1e6 + 0.5);
+}
+
+/*
+ * After the mode is set: is the pixel clock the one asked for?  If not,
+ * the other ways of setting it are tried, then every clock the chip
+ * holds, and the nearest is taken.  All of it goes to the log.
+ */
+static void
+novaClockCheck(m)
+    struct novaMode *m;
+{
+    long hz = 0, h;
+    int i;
+
+    /* Counting frames from a user process misses some when the process
+     * is not running, so a reading is low or right, never high: the
+     * highest of three is reported.  Nothing is changed on it (round 6
+     * did, on a reading 5% low, and chose a wrong clock). */
+    for (i = 0; i < 3; i++)
+	if ((h = novaFrameRate(400)) > hz)
+	    hz = h;
+    if (!hz) {
+	ErrorF("nova: the line counter does not move: the frame rate cannot be measured\n");
+	return;
+    }
+    ErrorF("nova: measured %ld.%02ld frames a second: a pixel clock of %ld kHz or more (%d wanted)\n",
+	   hz / 1000, hz % 1000 / 10, novaRateKhz(m, hz), m->khz);
+}
+
 /* Map the card through /dev/mem and check it is a Mach64 GX. */
 static Bool
 novaMapCard()
@@ -355,6 +452,65 @@ novaLinearCheck(p, got)
 }
 
 /*
+ * How much video memory answers, as the card's driver finds it: with
+ * the size at "4 MB" a pattern 2 MB up must read back and must not show
+ * at 0; if not, the size goes to "2 MB".  What is found is logged.
+ */
+static void
+novaMemSize()
+{
+    int fd, st = 0, r;
+    pid_t pid;
+
+    if (novaLeave & 4)
+	return;
+    /* in a child, with a map of its own over all 4 MB of the aperture:
+     * the server's own map stays the 1 MB that is known to work */
+    pid = fork();
+    if (pid == 0) {
+	volatile unsigned char *lo, *mid, *hi;
+	unsigned char s0, s1, h0, h1, m0, m1;
+	int one, two;
+	caddr_t p;
+
+	fd = open("/dev/mem", O_RDWR);
+	if (fd < 0)
+	    _exit(64);
+	p = mmap((caddr_t)0, 0x400000, PROT_READ | PROT_WRITE, MAP_SHARED,
+		 fd, (off_t)NOVA_LIN_PHYS);
+	if (p == (caddr_t)-1)
+	    _exit(64);
+	lo = (volatile unsigned char *)p;
+	mid = lo + 0x100000L;
+	hi = lo + 0x200000L;
+	s0 = lo[0]; s1 = lo[1];
+	h0 = hi[0]; h1 = hi[1];
+	lo[0] = 0x11; lo[1] = 0x22;
+	hi[0] = 0x55; hi[1] = 0xAA;
+	two = hi[0] == 0x55 && hi[1] == 0xAA && lo[0] == 0x11 && lo[1] == 0x22;
+	hi[0] = h0; hi[1] = h1;
+	m0 = mid[0]; m1 = mid[1];
+	lo[0] = 0x11; lo[1] = 0x22;
+	mid[0] = 0x55; mid[1] = 0xAA;
+	one = mid[0] == 0x55 && mid[1] == 0xAA && lo[0] == 0x11 && lo[1] == 0x22;
+	mid[0] = m0; mid[1] = m1;
+	lo[0] = s0; lo[1] = s1;
+	_exit(16 | one | two << 1);
+    }
+    if (pid < 0 || waitpid(pid, &st, 0) != pid || !WIFEXITED(st) ||
+	!((r = WEXITSTATUS(st)) & 16)) {
+	ErrorF("nova: video memory: its size could not be tested (status %04x); MEM_CNTL reads %02x\n",
+	       st, REG(M64_MEM_CNTL));
+	return;
+    }
+    if (!(r & 2))
+	REG(M64_MEM_CNTL) = 0xF2;
+    ErrorF("nova: video memory: 1 MB up %s, 2 MB up %s; MEM_CNTL reads %02x\n",
+	   (r & 1) ? "is memory of its own" : "is not there or repeats",
+	   (r & 2) ? "is memory of its own" : "is not there or repeats", REG(M64_MEM_CNTL));
+}
+
+/*
  * Switch the linear aperture on and see whether it is there. The first
  * touch is made by a child process: an address nothing answers at ends
  * that child, not the server. Leaves novaLin set when video memory is
@@ -404,6 +560,7 @@ novaTryLinear()
     if (bad == 0) {
 	novaLin = (volatile unsigned char *)p;
 	ErrorF("nova: drawing through the linear aperture\n");
+	novaMemSize();
 	return;
     }
     munmap(p, NOVA_LIN_SIZE);
@@ -531,7 +688,7 @@ novaFlush()
 	    ;
 	for (i = a; i <= b; i++)
 	    t[i] = s[i];
-	novaCardWrite((unsigned long)y * w + a * 4, (unsigned char *)(s + a),
+	novaCardWrite((unsigned long)y * novaPitch + a * 4, (unsigned char *)(s + a),
 		      (unsigned long)(b - a + 1) * 4);
 	sent += (long)(b - a + 1) * 4;
     }
@@ -554,7 +711,12 @@ static int novaNoVga = 0;		/* -novga: leave the VGA's registers */
  * Linux's include/video/mach64.h. -gen3 N / -gen2 N to try others. */
 static int novaGen3 = 0x0B, novaGen2 = 0x00;
 static int novaOldDac = 0;
-static int novaDsra = 0x60 | 0x08;	/* accelerator pixel port, 1 MB */
+static int novaGen2Set = 0;
+/* Device Setup Register A of the 68860.  The card's own TOS driver
+ * (EMULATOR.PRG 3.03a, read as a specification) writes 0xEC whatever
+ * the memory: accelerator pixel port, the port width for more than
+ * 1 MB, bit 7 set.  0x68 was written before (1 MB, bit 7 kept). */
+static int novaDsra = 0xEC;
 static int novaDac8 = 0;		/* 8 bits a primary */
 
 static Bool
@@ -582,11 +744,41 @@ novaSetMode(m)
     REG(M64_CRTC_GEN_CNTL + 1) = 0x02;		/* 8 bpp */
     REG(M64_CRTC_GEN_CNTL + 3) = 0x00;		/* CRTC off */
     wr32(M64_GEN_TEST_CNTL, 0);
-    REG(M64_MEM_CNTL) = 0xF1;			/* 1 MB */
+    /* memory size: the card's driver sets "4 MB" and falls back to 2
+     * (novaMemSize, once the linear aperture is there); never 1 */
+    REG(M64_MEM_CNTL) = (novaLeave & 4) ? 0xF1 : 0xF3;
     REG(M64_MEM_CNTL + 1) = 0x01;
     REG(M64_MEM_CNTL + 2) = 0x00;		/* no memory kept back for the VGA
 						 * (the real card held 07 here:
 						 * a 1 MB boundary, enabled) */
+    /* The row pitch: the card's driver rounds it up to 128 pixels (896
+     * for 800x600) when the memory allows; 1 MB does for all three. */
+    novaPitch = (novaLeave & 16) ? m->w : (((m->w + 127) >> 3) & ~15) << 3;
+    /* The display FIFO's low-water mark, CRTC_GEN_CNTL bits 16-19: how
+     * empty the FIFO between the video memory and the DAC may run
+     * before it is refilled.  A PC's BIOS sets it for each mode (Linux
+     * keeps what it finds); XFree86 3.3's Mach64 server works it out
+     * for the GX as MHz / 6 at 8 bpp with 1 MB, kept within 2 and 6.
+     * It was 0 here: enough at 25 MHz, it seems, and not above. */
+    if (!novaGen2Set && !(novaLeave & 1)) {
+	novaGen2 = m->khz / 6000;
+	if (novaGen2 < 2) novaGen2 = 2;
+	if (novaGen2 > 6) novaGen2 = 6;
+    }
+    /* No PC BIOS has run on this card: the border and the hardware
+     * cursor registers hold what they woke with (all ones on the real
+     * card: a border 255 lines high in colour 255, drawn through the
+     * blanking the monitor takes its black level from). */
+    if (!(novaLeave & 2)) {
+	wr32(M64_OVR_CLR, 0);
+	wr32(M64_OVR_WID_LEFT_RIGHT, 0);
+	wr32(M64_OVR_WID_TOP_BOTTOM, 0);
+	wr32(M64_CUR_OFFSET, 0);
+	wr32(M64_CUR_HORZ_VERT_POSN, 0);
+	wr32(M64_CUR_HORZ_VERT_OFF, 0);
+    }
+    ErrorF("nova: FIFO mark %d, border %02x %02x, pitch %d, leave %d\n", novaGen2 & 15,
+	   REG(M64_OVR_WID_LEFT_RIGHT), REG(M64_OVR_WID_TOP_BOTTOM), novaPitch, novaLeave);
     REG(M64_CONFIG_CNTL) = 0x04;		/* small apertures, no linear one */
     REG(M64_CONFIG_CNTL + 1) = 0x00;
     REG(M64_DAC_CNTL) = 0x00;
@@ -600,7 +792,9 @@ novaSetMode(m)
     REG(M64_CRTC_GEN_CNTL + 2) = novaGen2;
     REG(M64_CRTC_GEN_CNTL + 3) = novaGen3;	/* accelerator mode */
     novaProgClock(clk);
-    novaProgClock(NOVA_MCLK40);
+    /* the memory clock, location 19: the card's driver runs it at
+     * 54.8 MHz for 8 bpp and up, 40 MHz (EmuTOS's value) for VGA modes */
+    novaProgClock((novaLeave & 8) ? NOVA_MCLK40 : novaClockWord(19, 54800));
     REG(M64_CLOCK_CNTL) = NOVA_VCLK;		/* CLOCK_SEL, divide by 1 */
     novaClkStrobe();
     novaClkWait();
@@ -652,7 +846,10 @@ novaSetMode(m)
 
 	REG(M64_DAC_CNTL) = 0x03;
 	t = REG(M64_DAC_REGS);
-	REG(M64_DAC_REGS) = (novaDsra & 0x7F) | (t & 0x80);
+	if (novaLeave & 4)
+	    REG(M64_DAC_REGS) = 0x68 | (t & 0x80);
+	else
+	    REG(M64_DAC_REGS) = novaDsra;
 	REG(M64_DAC_CNTL) = 0x00;
 	REG(M64_DAC_CNTL + 1) = 0x21;		/* DAC ports open, 8-bit */
 	REG(M64_DAC_CNTL + 2) = 0x05;
@@ -673,12 +870,21 @@ novaSetMode(m)
     wr32(M64_CRTC_V_TOTAL_DISP, (unsigned long)(m->h - 1) << 16 | (vt - 1));
     wr32(M64_CRTC_V_SYNC_STRT_WID, (unsigned long)(vss - 1) |
 	 (unsigned long)m->vsy << 16 | (m->vpos ? 0 : 1UL << 21));
-    wr32(M64_CRTC_OFF_PITCH, (unsigned long)(m->w / 8) << 22);
+    wr32(M64_CRTC_OFF_PITCH, (unsigned long)(novaPitch / 8) << 22);
     REG(M64_CRTC_GEN_CNTL) = 0x00;
     REG(M64_CRTC_GEN_CNTL + 1) = 0x02;		/* 8 bpp */
     REG(M64_CRTC_GEN_CNTL + 2) = novaGen2;
     REG(M64_CRTC_GEN_CNTL + 3) = novaGen3;	/* EXT_DISP_EN, CRTC_EN, VGA_LINEAR */
     novaPage = -1;
+    if (!(novaLeave & 32)) {
+	/* what the card's driver writes after each mode set */
+	REG(M64_GEN_TEST_CNTL) = 0x00;
+	REG(M64_GEN_TEST_CNTL + 1) = 0x01;
+	REG(M64_BUS_CNTL + 2) = 0xAE;
+    }
+    ErrorF("nova: CRTC_GEN_CNTL reads %02x %02x %02x %02x\n", REG(M64_CRTC_GEN_CNTL),
+	   REG(M64_CRTC_GEN_CNTL + 1), REG(M64_CRTC_GEN_CNTL + 2), REG(M64_CRTC_GEN_CNTL + 3));
+    novaClockCheck(m);
     return TRUE;
 }
 
@@ -1035,6 +1241,11 @@ ddxProcessArgument(argc, argv, i)
     }
     if (strcmp(argv[i], "-gen2") == 0 && i + 1 < argc) {
 	novaGen2 = (int)strtol(argv[i + 1], (char **)0, 0) & 0xFF;
+	novaGen2Set = 1;
+	return 2;
+    }
+    if (strcmp(argv[i], "-leave") == 0 && i + 1 < argc) {
+	novaLeave = atoi(argv[i + 1]);
 	return 2;
     }
     if (strcmp(argv[i], "-olddac") == 0) {
