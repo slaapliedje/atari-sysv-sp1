@@ -33,14 +33,14 @@ VANILLA = os.path.expanduser("~/dev/asv/dl/vanilla-2026-12/asv-vanilla-runtime.i
 
 # sp1 files the host steps read while building (with a bundle)
 SP1_FILES = ["LICENSE", "tools/ufs.py", "release/bfs.py", "release/rwhod.init", "release/xdm.sh",
-             "release/console.sh", "kernel/patch-ttram.py", "kernel/patch-tune.py", "dhcpc/dhcpc.init", "dhcpc/install.sh",
+             "release/console.sh", "kernel/patch-ttram.py", "kernel/patch-tune.py", "dhcpc/dhcpc.init", "dhcpc/install.sh", "tools/ttntp/usa.zic", "tools/ttntp/S99ttntp",
              "amix/apkg-pkgadd", "amix/apkg-pkgrm", "amix/apkg-setup.sh", "amix/amixify.c",
              "xserver-r6/jwm/system.jwmrc", "amix/amxtar.py", "amix/amixify.py"] + \
             ["xserver-r6/xdm/" + f for f in ("Xstartup", "Xservers", "xdm-config", "Xsetup_0", "Xsession", "wms",
                                               "setwm.sh", "atwkbd.sh", "system.twmrc", "Mwm.colour", "mwm.sh",
                                               "mwmcolour.sh", "mwminstall.sh")]
 BUILDER_FILES = ["asvbuild.py", "asvgui.py", "asvlib.py", "guestrun.py", "launch.py", "README.md"]
-X11_FILES = ("Xatw", "Xnova", "wmchooser", "atwconf", "ttpanel", "jwm")
+X11_FILES = ("Xatw", "Xnova", "wmchooser", "atwconf", "ttpanel", "jwm", "usbconf")
 # old test copies in the release xtrees.cpio, left out of the bundle's (the
 # tree keeps Xatw and ttpanel: install.sh checks for Xatw before it copies
 # the payload's over them)
@@ -177,6 +177,9 @@ def main():
     os.makedirs(os.path.join(B, "pcfs"))
     for f in feature_module("pcfs").FILES:
         shutil.copy(os.path.join(SP1, "driver-pcfs", f), os.path.join(B, "pcfs", f))
+    # clock: ttntp, static like rsync (sp1/tools/ttntp/README.md)
+    os.makedirs(os.path.join(B, "clock"))
+    shutil.copy(os.path.join(SP1, "tools", "ttntp", "ttntp"), os.path.join(B, "clock", "ttntp"))
     # rsync: sp1/rsync/build.sh's static program
     os.makedirs(os.path.join(B, "rsync"))
     shutil.copy(os.path.join(SP1, "rsync", "work", "rsync"), os.path.join(B, "rsync", "rsync"))

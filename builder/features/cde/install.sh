@@ -10,6 +10,12 @@ done
 # Xatw has no unix socket: AMIX clients go over TCP. dtsession is CDE's
 # session manager: it starts dtwm, ToolTalk (ttsession) and the saved
 # session's programs; if it fails to start, the session still gets dtwm
+# CDE asks for its fonts by CDE's own names (-dt-interface system-...);
+# its package carries the aliases that map them to X's 100dpi fonts, but
+# without a fonts.dir beside them the X server refuses the directory
+A=/opt/amix/dt/etc/cde/fontaliases
+[ -f $A/fonts.alias ] || { echo "cde: no $A/fonts.alias"; exit 1; }
+[ -f $A/fonts.dir ] || echo 0 > $A/fonts.dir || exit 1
 cat > /opt/sp1/lib/dtwm <<'EOT'
 #!/sbin/sh
 # CDE for sp1's xdm session (asvbuild cde)
@@ -18,6 +24,8 @@ DISPLAY=127.0.0.1:$n
 PATH=/usr/dt/bin:/opt/amix/X11R6/bin:$PATH
 NLSPATH=/opt/amix/dt/lib/nls/msg/C/%N.cat${NLSPATH:+:$NLSPATH}
 export DISPLAY PATH NLSPATH
+# CDE's font names (the server forgets them when the session ends)
+/usr/x11r6/bin/xset +fp /opt/amix/dt/etc/cde/fontaliases/ 2>/dev/null
 /usr/dt/bin/dtsession && exit 0
 exec /usr/dt/bin/dtwm
 EOT

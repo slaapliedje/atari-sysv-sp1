@@ -38,6 +38,17 @@ cp $P/ttpanel $X/bin/ttpanel && chmod 755 $X/bin/ttpanel || exit 1
 cp $P/Xsetup_0 $X/lib/X11/xdm/Xsetup_0 && chmod 775 $X/lib/X11/xdm/Xsetup_0 || exit 1
 cp $P/Xatw $X/bin/Xatw && chmod 755 $X/bin/Xatw || exit 1
 if [ -f $P/Xnova ]; then cp $P/Xnova $X/bin/Xnova && chmod 755 $X/bin/Xnova || exit 1; fi
+# usbconf: USB in a window, in the panel's System drawer
+if [ -f $P/usbconf ]; then
+	cp $P/usbconf $X/bin/usbconf && chmod 755 $X/bin/usbconf || exit 1
+	[ -d /etc/X11/ttpanel.d ] || mkdir -p /etc/X11/ttpanel.d
+	chmod 755 /etc/X11 /etc/X11/ttpanel.d
+	cat > /etc/X11/ttpanel.d/system.usb <<'EOT'
+= System : screen
+USB : joystick : usbconf
+EOT
+	chmod 644 /etc/X11/ttpanel.d/system.usb
+fi
 rm -f /usr/bin/atwkbd /usr/bin/setwm /usr/bin/mwmcolour
 cp $P/atwkbd.sh /opt/sp1/bin/atwkbd && chmod 755 /opt/sp1/bin/atwkbd || exit 1
 cp $P/Xsession $X/lib/X11/xdm/Xsession && chmod 775 $X/lib/X11/xdm/Xsession || exit 1

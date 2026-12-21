@@ -162,6 +162,14 @@ $CC -o programs/atwconf programs/atwconf.o -Lexports/lib -lX11 \
 	config/asv/asviob.o -rpath=/usr/x11r6/lib -rpath-link=exports/lib
 python3 "$HERE/../xserver/fixneeded.py" programs/atwconf > /dev/null
 
+# usbconf: USB in a window (devices, disks with Mount, joysticks live);
+# the release takes it from $REL/usbconf
+$CC -O -Iexports/include -I"$HERE/../driver-ub" -c "$HERE/xdm/usbconf.c" -o programs/usbconf.o
+$CC -o programs/usbconf programs/usbconf.o -Lexports/lib -lX11 \
+	-lsocket -lsockhost -lnsl config/asv/libcextra.o config/asv/asvcompat.o \
+	config/asv/asviob.o -rpath=/usr/x11r6/lib -rpath-link=exports/lib
+python3 "$HERE/../xserver/fixneeded.py" programs/usbconf > /dev/null
+
 # wmchooser: the window manager, picked on xdm's login screen (the release
 # takes it from $REL/wmchooser; Xatw from $REL/Xatw)
 $CC -O -Iexports/include -c "$HERE/xdm/wmchooser.c" -o programs/wmchooser.o
@@ -184,7 +192,7 @@ cp programs/xtermxf/XTerm.ad $A/XTerm
 cp programs/xtermxf/XTerm-col.ad $A/XTerm-color
 mkdir -p $D/lib/terminfo
 cp programs/xtermxf/xterm-xf86.ti $D/lib/terminfo/
-cp programs/ttpanel programs/atwconf $D/bin/
+cp programs/ttpanel programs/atwconf programs/usbconf $D/bin/
 mkdir -p $D/lib/X11/xdm $D/lib/X11/twm
 cp programs/wmchooser $D/lib/X11/xdm/
 cp "$HERE/xdm/system.twmrc" $D/lib/X11/twm/
