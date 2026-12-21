@@ -1,7 +1,9 @@
 {
   "title": "Bigger system disk: /opt on its own filesystem",
   "version": 1,
-  "changes": {"1": "First version (patcher 1.5)."},
+  "changes": {
+    "1": "First version (patcher 1.5)."
+  },
   "description": "Makes the system disk bigger and gives the new room to /opt, as a filesystem of its own. The stock disk is 1 GB with 78 MB for / and the rest for /home; System V Release 4 keeps add-on software under /opt, and on the stock disk / has no room for it. size is the room for /opt in GB: 2 makes a 3 GB disk image (ASV cannot use a filesystem bigger than 2 GB; a 3 GB image still fits an SD card formatted as FAT32). What /opt held before is moved over. Formatting takes a few minutes while the image is built.",
   "requires": [],
   "boot": "any",
@@ -11,9 +13,13 @@
     "size": "2"
   },
   "choices": {
-    "size": ["1", "2"]
+    "size": [
+      "1",
+      "2"
+    ]
   },
   "labels": {
     "size": "Room for /opt (GB)"
-  }
+  },
+  "live": false
 }

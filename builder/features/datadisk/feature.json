@@ -34,5 +34,6 @@
   "labels": {
     "size": "Size of the data disk (GB)",
     "id": "Its SCSI ID"
-  }
+  },
+  "live": false
 }

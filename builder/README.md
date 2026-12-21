@@ -53,6 +53,39 @@ The base image is left untouched; `--out` is a copy with the features
 applied. The build log and the files each feature worked on are in
 `--out`.work/.
 
+## Updating a running system
+
+`asvlive.py` (the window's "Update a running ASV..." button) adds
+features to an ASV that is already running on the network, or updates
+the ones it has, without building a new image:
+
+    python3 asvlive.py --host tt --list
+    python3 asvlive.py --host tt --features clock,rsync --reboot
+
+It logs in as root by telnet (root's password from `--password`,
+`--ask-password` or `$ASV_LIVE_PASSWORD`), reads the system's record of
+what the patcher installed (`/etc/opt/sp1/features`), and lists each
+feature's installed and available version with the changes in between
+(feature.json's `changes`). For the features picked, and what they need
+that is missing or older, it runs the host steps here (a file they read
+from the system is fetched), sends the same payload a build would use by
+FTP, and runs `guest/run.sh` there with `LIVE=1`, in the background, its
+log in `/var/opt/sp1/update/log`. In that mode a reboot a feature asks for
+is left to asvlive: with `--reboot` it reboots the system, waits for it
+and carries on; without, it says so. `cp` in the install scripts then
+replaces a program file instead of writing into it, so a running copy
+is not disturbed. Features with `"live_stop_x": true` (x11, motif, cde)
+are installed with X stopped (`init 3`, then `init 4`).
+
+What cannot come this way is marked `"live": false` in its feature.json:
+the features that change the disk itself (optfs, datadisk, bootmenu)
+or patch the kernel files from the host (kernel-ttram, tuning).
+
+FTP is tried in passive mode, then active; where it cannot log in (ASV's
+ftpd refuses an empty password, which a stock system's root has) or get
+a data connection, the files go through the telnet session uuencoded,
+about four times slower. Telnet and FTP send the password in the clear.
+
 ## Base images
 
 Any ASV image whose root is UFS and whose /stand is BFS: tenox's vanilla

@@ -5,7 +5,8 @@
     python3 asvgui.py
 
 Pick a base image and where the new one goes, tick the features, set
-their options, press Build. Features another one needs are ticked for
+their options, press Build. "Update a running ASV..." adds features to a
+system already running on the network instead (asvlive.py). Features another one needs are ticked for
 you. The build itself is asvbuild.py, run as a separate process; the
 window shows its log and the command line it ran, which can be pasted
 into a terminal to build the same image again.
@@ -15,7 +16,7 @@ from math import gcd
 
 from PySide6.QtCore import QProcess, QProcessEnvironment, QSettings, QStandardPaths, Qt, QTimer
 from PySide6.QtGui import QFont, QTextCursor
-from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFileDialog, QFormLayout,
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout,
                                QGroupBox, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                                QListWidgetItem, QMainWindow, QMessageBox, QPlainTextEdit, QProgressBar,
                                QPushButton, QSplitter, QTextBrowser, QVBoxLayout, QWidget)
@@ -207,6 +208,11 @@ class Patcher(QMainWindow):
         bl = QHBoxLayout()
         self.status = QLabel("")
         bl.addWidget(self.status, 1)
+        live = QPushButton("Update a running ASV...")
+        live.setToolTip("Add features to an ASV already running on your network, or update them, "
+                        "without building a new image")
+        live.clicked.connect(self.open_live)
+        bl.addWidget(live)
         self.build_btn = QPushButton("Build"); self.build_btn.clicked.connect(self.build)
         self.stop_btn = QPushButton("Stop"); self.stop_btn.clicked.connect(self.stop); self.stop_btn.setEnabled(False)
         bl.addWidget(self.build_btn); bl.addWidget(self.stop_btn)
@@ -563,6 +569,229 @@ class Patcher(QMainWindow):
             self.end_build()
         self.save()
         ev.accept()
+
+    def open_live(self):
+        LiveDialog(self).exec()
+
+    def live_sets(self, order):
+        """--set arguments for these features: the options set in this window"""
+        a = []
+        for n in order:
+            for k, default in self.features[n].get("options", {}).items():
+                if k in self.secrets[n]:
+                    continue
+                if self.values[n][k] != str(default):
+                    a += ["--set", "%s.%s=%s" % (n, k, self.values[n][k])]
+        return a
+
+
+class LiveDialog(QDialog):
+    """add or update features on a running ASV (asvlive.py)"""
+
+    def __init__(self, main):
+        super().__init__(main)
+        self.main = main
+        self.setWindowTitle("Update a running Atari System V")
+        self.resize(900, 720)
+        self.proc = None; self.info = None; self.mode = None; self.out = ""; self.after_install = False
+        top = QVBoxLayout(self)
+        intro = QLabel("Add features to an ASV that is already running on your network, or bring "
+                       "installed ones up to date, without building a new image. The patcher logs in "
+                       "as root (telnet and FTP, as every ASV has them). Use this on your own network: "
+                       "both send the password unencrypted.")
+        intro.setWordWrap(True); top.addWidget(intro)
+        form = QFormLayout()
+        self.host = QLineEdit(main.settings.value("live_host", "") or "")
+        self.host.setPlaceholderText("its name or IP address, e.g. 192.168.1.50")
+        form.addRow("ASV system:", self.host)
+        self.pw = QLineEdit(); self.pw.setEchoMode(QLineEdit.Password)
+        self.pw.setPlaceholderText("root's password (empty if root has none); not saved")
+        form.addRow("Root password:", self.pw)
+        top.addLayout(form)
+        cl = QHBoxLayout()
+        self.connect_btn = QPushButton("Connect"); self.connect_btn.clicked.connect(self.connect_to)
+        self.sysinfo = QLabel("")
+        cl.addWidget(self.connect_btn); cl.addWidget(self.sysinfo, 1)
+        top.addLayout(cl)
+        split = QSplitter(Qt.Horizontal)
+        self.list = QListWidget(); self.list.setMinimumWidth(380)
+        self.list.currentItemChanged.connect(lambda cur, prev: self.show_feature(cur))
+        self.list.itemChanged.connect(lambda it: self.update_buttons())
+        split.addWidget(self.list)
+        self.desc = QTextBrowser(); split.addWidget(self.desc)
+        split.setStretchFactor(1, 1)
+        top.addWidget(split, 3)
+        bl = QHBoxLayout()
+        self.reboot = QCheckBox("Reboot the system when a feature needs it, and carry on")
+        self.reboot.setChecked(True)
+        self.status = QLabel("")
+        bl.addWidget(self.reboot); bl.addWidget(self.status, 1)
+        self.go = QPushButton("Install / update"); self.go.clicked.connect(self.install); self.go.setEnabled(False)
+        self.stop_btn = QPushButton("Stop"); self.stop_btn.clicked.connect(self.stop); self.stop_btn.setEnabled(False)
+        bl.addWidget(self.go); bl.addWidget(self.stop_btn)
+        top.addLayout(bl)
+        self.log = QPlainTextEdit(); self.log.setReadOnly(True)
+        self.log.setFont(QFont("monospace")); self.log.setMaximumBlockCount(20000)
+        top.addWidget(self.log, 2)
+
+    def base_args(self):
+        return [os.path.join(HERE, "asvlive.py"), "--host", self.host.text().strip()]
+
+    def run(self, args, mode):
+        self.mode = mode; self.out = ""
+        self.proc = QProcess(self)
+        self.proc.setProcessChannelMode(QProcess.MergedChannels)
+        self.proc.readyReadStandardOutput.connect(self.read_output)
+        self.proc.finished.connect(self.on_finished)
+        env = QProcessEnvironment.systemEnvironment()
+        env.remove("ASV_LIVE_PASSWORD")
+        if self.pw.text():
+            env.insert("ASV_LIVE_PASSWORD", self.pw.text())     # not on the command line
+        for n, opts in self.main.secrets.items():
+            for k, v in opts.items():
+                ev = "ASV_SECRET_%s_%s" % (n.replace("-", "_").upper(), k.upper())
+                env.remove(ev)
+                if v:
+                    env.insert(ev, v)
+        self.proc.setProcessEnvironment(env)
+        self.proc.start(sys.executable, ["-u"] + args)
+        self.connect_btn.setEnabled(False); self.go.setEnabled(False); self.stop_btn.setEnabled(True)
+
+    def read_output(self):
+        text = bytes(self.proc.readAllStandardOutput()).decode("utf-8", "replace")
+        self.out += text
+        if self.mode == "install":
+            self.log.moveCursor(QTextCursor.End); self.log.insertPlainText(text); self.log.moveCursor(QTextCursor.End)
+            for line in text.splitlines():
+                if line.startswith("== feature ") and not line.endswith("done"):
+                    self.status.setText("Installing " + line[11:].strip())
+                elif "rebooting" in line or "waiting for" in line:
+                    self.status.setText("The system is rebooting (a few minutes)")
+                elif "sending the payload" in line:
+                    self.status.setText("Sending the files")
+
+    def connect_to(self, after_install=False):
+        if not self.host.text().strip():
+            QMessageBox.warning(self, "No system", "Give the ASV system's name or address."); return
+        self.main.settings.setValue("live_host", self.host.text().strip())
+        self.list.clear(); self.desc.clear()
+        self.after_install = after_install
+        if not after_install:
+            self.log.clear()
+        self.status.setText("Done; reading the system's list again" if after_install else "Connecting...")
+        self.run(self.base_args() + ["--list", "--json"], "list")
+
+    def on_finished(self, code, status):
+        self.connect_btn.setEnabled(True); self.stop_btn.setEnabled(False)
+        mode, self.proc = self.mode, None
+        if mode == "list":
+            i = self.out.find("\n{")
+            if code != 0 or i < 0:
+                self.status.setText("Could not connect")
+                self.log.appendPlainText(self.out)
+                self.update_buttons()
+                return
+            import json
+            self.info = json.loads(self.out[i + 1:])
+            self.sysinfo.setText(self.info["system"])
+            self.fill()
+            self.status.setText("Done: the list shows the system as it is now." if self.after_install
+                                else "Connected. Tick what to add or update.")
+        else:
+            ok = code == 0 and status == QProcess.NormalExit
+            self.status.setText("Done." if ok else "Stopped (exit %d): see the log" % code)
+            if ok:
+                self.connect_to(after_install=True)     # the list as it is now
+                return
+        self.update_buttons()
+
+    def fill(self):
+        self.list.blockSignals(True)
+        for r in self.info["features"]:
+            n = r["name"]; f = self.main.features[n]
+            inst, avail = r["installed"], r["available"]
+            if inst is None:
+                state = "not installed"
+            elif inst < avail:
+                state = "version %d, update to %d" % (inst, avail)
+            else:
+                state = "version %d, up to date" % inst
+            it = QListWidgetItem("%s  (%s)" % (f["title"], state))
+            it.setData(Qt.UserRole, n)
+            if r["live"]:
+                it.setFlags(it.flags() | Qt.ItemIsUserCheckable)
+                it.setCheckState(Qt.Checked if inst is not None and inst < avail else Qt.Unchecked)
+            else:
+                it.setForeground(Qt.darkGray)
+                it.setToolTip("Only with a new image: it changes the disk itself")
+            self.list.addItem(it)
+        self.list.blockSignals(False)
+        self.list.setCurrentRow(0)
+
+    def show_feature(self, it):
+        if it is None or not self.info:
+            return
+        n = it.data(Qt.UserRole); f = self.main.features[n]
+        r = next(x for x in self.info["features"] if x["name"] == n)
+        html = "<h3>%s</h3><p>%s</p>" % (f["title"], f["description"])
+        if r["installed"] is not None:
+            html += "<p>Installed: version %d. Available: version %d.</p>" % (r["installed"], r["available"])
+        if r["changes"]:
+            html += "<p><b>New since the installed version:</b></p><ul>%s</ul>" % "".join(
+                "<li>%d: %s</li>" % (c["version"], c["text"]) for c in r["changes"])
+        if not r["live"]:
+            html += "<p><i>This one changes the disk itself (its slices, boot sectors or kernel files), " \
+                    "so it comes only with a new image.</i></p>"
+        req = [x for x in f.get("requires", []) if not next(
+            y for y in self.info["features"] if y["name"] == x)["installed"]]
+        if req:
+            html += "<p><i>Also installs what it needs: %s</i></p>" % ", ".join(
+                self.main.features[x]["title"] for x in req)
+        if f.get("options"):
+            html += "<p><small>Its options are the ones set in the main window.</small></p>"
+        self.desc.setHtml(html)
+
+    def picked(self):
+        return [self.list.item(i).data(Qt.UserRole) for i in range(self.list.count())
+                if self.list.item(i).checkState() == Qt.Checked]
+
+    def update_buttons(self):
+        self.go.setEnabled(self.proc is None and bool(self.info) and bool(self.picked()))
+
+    def install(self):
+        p = self.picked()
+        if not p:
+            return
+        if QMessageBox.question(self, "Install?", "Install or update on %s:\n\n%s\n\nUsers logged in to it "
+                                "may be interrupted%s." % (self.host.text(), "\n".join(
+                                    self.main.features[n]["title"] for n in p),
+                                    ", and it may reboot" if self.reboot.isChecked() else "")) != QMessageBox.Yes:
+            return
+        import asvbuild
+        order = asvbuild.resolve(self.main.features, p)
+        args = self.base_args() + ["--features", ",".join(p)] + self.main.live_sets(order)
+        if self.reboot.isChecked():
+            args.append("--reboot")
+        self.log.clear()
+        self.status.setText("Preparing")
+        self.run(args, "install")
+
+    def stop(self):
+        if self.proc and QMessageBox.question(
+                self, "Stop?", "Stop? A feature half installed on the system may need installing again.") == QMessageBox.Yes:
+            if sys.platform == "win32":
+                subprocess.run(["taskkill", "/PID", str(self.proc.processId()), "/T", "/F"],
+                               capture_output=True, creationflags=0x08000000)
+            else:
+                self.proc.terminate()
+            self.proc.waitForFinished(5000)
+
+    def reject(self):
+        if self.proc:
+            if QMessageBox.question(self, "Close?", "Something is running. Stop it and close?") != QMessageBox.Yes:
+                return
+            self.proc.kill(); self.proc.waitForFinished(5000)
+        super().reject()
 
 
 def main():

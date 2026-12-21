@@ -1,0 +1,316 @@
+#!/usr/bin/env python3
+"""asvlive.py - add or update the patcher's features on a running Atari
+System V over the network, without building a new image.
+
+    asvlive.py --host TT [--password PW] --list [--json]
+    asvlive.py --host TT [--password PW] --features clock,rsync [--set clock.zone=auto]
+               [--reboot]
+
+It logs in as root by telnet, reads the system's record of what the
+patcher installed (/etc/opt/sp1/features), runs the features' host steps
+here (anything they read from the system is fetched by FTP), sends the
+same payload a build would put on its payload disk, and runs the same
+in-ASV runner there in its live mode, in the background, with its log in
+/var/opt/sp1/update/log. A feature that asks for a reboot before the next
+one stops the run: with --reboot the system is rebooted, waited for, and
+the run picks up where it stopped; without it you reboot and run this
+again. Features that change the disk itself (its slices, the boot
+sectors, the kernel files) are marked "live": false and can only come
+with a new image.
+
+The root password comes from --password or $ASV_LIVE_PASSWORD; with
+neither, an empty one is tried. Telnet and FTP send it in the clear: use
+this on your own network.
+"""
+import argparse, getpass, json, os, re, shutil, signal, sys, tempfile, time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import asvbuild, asvremote, guestrun          # noqa: E402
+
+UPD = "/var/opt/sp1/update"
+REL = UPD + "/rel"
+
+
+class LiveFS:
+    """the part of asvlib's image a host step may use on a live system:
+    reading files, by FTP"""
+
+    def __init__(self, ftp, top):
+        self.ftp, self.top = ftp, top
+
+    def read(self, name):
+        p = name if name.startswith("/") else self.top.rstrip("/") + "/" + name
+        return self.ftp.get(p)
+
+    def write(self, name, data):
+        raise SystemExit("a host step tried to write %s on the live system; this feature "
+                         "should be marked \"live\": false" % name)
+
+
+class LiveImage:
+    def __init__(self, ftp):
+        self.root = LiveFS(ftp, "/")
+        self.stand = LiveFS(ftp, "/stand")
+        self.path = None
+
+    def describe(self):
+        return "a running system"
+
+
+def installed(tn):
+    """{name: version} from the system's record, and the record's lines"""
+    rc, out = tn.run("cat /etc/opt/sp1/features 2>/dev/null || cat /etc/asvfeatures 2>/dev/null")
+    have = {}
+    lines = []
+    for l in out.splitlines():
+        if not l.strip() or l.startswith("#"):
+            continue
+        f = l.split()
+        if len(f) >= 2 and re.match(r"^[a-z0-9-]+$", f[0]):
+            try:
+                have[f[0]] = int(f[1])
+            except ValueError:
+                have[f[0]] = 0
+            lines.append(l.strip())
+    return have, lines
+
+
+def changes_since(f, ver):
+    ch = f.get("changes", {})
+    return [(int(k), v) for k, v in sorted(ch.items(), key=lambda kv: int(kv[0])) if int(k) > ver]
+
+
+def plan(features, have, picked):
+    """the features to run, in order: the picked ones, and what they need
+    that the system does not have or has an older version of"""
+    order = asvbuild.resolve(features, picked)
+    out = []
+    for n in order:
+        v = features[n].get("version", 1)
+        if n in picked or have.get(n, 0) < v:
+            out.append(n)
+    blocked = [n for n in out if features[n].get("live") is False]
+    return out, blocked
+
+
+def main():
+    signal.signal(signal.SIGTERM, lambda *a: sys.exit("stopped"))
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--host", required=True, help="the running ASV's name or address")
+    ap.add_argument("--port", type=int, default=23, help="its telnet port")
+    ap.add_argument("--ftp-port", type=int, default=21, help="its FTP port")
+    ap.add_argument("--password", help="root's password (or $ASV_LIVE_PASSWORD)")
+    ap.add_argument("--ask-password", action="store_true", help="ask for root's password")
+    ap.add_argument("--list", action="store_true", help="what is installed and what is newer")
+    ap.add_argument("--json", action="store_true", help="with --list: as JSON")
+    ap.add_argument("--features", default="", help="features to add or update")
+    ap.add_argument("--set", action="append", default=[], metavar="FEATURE.OPTION=VALUE")
+    ap.add_argument("--reboot", action="store_true",
+                    help="reboot the system when a feature needs it, and carry on")
+    ap.add_argument("--work", help="scratch directory (default: a temporary one)")
+    ap.add_argument("--deadline", type=int, default=3600, help="seconds for the in-ASV steps")
+    a = ap.parse_args()
+    if re.match(r"^[^:\[\]]+:\d+$", a.host):        # NAME:PORT, the telnet port
+        a.host, port = a.host.rsplit(":", 1); a.port = int(port)
+    pw = a.password if a.password is not None else os.environ.get("ASV_LIVE_PASSWORD", "")
+    if a.ask_password:
+        pw = getpass.getpass("root's password on %s: " % a.host)
+
+    def log(*m):
+        print(time.strftime("%H:%M:%S ") + " ".join(str(x) for x in m)); sys.stdout.flush()
+
+    features = asvbuild.load_features()
+    log("connecting to", a.host)
+    try:
+        tn = asvremote.Telnet(a.host, a.port, "root", pw, log=log)
+    except (OSError, asvremote.LoginError) as e:
+        sys.exit("could not log in to %s: %s" % (a.host, e))
+    rc, un = tn.run("uname -a")
+    if "UNIX_System_V" not in un and "4.0" not in un:
+        sys.exit("%s does not look like Atari System V: %s" % (a.host, un.strip()))
+    have, lines = installed(tn)
+    if a.list:
+        rows = []
+        for n, f in features.items():
+            v = f.get("version", 1)
+            rows.append({"name": n, "title": f["title"], "available": v, "installed": have.get(n),
+                         "live": f.get("live", True) is not False,
+                         "changes": [{"version": k, "text": t} for k, t in changes_since(f, have.get(n, 0))]
+                         if n in have else []})
+        if a.json:
+            print(json.dumps({"host": a.host, "system": un.strip(), "features": rows}, indent=1))
+        else:
+            print("%s: %s" % (a.host, un.strip()))
+            for r in rows:
+                state = ("version %d" % r["installed"]) if r["installed"] is not None else "not installed"
+                newer = r["installed"] is not None and r["installed"] < r["available"]
+                mark = "  NEWER: %d" % r["available"] if newer else ""
+                only = "" if r["live"] else "  (new image only)"
+                print("  %-13s %-14s%s%s" % (r["name"], state, mark, only))
+                for c in r["changes"]:
+                    print("      %d: %s" % (c["version"], c["text"]))
+        tn.close()
+        return
+    picked = [n for n in a.features.split(",") if n]
+    if not picked:
+        sys.exit("give --features (or --list)")
+    for n in picked:
+        if n not in features:
+            sys.exit("no such feature: %s" % n)
+    order, blocked = plan(features, have, picked)
+    if blocked:
+        sys.exit("these can only come with a new image, not on a running system: %s"
+                 % ", ".join(blocked))
+    log("installed:", ", ".join("%s %d" % kv for kv in sorted(have.items())) or "(no record)")
+    log("to run:", ", ".join("%s %s->%d" % (n, have.get(n, "-"), features[n].get("version", 1))
+                             for n in order))
+    opts = {}
+    for s in a.set:
+        k, v = s.split("=", 1)
+        feat, opt = k.split(".", 1)
+        opts.setdefault(feat, {})[opt] = v
+    for n in order:
+        for k in features[n].get("secret", []):
+            ev = asvbuild.secret_env(n, k)
+            if os.environ.get(ev) and k not in opts.get(n, {}):
+                opts.setdefault(n, {})[k] = os.environ[ev]
+    work = a.work or tempfile.mkdtemp(prefix="asv-live-")
+    os.makedirs(work, exist_ok=True)
+    ftp = asvremote.Ftp(a.host, a.ftp_port, "root", pw, log=log, telnet=tn)
+    try:
+        img = LiveImage(ftp)
+        for n in order:
+            f = features[n]
+            if not f.get("host"):
+                continue
+            log("== %s: host step" % n)
+            import importlib.util
+            spec = importlib.util.spec_from_file_location("feat_" + n.replace("-", "_"),
+                                                          os.path.join(f["dir"], f["host"]))
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            o = dict(f.get("options", {})); o.update(opts.get(n, {}))
+            fw = os.path.join(work, n); os.makedirs(fw, exist_ok=True)
+            r = mod.run(img, fw, log, **o)
+            if isinstance(r, dict) and (r.get("guest_disks") or r.get("outputs")):
+                sys.exit("%s's host step makes disks; it cannot run on a live system" % n)
+        open(os.path.join(work, "S75rpc.orig"), "wb").close()
+        release = "source"
+        if asvbuild.bundle_dir():
+            m = json.load(open(os.path.join(asvbuild.bundle_dir(), "MANIFEST.json")))
+            release = re.sub(r"[^A-Za-z0-9._-]", "_", m.get("name", "bundle"))
+        tar = os.path.join(work, "payload.tar")
+        guestrun.payload_tar(tar, features, order, work, release)
+        size = os.path.getsize(tar)
+        tn.run("mkdir -p %s" % UPD)
+        rc, out2 = tn.run("df -k /var/opt 2>/dev/null")
+        log("payload %d KB" % (size >> 10))
+        if rc == 0:
+            m = re.findall(r"\s(\d+)\s+(\d+)\s+(\d+)\s+\d+%", out2)
+            if m and int(m[-1][2]) * 1024 < size * 3:
+                sys.exit("not enough room under /var/opt: %s KB free, about %d KB needed"
+                         % (m[-1][2], size * 3 >> 10))
+        tn.run("rm -rf %s/rel %s/payload.tar" % (UPD, UPD))
+        log("sending the payload by FTP")
+        t0 = time.time()
+        ftp.put(tar, UPD + "/payload.tar")
+        log("sent in %d s" % (time.time() - t0))
+        rc, out = tn.run("ls -l %s/payload.tar" % UPD)
+        if str(size) not in out:
+            sys.exit("the payload did not arrive whole: %s" % out.strip())
+        rc, out = tn.run("cd %s && tar xf payload.tar && rm payload.tar && ls rel" % UPD, timeout=600)
+        if rc:
+            sys.exit("unpacking the payload failed: %s" % out.strip())
+        stop_x = any(features[n].get("live_stop_x") for n in order)
+        level = None
+        if stop_x:
+            rc, out = tn.run("who -r")
+            m = re.search(r"run-level\s+(\d)", out)
+            level = m.group(1) if m else None
+            if level == "4":
+                log("stopping X (init 3) while X's files change")
+                tn.run("/sbin/init 3")
+                time.sleep(30)
+        result = run_live(a, tn, log, pw)
+        if level == "4" and result is not None:
+            log("starting X again (init 4)")
+            tn = result if isinstance(result, asvremote.Telnet) else tn
+            tn.run("/sbin/init 4")
+    finally:
+        ftp.close()
+        if not a.work:
+            shutil.rmtree(work, ignore_errors=True)
+
+
+def start(tn):
+    tn.run("(cd /; LIVE=1 REL=%s nohup sh %s/run.sh > %s/log 2>&1 < /dev/null &)" % (REL, REL, UPD))
+
+
+def watch(tn, log, deadline):
+    """follow the log until the runner says how it ended"""
+    seen = 0; end = time.time() + deadline; quiet = 0
+    while time.time() < end:
+        rc, out = tn.run("cat %s/log" % UPD, timeout=120)
+        if len(out) > seen:
+            sys.stdout.write(out[seen:]); sys.stdout.flush(); seen = len(out); quiet = 0
+        for k in ("LIVE DONE REBOOT", "LIVE DONE", "LIVE REBOOT", "BUILD FAILED"):
+            if k in out:
+                return k
+        quiet += 1
+        if quiet % 12 == 0:
+            rc, ps = tn.run("ps -ef | grep 'rel/run.sh' | grep -v grep")
+            if rc:
+                return "GONE"
+        time.sleep(5)
+    return "DEADLINE"
+
+
+def wait_up(a, log, pw):
+    log("waiting for %s to come back" % a.host)
+    time.sleep(60)
+    end = time.time() + 1800
+    while time.time() < end:
+        try:
+            return asvremote.Telnet(a.host, a.port, "root", pw, timeout=30, log=log)
+        except (OSError, asvremote.LoginError, ConnectionError):
+            time.sleep(15)
+    sys.exit("%s did not come back within 30 minutes" % a.host)
+
+
+def run_live(a, tn, log, pw):
+    start(tn)
+    while True:
+        how = watch(tn, log, a.deadline)
+        if how == "LIVE DONE":
+            log("done: the features are in")
+            return tn
+        if how == "LIVE DONE REBOOT":
+            if a.reboot:
+                log("done; rebooting so the changes take effect")
+                tn.run("sync; sync")
+                tn.send("/sbin/init 6"); time.sleep(2); tn.s.close()
+                wait_up(a, log, pw).close()
+                log("back up")
+                return None
+            log("done: reboot the system (init 6) for the changes to take effect")
+            return tn
+        if how == "LIVE REBOOT":
+            if not a.reboot:
+                sys.exit("a reboot is needed before the next feature: reboot (init 6), then run "
+                         "this again with the same features (or use --reboot)")
+            log("rebooting before the next feature")
+            tn.send("sync; /sbin/init 6"); time.sleep(2); tn.s.close()
+            tn = wait_up(a, log, pw)
+            log("back up; carrying on")
+            tn.run(": > %s/log" % UPD)
+            start(tn)
+            continue
+        if how == "BUILD FAILED":
+            sys.exit("a feature failed: the log above, and %s/log on the system" % UPD)
+        sys.exit("the run on the system stopped without saying why (%s): see %s/log there"
+                 % (how, UPD))
+
+
+if __name__ == "__main__":
+    main()

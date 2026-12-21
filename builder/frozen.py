@@ -18,6 +18,7 @@ import os, runpy, sys
 import argparse, hashlib, importlib.util, io, json, lzma, math, mmap, shlex      # noqa: F401,E401
 import shutil, ssl, struct, subprocess, tarfile, time, urllib.request, zipfile  # noqa: F401,E401
 import zlib, traceback                                                         # noqa: F401,E401
+import binascii, ftplib, getpass, signal, socket, tempfile, re                   # noqa: F401,E401  (asvlive)
 # (the Qt modules the window uses are listed in asvpatcher.spec)
 
 

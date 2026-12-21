@@ -6,10 +6,37 @@
 # "any" in its feature.json) runs with one still pending, and the reboot
 # comes before the first feature that needs the system as it boots. At the
 # end a pending reboot is done only if the kernel still needs its relink.
+#
+# LIVE=1 (asvlive.py, on a running system): REL is where the payload was
+# unpacked, the log is a file the patcher reads, a reboot a feature asks
+# for is left to the patcher (LIVE REBOOT: run this again after it), and
+# the end neither restores an rc script nor halts. cp, on the PATH ahead
+# of the system's, replaces a program file instead of writing into it,
+# so a running copy of it is not disturbed.
 # init starts rc with umask 0: without this every file made here would be
 # writable by any user
 umask 022
-REL=/home/rel; STATE=$REL/state; export REL STATE
+if [ -n "$LIVE" ]; then
+	[ -n "$REL" ] || { echo "LIVE without REL"; exit 1; }
+	[ -d $REL/bin ] || mkdir $REL/bin
+	cat > $REL/bin/cp <<'EOT'
+#!/bin/sh
+# asvlive's cp: a program is replaced by a new file, not written over, so
+# a copy of it that is running keeps the old one (ASV's cp writes into
+# a running program's file, and the program may crash when it next pages)
+if [ $# -eq 2 ]; then
+	d=$2
+	[ -d "$d" ] && d=$d/`basename "$1"`
+	[ -f "$d" -a -x "$d" ] && rm -f "$d"
+fi
+exec /usr/bin/cp "$@"
+EOT
+	chmod 755 $REL/bin/cp
+	PATH=$REL/bin:$PATH; export PATH LIVE
+else
+	REL=/home/rel
+fi
+STATE=$REL/state; export REL STATE
 # sp1's places, as the System V ABI has them for an add-on package:
 # /opt/sp1 (bin: on the PATH, with a link to every other package's
 # programs; lib), /etc/opt/sp1 (settings, what the boot found, and in
@@ -46,13 +73,18 @@ done
 say() {
 	echo "$*"
 	echo "asvbuild: $*" > /dev/console
+	[ -n "$LIVE" ] && return
 	cat $REL/log > /dev/dsk/c3d0sf
 	sync
 }
 # and every half minute while a step runs, so what the step itself prints
 # (a download's progress, an error it is waiting on) reaches the PC too
-( while :; do sleep 30; cat $REL/log > /dev/dsk/c3d0sf; done ) &
-FLUSH=$!
+if [ -z "$LIVE" ]; then
+	( while :; do sleep 30; cat $REL/log > /dev/dsk/c3d0sf; done ) &
+	FLUSH=$!
+else
+	FLUSH=
+fi
 [ -d $STATE ] || mkdir $STATE
 echo "== asvbuild boot `cat $STATE/boots 2>/dev/null || echo 0` `date`"
 expr `cat $STATE/boots 2>/dev/null || echo 0` + 1 > $STATE/boots
@@ -61,6 +93,12 @@ for f in `cat $REL/features.list`; do
 	FEAT=$REL/features/$f; export FEAT
 	if [ -f $STATE/reboot -a ! -f $FEAT/anyboot ]; then
 		rm -f $STATE/reboot
+		if [ -n "$LIVE" ]; then
+			echo "== reboot needed before $f"
+			sync
+			echo "LIVE REBOOT"
+			exit 0
+		fi
 		echo "== reboot before $f"
 		kill $FLUSH
 		cat $REL/log > /dev/dsk/c3d0sf
@@ -74,7 +112,7 @@ for f in `cat $REL/features.list`; do
 			say "== feature $f done"
 		else
 			echo "== feature $f FAILED"
-			kill $FLUSH
+			[ -n "$FLUSH" ] && kill $FLUSH
 			echo "BUILD FAILED $f"
 			exit 1
 		fi
@@ -83,7 +121,14 @@ for f in `cat $REL/features.list`; do
 done
 # a relink still pending (/stand/system newer than the kernel): it is done
 # here, at one more boot, and not on the user's first
-if [ -f $STATE/reboot ]; then
+# a feature that changed something only a boot puts to work, but that
+# need not hold up the features after it, touches $STATE/reboot-end
+LIVEBOOT=
+[ -f $STATE/reboot-end ] && LIVEBOOT=1
+if [ -f $STATE/reboot -a -n "$LIVE" ]; then
+	rm -f $STATE/reboot
+	LIVEBOOT=1	# said at the end: the update is in, a reboot puts it to work
+elif [ -f $STATE/reboot ]; then
 	rm -f $STATE/reboot
 	if [ -n "`find /stand/system -newer /stand/unix -print`" ]; then
 		echo "== reboot for the kernel's relink"
@@ -105,7 +150,7 @@ for f in `cat $REL/features.list`; do
 		say "== feature $f, final step done"
 	else
 		echo "== feature $f FAILED (final step)"
-		kill $FLUSH
+		[ -n "$FLUSH" ] && kill $FLUSH
 		echo "BUILD FAILED $f"
 		exit 1
 	fi
@@ -125,6 +170,12 @@ M=/etc/opt/sp1/features
 cp /tmp/asvfeatures.new $M && chmod 644 $M
 rm -f /tmp/asvfeatures.new
 echo "== $M"; cat $M
+if [ -n "$LIVE" ]; then
+	rm -rf $STATE $REL/features $REL/features.list $REL/features.new $REL/bin
+	sync
+	if [ -n "$LIVEBOOT" ]; then echo "LIVE DONE REBOOT"; else echo "LIVE DONE"; fi
+	exit 0
+fi
 echo "== all features done; restoring /etc/rc2.d/S75rpc and halting"
 cp $REL/S75rpc.orig /etc/rc2.d/S75rpc
 chmod 744 /etc/rc2.d/S75rpc

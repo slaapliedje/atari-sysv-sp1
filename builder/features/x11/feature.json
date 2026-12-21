@@ -63,5 +63,6 @@
   },
   "bundle": {
     "rel": "."
-  }
+  },
+  "live_stop_x": true
 }

@@ -172,6 +172,27 @@ is up. Shut ASV down (shutdown -y -g0 -i0) before switching the machine
 off or closing Hatari.
 
 
+Updating a running system
+-------------------------
+An ASV you already use does not need a new image for a new or improved
+feature. Press "Update a running ASV..." in the patcher's window, give
+the system's name or IP address and root's password (leave it empty if
+root has none), and press Connect. The list shows what is installed, its
+version, and what is new since then; tick what you want and press
+Install / update. The options are the ones set in the main window. The
+system has to be on your network with telnet and FTP working, as every
+ASV has them; nothing else is needed on it. Some features restart the
+system when they are done, if you let them; X is stopped while X's own
+files change. A few features change the disk itself (the bigger disk
+with /opt, the data disk, the boot menu, the kernel patches): those are
+greyed out and come only with a new image.
+
+Telnet and FTP send the password unencrypted: do this on your own
+network. The same from a terminal:
+
+    python3 builder/asvlive.py --host NAME --list
+    python3 builder/asvlive.py --host NAME --features clock,rsync --reboot
+
 If something goes wrong
 -----------------------
 The build folder next to your image (asv-mytt.img.work; for an SD card,

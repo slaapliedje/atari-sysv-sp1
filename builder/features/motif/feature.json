@@ -11,5 +11,6 @@
     "x11"
   ],
   "guest": "install.sh",
-  "options": {}
+  "options": {},
+  "live_stop_x": true
 }
