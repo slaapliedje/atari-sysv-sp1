@@ -1,10 +1,11 @@
 {
-  "title": "Manx web browser (manx in a terminal, xmanx on X)",
-  "version": 1,
+  "title": "Manx web browser and mail (manx and manxmail in a terminal, xmanx on X)",
+  "version": 2,
   "changes": {
-    "1": "New in patcher 1.5."
+    "1": "New in patcher 1.5.",
+    "2": "Mail: manxmail (IMAP and SMTP over TLS) in a terminal, and xmanxmail in a window of its own where Manx has it; both ask for the account the first time. With X, the panel's Internet drawer gets a Mail button."
   },
-  "description": "Manx (github.com/slaapliedje/manx), a web browser written for old Unix machines: manx in a terminal and over telnet or ssh, xmanx in an X window (with x11; the panel gets an Internet drawer with it). HTTPS works: a bundle of certificate authorities comes with it, and Manx builds its own copy for each user at the first https page. Installed in /opt/manx (its programs linked from /opt/sp1/bin, which is on the PATH), about 2 MB. The programs are AMIX programs, so this adds amx. Manx updates itself from its menu once installed.",
+  "description": "Manx (github.com/slaapliedje/manx), a web browser written for old Unix machines: manx in a terminal and over telnet or ssh, xmanx in an X window (with x11; the panel gets an Internet drawer with it), and mail over IMAP and SMTP with TLS: manxmail in a terminal, xmanxmail in a window (a Mail button in the drawer; it asks for the account the first time). HTTPS works: a bundle of certificate authorities comes with it, and Manx builds its own copy for each user at the first https page. Installed in /opt/manx (its programs linked from /opt/sp1/bin, which is on the PATH), about 2 MB. The programs are AMIX programs, so this adds amx. Manx updates itself from its menu once installed.",
   "requires": [
     "amx",
     "optfs"

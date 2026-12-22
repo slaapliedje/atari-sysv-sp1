@@ -3,7 +3,7 @@ release's manx-N-sysv4-m68k.tar.gz unpacked) and a CA bundle"""
 import os, shutil
 
 NEEDED = ("manx", "manxtrust")
-EXTRA = ("xmanx", "manxmail", "ufetch", "t425wipe", "S04t425wipe")
+EXTRA = ("xmanx", "xmanxmail", "manxmail", "ufetch", "t425wipe", "S04t425wipe")
 CA = "cacert.pem"
 # where a Unix keeps the certificate authorities, when DIST has no cacert.pem
 SYSTEM_CA = ("/etc/ssl/cert.pem", "/etc/ssl/certs/ca-certificates.crt",

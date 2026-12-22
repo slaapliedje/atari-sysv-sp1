@@ -16,9 +16,13 @@ do	[ -f $P/$p ] || continue
 	put $p $D/bin 755
 	rm -f /opt/sp1/bin/$p; ln -s $D/bin/$p /opt/sp1/bin/$p || exit 1
 done
+for p in xmanx xmanxmail
+do	[ -f $P/$p ] || continue
+	put $p $D/bin 755
+	rm -f /opt/sp1/bin/$p; ln -s $D/bin/$p /opt/sp1/bin/$p || exit 1
+done
 if [ -f $P/xmanx ]
-then	put xmanx $D/bin 755
-	rm -f /opt/sp1/bin/xmanx; ln -s $D/bin/xmanx /opt/sp1/bin/xmanx || exit 1
+then
 	if [ -d /opt/X11R6/bin ]
 	then	# the panel: an Internet drawer with the browser in it
 		[ -d /etc/X11 ] || mkdir /etc/X11
@@ -28,6 +32,21 @@ then	put xmanx $D/bin 755
 = Internet : mail
 Web browser : book : xmanx
 EOT
+		if [ -f $D/bin/xmanxmail ]
+		then	# mail in a window of its own (it asks for the account
+			# the first time)
+			echo "Mail : mail : xmanxmail" >> /etc/X11/ttpanel.d/net.manx
+		elif [ -f $D/bin/manxmail ]
+		then	# mail in a terminal; its window stays up when manxmail
+			# cannot start (no settings yet: it says what to set)
+			cat > $D/bin/mailwin <<'EOT'
+#!/bin/sh
+# /opt/manx/bin/mailwin - manxmail in the panel's terminal window
+/opt/manx/bin/manxmail "$@" || { echo; echo "Press Return to close this window."; read x; }
+EOT
+			chmod 755 $D/bin/mailwin
+			echo "Mail : mail : xterm -title Mail -e /opt/manx/bin/mailwin" >> /etc/X11/ttpanel.d/net.manx
+		fi
 		chmod 644 /etc/X11/ttpanel.d/net.manx
 	fi
 fi
