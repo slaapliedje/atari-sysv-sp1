@@ -1,5 +1,12 @@
 #!/bin/sh
 # login screen: a TT-blue root and the Fuji from the TOS boot screen
+# only the TT's own screen (xdm names it after the machine, or :0); a
+# remote XDMCP display gets the plain login box
+n=`uname -n`
+case "$DISPLAY" in
+:0|:0.*|$n:0|$n:0.*)	;;
+*)	exit 0 ;;
+esac
 /usr/x11r6/bin/xsetroot -solid '#2e4a73'
 # just after atwconf changed the screen mode: keep it, or the mode before
 # comes back by itself (atwconf.pending: there was a change)

@@ -16,7 +16,9 @@ DisplayManager*resources:	/usr/x11r6/lib/X11/xdm/Xresources
 DisplayManager*xrdb:		/usr/x11r6/lib/X11/xdm/xrdb-nocpp
 ! the login screen's set-up (the Fuji, the session chooser) is the local
 ! screen's only: with remote logins on, other screens get none
-DisplayManager._0.setup:	/usr/x11r6/lib/X11/xdm/Xsetup_0
+! every display (the local one is named after the machine, tt030:0, so
+! a "_0" resource never matched it); Xsetup_0 leaves remote ones alone
+DisplayManager*setup:		/usr/x11r6/lib/X11/xdm/Xsetup_0
 DisplayManager*startup:		/usr/x11r6/lib/X11/xdm/Xstartup
 DisplayManager*session:		/usr/x11r6/lib/X11/xdm/Xsession
 DisplayManager*authorize:	true
