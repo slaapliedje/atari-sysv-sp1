@@ -182,11 +182,21 @@ def main():
     ftp = asvremote.Ftp(a.host, a.ftp_port, "root", pw, log=log, telnet=tn)
     try:
         img = LiveImage(ftp, have)
+        # a host step may use another feature's host-step output (amx
+        # builds its module against the drivers step's kernel exports):
+        # where that feature is installed already and not in this run, its
+        # host step runs for its output alone; its payload is not sent
+        extra = []
         for n in order:
+            for u in features[n].get("host_uses", []):
+                if u not in order and u not in extra:
+                    extra.append(u)
+        for n in extra + order:
             f = features[n]
             if not f.get("host"):
                 continue
-            log("== %s: host step" % n)
+            log("== %s: host step%s" % (n, " (its output only, for %s)" % ", ".join(
+                m for m in order if n in features[m].get("host_uses", [])) if n in extra else ""))
             import importlib.util
             spec = importlib.util.spec_from_file_location("feat_" + n.replace("-", "_"),
                                                           os.path.join(f["dir"], f["host"]))

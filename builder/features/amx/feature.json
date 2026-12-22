@@ -26,5 +26,8 @@
   },
   "bundle": {
     "module": "amx"
-  }
+  },
+  "host_uses": [
+    "drivers"
+  ]
 }
