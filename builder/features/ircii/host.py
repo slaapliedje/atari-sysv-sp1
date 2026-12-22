@@ -2,6 +2,9 @@
 build/sysv4/stage/opt/ircii), as a tar the install unpacks"""
 import io, os, shutil, tarfile, time
 
+SP1 = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+XIRC = os.path.join(SP1, "xirc", "xirc")     # sp1/xirc/build.sh asv
+
 SKIP = ("bin/ircbug",)          # needs a mail transport
 
 
@@ -38,3 +41,7 @@ def run(img, work, log, dist="~/dev/asv-ircii/build/sysv4/stage/opt/ircii"):
             tf.addfile(ti, io.BytesIO(data))
             total += len(data)
     log("ircii: %d files, %d KB, from %s" % (len(files), total >> 10, os.path.expanduser(dist)))
+    if not os.path.isfile(XIRC):
+        raise SystemExit("ircii: no %s (sh sp1/xirc/build.sh asv)" % XIRC)
+    shutil.copy(XIRC, os.path.join(pay, "xirc"))
+    log("ircii: xirc, its Motif window (%d KB)" % (os.path.getsize(XIRC) >> 10))

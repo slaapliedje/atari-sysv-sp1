@@ -36,7 +36,7 @@ VANILLA = os.path.expanduser("~/dev/asv/dl/vanilla-2026-12/asv-vanilla-runtime.i
 SP1_FILES = ["LICENSE", "tools/ufs.py", "release/bfs.py", "release/rwhod.init", "release/xdm.sh",
              "release/console.sh", "kernel/patch-ttram.py", "kernel/patch-tune.py", "dhcpc/dhcpc.init", "dhcpc/install.sh", "tools/ttntp/usa.zic", "tools/ttntp/S99ttntp",
              "amix/apkg-pkgadd", "amix/apkg-pkgrm", "amix/apkg-setup.sh", "amix/amixify.c",
-             "xserver-r6/jwm/system.jwmrc", "amix/amxtar.py", "amix/amixify.py"] + \
+             "xserver-r6/jwm/system.jwmrc", "amix/amxtar.py", "amix/amixify.py", "xirc/xirc"] + \
             ["xserver-r6/xdm/" + f for f in ("Xstartup", "Xservers", "xdm-config", "Xsetup_0", "Xsession", "wms",
                                               "setwm.sh", "atwkbd.sh", "system.twmrc", "Mwm.colour", "mwm.sh",
                                               "mwmcolour.sh", "mwminstall.sh")]

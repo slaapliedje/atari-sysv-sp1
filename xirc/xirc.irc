@@ -1,0 +1,45 @@
+# xirc.irc - what xirc loads into ircII (irc -d -b -l this file).
+# Every line from the server reaches xirc tagged "@XIRC@ ", and ircII's own
+# display of what xirc shows itself (messages, joins, names, topics) is
+# turned off. ircII still makes the connection (TLS too), answers PINGs and
+# CTCPs and keeps its records; its other output (whois, errors, /help)
+# reaches xirc untagged and is shown as it is.
+^set display off
+^set novice off
+^on -raw_irc "*" echo @XIRC@ $*
+^on ^public "*" {}
+^on ^public_other "*" {}
+^on ^public_msg "*" {}
+^on ^public_notice "*" {}
+^on ^msg "*" {}
+^on ^notice "*" {}
+^on ^server_notice "*" {}
+^on ^action "*" {}
+^on ^join "*" {}
+^on ^leave "*" {}
+^on ^signoff "*" {}
+^on ^channel_signoff "*" {}
+^on ^nickname "*" {}
+^on ^channel_nick "*" {}
+^on ^topic "*" {}
+^on ^mode "*" {}
+^on ^invite "*" {}
+^on ^wallop "*" {}
+^on ^send_msg "*" {}
+^on ^send_public "*" {}
+^on ^send_notice "*" {}
+^on ^send_action "*" {}
+^on ^names "*" {}
+^on ^001 "*" {}
+^on ^002 "*" {}
+^on ^003 "*" {}
+^on ^004 "*" {}
+^on ^005 "*" {}
+^on ^324 "*" {}
+^on ^329 "*" {}
+^on ^331 "*" {}
+^on ^332 "*" {}
+^on ^333 "*" {}
+^on ^353 "*" {}
+^on ^366 "*" {}
+^set display on
