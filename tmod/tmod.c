@@ -37,6 +37,30 @@
 #include <sys/times.h>
 #ifdef TMOD_ASV
 #include "../driver-snd/snd.h"
+#include <sys/procset.h>
+#include <sys/priocntl.h>
+#include <sys/rtpriocntl.h>
+
+/* SVR4's real-time class for the mixer: the kernel then runs it before
+ * any time-sharing program whenever it has a buffer to fill, and it
+ * spends the rest of its time waiting on /dev/audio, so it cannot take
+ * the machine. Without it a busy X (a screen saver, say) starves the
+ * mixer and the sound chops. Needs root; otherwise nothing changes. */
+static int realtime(void)
+{
+	pcinfo_t pi;
+	pcparms_t pp;
+	rtparms_t *rp = (rtparms_t *)pp.pc_clparms;
+
+	strcpy(pi.pc_clname, "RT");
+	if (priocntl(0, 0, PC_GETCID, (caddr_t)&pi) < 0)
+		return 0;
+	pp.pc_cid = pi.pc_cid;
+	rp->rt_pri = 10;
+	rp->rt_tqsecs = 0;
+	rp->rt_tqnsecs = RT_TQDEF;
+	return priocntl(P_PID, P_MYID, PC_SETPARMS, (caddr_t)&pp) >= 0;
+}
 #endif
 
 #define MAXCH		8
@@ -932,6 +956,9 @@ int main(int argc, char **argv)
 		if (rate <= 0)
 			rate = a;
 		ioctl(afd, SND_SETSTEREO, stereo);
+		if (!realtime() && !quiet)
+			fprintf(stderr, "tmod: not in the real-time class (root only): "
+				"other busy programs may make the sound chop\n");
 #else
 		die("this build writes WAV files only (-o)");
 #endif

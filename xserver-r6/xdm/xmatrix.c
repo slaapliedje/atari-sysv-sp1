@@ -28,7 +28,8 @@
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 
-#define TICK_MS		70		/* one step of the animation */
+#define TICK_MS		100		/* one step of the animation */
+#define GAP		2		/* rain in every GAP-th column only */
 /* made by the server itself: client field 0 (bits 22-28; the server also
  * sets 0x20000000 on ids it makes up, so that bit is not looked at) */
 #define SERVER_ID(w)	(((w) & 0x1FC00000L) == 0)
@@ -127,7 +128,7 @@ setup(void)
 	cw = f->max_bounds.width;
 	asc = f->ascent;
 	ch = f->ascent + f->descent;
-	cols = sw / cw;
+	cols = sw / (cw * GAP);
 	rows = sh / ch + 1;
 	gc_head = gc_for(f, colour("#d8ffd8"));
 	gc_body = gc_for(f, colour("#00d000"));
@@ -181,7 +182,7 @@ redraw(void)
 static void
 put(GC gc, int x, int y, char c)
 {
-	XDrawImageString(dpy, draw, gc, x * cw + dx, y * ch + asc + dy, &c, 1);
+	XDrawImageString(dpy, draw, gc, x * cw * GAP + dx, y * ch + asc + dy, &c, 1);
 }
 
 /* one tick: the drops that are due move down a row */
@@ -194,7 +195,7 @@ step(void)
 		struct drop *d = &drop[i];
 
 		if (d->head < 0) {
-			if (rand() % 40)
+			if (rand() % 60)
 				continue;
 			d->head = 0;
 			d->len = 6 + rand() % (rows / 2 + 1);
@@ -218,7 +219,7 @@ step(void)
 		}
 		/* now and then one in the trail changes */
 		t = d->head - 2 - rand() % (d->len + 1);
-		if (t >= 0 && t < rows && t > d->head - d->len && rand() % 4 == 0) {
+		if (t >= 0 && t < rows && t > d->head - d->len && rand() % 8 == 0) {
 			char c = glyphs[rand() % (sizeof glyphs - 1)];
 
 			cell[t * cols + i] = c;
@@ -364,6 +365,9 @@ main(int argc, char **argv)
 		return 1;
 	}
 	root = DefaultRootWindow(dpy);
+	/* a screen saver gives way to everything else (a MOD player mixing,
+	 * a compile): the X server's drawing for it then waits too */
+	nice(10);
 	srand((unsigned)time((time_t *)0));
 	setup();
 	draw = win;
