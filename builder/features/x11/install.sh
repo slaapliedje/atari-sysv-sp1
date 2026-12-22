@@ -17,7 +17,12 @@ done
 [ -d /opt/X11R6 ] || mkdir /opt/X11R6 || exit 1
 # the archive says x11r6: unpacked through a link of that name
 rm -f /opt/x11r6; ln -s X11R6 /opt/x11r6 || exit 1
-(cd /opt && cpio -icdum < $P/xtrees.cpio) || exit 1
+if [ -f $P/xtrees.cpio ]; then
+	(cd /opt && cpio -icdum < $P/xtrees.cpio) || exit 1
+elif [ ! -x /opt/X11R6/bin/xdm -o ! -d /opt/openwin/bin ]; then
+	# (a live update keeps the system's trees: they must be there)
+	echo "x11: the X trees are not in /opt/X11R6 and /opt/openwin" >&2; exit 1
+fi
 rm -f /opt/x11r6
 chmod 755 /opt/X11R6 /opt/openwin
 # /usr/x11r6 is the name the programs were built with (their library path
@@ -33,6 +38,12 @@ ls $X/bin/Xatw $X/bin/xdm $OW/bin/olwm || exit 1
 cp $P/Xstartup $X/lib/X11/xdm/Xstartup && chmod 775 $X/lib/X11/xdm/Xstartup || exit 1
 cp $P/Xservers $X/lib/X11/xdm/Xservers && chmod 644 $X/lib/X11/xdm/Xservers || exit 1
 cp $P/xdm-config $X/lib/X11/xdm/xdm-config && chmod 644 $X/lib/X11/xdm/xdm-config || exit 1
+# remote logins (x11 remote_login=yes): who may ask
+if [ -f $P/Xaccess ]; then
+	cp $P/Xaccess $X/lib/X11/xdm/Xaccess && chmod 644 $X/lib/X11/xdm/Xaccess || exit 1
+else
+	echo "# no XDMCP (DisplayManager.requestPort is 0)" > $X/lib/X11/xdm/Xaccess
+fi
 cp $P/atwconf $X/bin/atwconf && chmod 755 $X/bin/atwconf || exit 1
 cp $P/ttpanel $X/bin/ttpanel && chmod 755 $X/bin/ttpanel || exit 1
 cp $P/Xsetup_0 $X/lib/X11/xdm/Xsetup_0 && chmod 775 $X/lib/X11/xdm/Xsetup_0 || exit 1
@@ -49,6 +60,12 @@ USB : joystick : usbconf
 EOT
 	chmod 644 /etc/X11/ttpanel.d/system.usb
 fi
+# xmatrix: the screen saver; /etc/X11/saver says which (matrix or blank)
+if [ -f $P/xmatrix ]; then
+	cp $P/xmatrix $X/bin/xmatrix && chmod 755 $X/bin/xmatrix || exit 1
+fi
+[ -d /etc/X11 ] || mkdir -p /etc/X11
+cp $P/saver /etc/X11/saver && chmod 644 /etc/X11/saver || exit 1
 rm -f /usr/bin/atwkbd /usr/bin/setwm /usr/bin/mwmcolour
 cp $P/atwkbd.sh /opt/sp1/bin/atwkbd && chmod 755 /opt/sp1/bin/atwkbd || exit 1
 cp $P/Xsession $X/lib/X11/xdm/Xsession && chmod 775 $X/lib/X11/xdm/Xsession || exit 1

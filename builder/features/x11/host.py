@@ -18,11 +18,18 @@ MOVED = (("/usr/local/lib/sp1/xdm", "/etc/opt/sp1/boot/xdm"),
          ("/etc/sp1/", "/etc/opt/sp1/"))
 
 
-def run(img, work, log, rel="~/dev/asv-release", default_wm="olvwm-panel", mwm_colour="yes", mode="1024x768", panel="yes"):
+def run(img, work, log, rel="~/dev/asv-release", default_wm="olvwm-panel", mwm_colour="yes", mode="1024x768", panel="yes",
+        saver="matrix", remote_login="no"):
     rel = os.path.expanduser(rel)
     pay = os.path.join(work, "payload")
     shutil.rmtree(pay, ignore_errors=True); os.makedirs(pay)
+    # the X trees (32 MB, the stock X11R6.3 and OpenWindows files) are the
+    # same in every version: a running system that has x11 keeps its own,
+    # which on a TT's network saves a quarter of an hour
+    trees = not getattr(img, "installed", {}).get("x11")
     for f in ("xtrees.cpio", "Xatw", "wmchooser", "atwconf", "ttpanel", "jwm"):
+        if f == "xtrees.cpio" and not trees:
+            continue
         src = os.path.join(rel, f)
         if not os.path.exists(src):
             raise SystemExit("x11: %s is missing (the release directory; xtrees.cpio comes from the TT's /usr)" % src)
@@ -33,6 +40,15 @@ def run(img, work, log, rel="~/dev/asv-release", default_wm="olvwm-panel", mwm_c
     # usbconf, USB in a window: in release directories from 2026-12-21 on
     if os.path.exists(os.path.join(rel, "usbconf")):
         shutil.copy(os.path.join(rel, "usbconf"), pay)
+    # xmatrix, the Matrix screen saver: in release directories from 2026-12-22 on
+    if saver not in ("matrix", "blank"):
+        raise SystemExit("x11: saver is matrix or blank")
+    if os.path.exists(os.path.join(rel, "xmatrix")):
+        shutil.copy(os.path.join(rel, "xmatrix"), pay)
+    elif saver == "matrix":
+        log("x11: no xmatrix in %s: the screen will blank instead" % rel)
+        saver = "blank"
+    open(os.path.join(pay, "saver"), "w").write(saver + "\n")
     xdm = os.path.join(SP1, "xserver-r6", "xdm")
     for f in ("Xstartup", "Xservers", "xdm-config", "Xsetup_0", "Xsession", "wms", "setwm.sh", "atwkbd.sh", "system.twmrc",
               "Mwm.colour", "mwm.sh", "mwmcolour.sh", "mwminstall.sh"):
@@ -50,6 +66,21 @@ def run(img, work, log, rel="~/dev/asv-release", default_wm="olvwm-panel", mwm_c
         if "/usr/local/lib/sp1" in t or "/etc/sp1" in t:
             raise SystemExit("x11: %s still names an old place" % f)
         open(p, "w", newline="\n").write(t)
+    # remote logins (XDMCP): xdm answers other machines' X servers on UDP
+    # port 177 and shows them its login box
+    if remote_login not in ("yes", "no"):
+        raise SystemExit("x11: remote_login is yes or no")
+    if remote_login == "yes":
+        p = os.path.join(pay, "xdm-config")
+        t = open(p).read()
+        t = t.replace("! no XDMCP: local display only\nDisplayManager.requestPort:\t0\n",
+                      "! XDMCP: other machines' X servers may ask for a login (X -query)\n"
+                      "DisplayManager.requestPort:\t177\n")
+        if "requestPort:\t177" not in t:
+            raise SystemExit("x11: xdm-config has no requestPort line to change")
+        open(p, "w", newline="\n").write(t)
+        open(os.path.join(pay, "Xaccess"), "w", newline="\n").write(
+            "# any host may ask for a login box (the patcher's x11 remote_login)\n*\n")
     if panel not in ("yes", "no"):
         raise SystemExit("x11: panel is yes or no")
     if panel == "no":
@@ -70,4 +101,6 @@ def run(img, work, log, rel="~/dev/asv-release", default_wm="olvwm-panel", mwm_c
     if t.count("-mode 1024x768") != 1:
         raise SystemExit("x11: xserver-r6/xdm/Xservers has no single -mode 1024x768 to replace")
     open(xs, "w", newline="\n").write(t.replace("-mode 1024x768", "-mode " + mode))
-    log("x11 payload (mode %s): xtrees.cpio %d MB, Xatw, wmchooser, atwconf, ttpanel, jwm, xdm files" % (mode, os.path.getsize(os.path.join(rel, "xtrees.cpio")) >> 20))
+    log("x11 payload (mode %s): %sXatw, wmchooser, atwconf, ttpanel, jwm, xdm files"
+        % (mode, "xtrees.cpio %d MB, " % (os.path.getsize(os.path.join(rel, "xtrees.cpio")) >> 20) if trees
+           else "(the system's X trees kept) "))

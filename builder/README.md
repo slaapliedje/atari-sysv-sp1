@@ -174,6 +174,12 @@ a later patcher reads to know what a system has.
 - `x11`: sp1's X11R6.3 with Xatw, XView/OpenWindows, xdm and its
   session chooser (OpenLook with the front panel by default; `default_wm=`
   picks another, `panel=no` leaves the panel's session out), in /opt/X11R6 and /opt/openwin.
+  `saver=matrix` (the default) shows falling green characters when the
+  server's screen saver comes on, `saver=blank` the plain blank screen;
+  `remote_login=yes` lets other machines' X servers ask for the login box
+  (XDMCP, `X -query` the TT; unencrypted). With a Nova, Xnova also has
+  1280x720, 1280x768, 1280x800 and 1360x768 (untested on a real card), and
+  Ctrl+Alt+F10 lends the keyboard to the console as on the ATW800/2.
 - `amx`: runs AMIX 2.1 programs (the amx module, AMIX's libc in /opt/sp1/amx, reached as /usr/amx).
 - `apkg`: the AMIX package client and engine from pkg.amigaux.org,
   limited to /opt/amix (on /home).
