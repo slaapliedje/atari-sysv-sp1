@@ -49,10 +49,12 @@ class LiveFS:
 
 
 class LiveImage:
-    def __init__(self, ftp):
+    def __init__(self, ftp, have=None):
         self.root = LiveFS(ftp, "/")
         self.stand = LiveFS(ftp, "/stand")
         self.path = None
+        self.live = True
+        self.installed = dict(have or {})   # the features already there: {name: version}
 
     def describe(self):
         return "a running system"
@@ -179,7 +181,7 @@ def main():
     os.makedirs(work, exist_ok=True)
     ftp = asvremote.Ftp(a.host, a.ftp_port, "root", pw, log=log, telnet=tn)
     try:
-        img = LiveImage(ftp)
+        img = LiveImage(ftp, have)
         for n in order:
             f = features[n]
             if not f.get("host"):
@@ -203,14 +205,27 @@ def main():
         tar = os.path.join(work, "payload.tar")
         guestrun.payload_tar(tar, features, order, work, release)
         size = os.path.getsize(tar)
-        tn.run("mkdir -p %s" % UPD)
-        rc, out2 = tn.run("df -k /var/opt 2>/dev/null")
         log("payload %d KB" % (size >> 10))
-        if rc == 0:
+
+        def room(d):
+            rc, out2 = tn.run("df -k %s 2>/dev/null" % d)
             m = re.findall(r"\s(\d+)\s+(\d+)\s+(\d+)\s+\d+%", out2)
-            if m and int(m[-1][2]) * 1024 < size * 3:
-                sys.exit("not enough room under /var/opt: %s KB free, about %d KB needed"
-                         % (m[-1][2], size * 3 >> 10))
+            return int(m[-1][2]) if rc == 0 and m else None
+
+        # the payload is staged in UPD (on /var, a small slice); when it
+        # does not fit there, UPD is a link to a place on /opt, which on a
+        # patcher system has a slice of its own
+        tn.run("[ -h %s ] && rm -f %s; mkdir -p %s" % (UPD, UPD, UPD))
+        need = size * 3 >> 10
+        free = room("/var/opt")
+        if free is not None and free < need:
+            big = room("/opt/.")
+            if big is None or big < need:
+                sys.exit("not enough room under /var/opt (%s KB free) or /opt (%s KB), about %d KB needed"
+                         % (free, big, need))
+            log("/var/opt has %d KB free: staging on /opt (%d KB free)" % (free, big))
+            tn.run("rm -rf %s /opt/.sp1-update; mkdir -p /opt/.sp1-update && ln -s /opt/.sp1-update %s"
+                   % (UPD, UPD))
         tn.run("rm -rf %s/rel %s/payload.tar" % (UPD, UPD))
         log("sending the payload by FTP")
         t0 = time.time()
