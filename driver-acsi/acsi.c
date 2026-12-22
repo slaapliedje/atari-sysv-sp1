@@ -688,7 +688,7 @@ acsi_probe()
 
 #ifdef ACSI_STATIC
 /*
- * Built into the kernel (sp1 bootdev/, the patcher's acsiboot) in place
+ * Built into the kernel (sp1 bootdev/, the patcher's diskboot) in place
  * of the empty driver: the buffer is taken from ST-RAM at io_start,
  * while it is still free, the targets are probed, and when the boot
  * loader says the system came from an ACSI disk (bootdev/ldacsi.c:

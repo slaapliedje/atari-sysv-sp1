@@ -1,25 +1,27 @@
 #!/sbin/sh
-# rootdisk (sp1 bootdev/, the patcher's acsiboot): the first thing at
+# rootdisk (sp1 bootdev/, the patcher's diskboot): the first thing at
 # boot (inittab sysinit, before bcheckrc). When the root came from an
-# ACSI disk (the loader and the kernel's built-in acsi driver),
-# /dev/root, /dev/rroot and the disks in /etc/vfstab are made to name
-# the same slices on that ACSI target; the SCSI ones are kept in
+# ACSI or IDE disk (the loader and the kernel's built-in acsi and ide
+# drivers), /dev/root, /dev/rroot and the disks in /etc/vfstab are made
+# to name the same slices on that disk; the SCSI ones are kept in
 # /etc/opt/sp1/scsiroot and put back at the next boot from SCSI.
 # /dev/swap is left alone: the kernel adds swap from it before this
 # runs, so it must name the SCSI disk at a boot from SCSI; at a boot
-# from ACSI the kernel's acsi driver gives it the ACSI slice instead.
+# from ACSI or IDE the kernel's driver gives it that disk's slice.
 K=/etc/opt/sp1/scsiroot
 set -- `/sbin/rootof`
-if [ "$1" != 49 ]
-then	[ -d $K ] || exit 0
+case "$1" in
+49)	d=acsi; what="ACSI target";;
+48)	d=ide; what="IDE unit";;
+*)	[ -d $K ] || exit 0
 	for n in root rroot swap
 	do	[ -b $K/$n -o -c $K/$n ] && { rm -f /dev/$n; mv $K/$n /dev/$n; }
 	done
 	[ -f $K/vfstab ] && cp $K/vfstab /etc/vfstab
 	rm -rf $K
 	echo "rootdisk: SCSI root; /dev/root and /etc/vfstab are the SCSI disk's again"
-	exit 0
-fi
+	exit 0;;
+esac
 t=`expr $2 / 16`
 s=`expr $2 % 16`
 if [ ! -d $K ]
@@ -30,7 +32,7 @@ then	mkdir -p $K || exit 1
 	cp /etc/vfstab $K/vfstab
 fi
 rm -f /dev/root /dev/rroot
-/sbin/mknod /dev/root b 49 $2 && /sbin/mknod /dev/rroot c 49 $2
+/sbin/mknod /dev/root b $1 $2 && /sbin/mknod /dev/rroot c $1 $2
 chmod 600 /dev/root /dev/rroot
-sed "s,/dev/\(r*dsk\)/c[0-9]*d[0-9]*s\([0-9a-f]\),/dev/\1/acsi${t}s\2,g" $K/vfstab > /etc/vfstab
-echo "rootdisk: root on acsi${t}s$s; /dev/root and /etc/vfstab name ACSI target $t"
+sed "s,/dev/\(r*dsk\)/c[0-9]*d[0-9]*s\([0-9a-f]\),/dev/\1/$d${t}s\2,g" $K/vfstab > /etc/vfstab
+echo "rootdisk: root on $d${t}s$s; /dev/root and /etc/vfstab name $what $t"

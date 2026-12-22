@@ -1,0 +1,8 @@
+*ident	"ide 0.2 - IDE (ATA) disks at 0xF00000, in the kernel: /dev/dsk/ideUsS"
+*
+* IDE - driver-ide/ide.c built with -DIDE_STATIC (sp1 bootdev/): it
+* probes the interface at io_start and holds the root when the boot
+* loader says the system came from an IDE disk.
+*
+*FLAG	PREFIX	MAJOR	#DEV	DEPENDENCIES/VARIABLES
+obcsn	ide	48

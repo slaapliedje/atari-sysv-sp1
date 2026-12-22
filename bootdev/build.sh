@@ -24,6 +24,13 @@ ls -l "$here/ldacsi.bin"
 # the acsi driver built into the kernel, for the root (driver-acsi/acsi.c -DACSI_STATIC)
 sh "$here/../driver-acsi/mkstatic.sh" "$here/acsi.o" 2>&1 | grep -v 'within comment\|In file included\|^  *from \|built-in function .strcmp' || true
 ls -l "$here/acsi.o"
+# the ide driver built into the kernel too (driver-ide/ide.c -DIDE_STATIC)
+sh "$here/../driver-ide/mkstatic.sh" "$here/ide.o" 2>&1 | grep -v 'within comment\|In file included\|^  *from \|built-in function .strcmp' || true
+ls -l "$here/ide.o"
+# ASVBOOT.PRG, which starts the loader from an IDE disk (TOS, the mint GCC)
+m68k-atari-mint-gcc -O2 -m68030 -Wall -o "$here/ASVBOOT.PRG" "$here/asvboot.c"
+m68k-atari-mint-strip "$here/ASVBOOT.PRG"
+ls -l "$here/ASVBOOT.PRG"
 # rootof, for rootdisk: a static ASV program
 : "${ASV_SYSROOT:=$here/../xserver-r6/work/sysroot}"
 ASV_SYSROOT=$ASV_SYSROOT "$here/../rsync/asv-static-cc" -O -o "$here/rootof" "$here/rootof.c"

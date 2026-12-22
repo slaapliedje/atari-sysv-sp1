@@ -40,9 +40,11 @@ Major 48, minor `U * 16 + S`.
   written on a PC adapter is byte-swapped, there as here.
 - The first 2 GB of a slice or disk are reachable (a kernel limit on
   device sizes, as for USB sticks).
-- **Not yet:** booting from IDE (the boot loader knows SCSI only),
-  mounting from `/etc/vfstab` at boot (the module loads after the boot's
-  mounts: mount by hand or from an rc script), making a label (no
+- Booting from IDE: the patcher's `diskboot` builds this driver into the
+  kernel and starts the system with `ASVBOOT.PRG` (see `../bootdev`).
+- **Not yet:** as a module, mounting from `/etc/vfstab` at boot (the
+  module loads after the boot's mounts: mount by hand or from an rc
+  script; built in with `diskboot` it is there in time), making a label (no
   `V_*` ioctls: label the disk on SCSI or write an image), ATAPI, disks
   over 128 GB beyond their first 128 GB.
 

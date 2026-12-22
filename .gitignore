@@ -25,3 +25,5 @@ bootdev/ldacsi.bin
 bootdev/ldacsi.map
 bootdev/acsi.o
 bootdev/rootof
+bootdev/ide.o
+bootdev/ASVBOOT.PRG

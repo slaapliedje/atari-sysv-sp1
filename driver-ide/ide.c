@@ -687,6 +687,58 @@ ide_probe()
 	return found ? 0 : -1;
 }
 
+#ifdef IDE_STATIC
+/*
+ * Built into the kernel (sp1 bootdev/, the patcher's diskboot) in place
+ * of the empty driver: it probes at io_start and, when the boot loader
+ * says the system came from an IDE disk (bootdev/ldacsi.c: 'IDE ' at
+ * bootargs+48, the unit at +28, the slice at +40), moves the root there
+ * and points swapconf's /dev/swap path at the disk's swap slice, as
+ * driver-acsi does for ACSI.
+ */
+#define IDE_BOOTARGS	((unsigned long *)0x400)
+#define IDE_BA_MAGIC	0xBA287EC0
+#define IDE_BA_MARK	0x49444520	/* 'IDE ' */
+
+extern dev_t	rootdev;
+extern char	swapfile[];		/* swapconf's: fs type (16), then the path */
+
+void
+idestart()
+{
+	unsigned long *ba = IDE_BOOTARGS;
+	int unit, slice;
+
+	ide_secbuf = (char *)kmem_alloc(DEV_BSIZE, KM_NOSLEEP);
+	ide_bounce = (char *)kmem_alloc(IDE_BOUNCE, KM_NOSLEEP);
+	if (ide_secbuf == (char *)0 || ide_bounce == (char *)0 || ide_probe() < 0)
+		return;
+	if (ba[13] != IDE_BA_MAGIC || ba[12] != IDE_BA_MARK)
+		return;
+	unit = (int)(ba[7] & 1);
+	slice = (int)(ba[10] & 0xf);
+	if (!ide_unit[unit].present) {
+		cmn_err(CE_CONT, "ide: booted from ide%d, which does not answer\n", unit);
+		return;
+	}
+	rootdev = makedevice(IDE_MAJOR, (unit << 4) | slice);
+	cmn_err(CE_CONT, "ide: root on ide%ds%x\n", unit, slice);
+	for (slice = 0; slice < V_NUMPAR; slice++)
+		if (ide_unit[unit].part[slice].p_tag == V_SWAP &&
+		    ide_unit[unit].part[slice].p_size > 0) {
+			static char path[] = "/dev/dsk/ide0s0";
+
+			path[12] = '0' + unit;
+			path[14] = "0123456789abcdef"[slice];
+			strcpy(swapfile + 16, path);
+			cmn_err(CE_CONT, "ide: swap on %s\n", path);
+			return;
+		}
+	cmn_err(CE_CONT, "ide: no swap slice on ide%d\n", unit);
+}
+
+#else /* a loadable module */
+
 #include <sys/conf.h>
 #include "sys/moddefs.h"
 
@@ -758,3 +810,5 @@ ide_unload()
 	kmem_free((caddr_t)ide_bounce, IDE_BOUNCE);
 	return 0;
 }
+
+#endif /* IDE_STATIC */

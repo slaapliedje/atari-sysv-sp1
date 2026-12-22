@@ -1,13 +1,16 @@
 /*
- * ldacsi.c - Atari System V's boot loader on an ACSI disk.
+ * ldacsi.c - Atari System V's boot loader on an ACSI or IDE disk.
  *
  * The loader (UniSoft's "System V Release 4.0 Boot Loader", /stand's boot
  * slice, loaded at 0x1C0000) reads /stand through the kernel's own hd
  * driver and SCSI job layer, compiled into it, over a polled NCR5380.
  * This code takes the place of the one routine that runs a SCSI job on
  * the bus (0x1C3FF4) when the loader was started from an ACSI disk, and
- * runs the job on the ACSI port instead. Everything above it - hd, the
- * VTOC, the slices, /stand - stays the loader's.
+ * runs the job on the ACSI port, or on the Falcon-style IDE interface at
+ * 0xFFF00000 (a TT's Thunder IDE and the like), instead. Everything above
+ * it - hd, the VTOC, the slices, /stand - stays the loader's. A TT's ROM
+ * never boots IDE: ASVBOOT.PRG (bootdev/asvboot.c) starts the loader
+ * from TOS with d4 = 16 or 17, as U0boot would.
  *
  * ACSI's DMA moves 16 bytes at a time, so a reply shorter than a sector
  * cannot be read reliably: the identification commands hd sends (TEST
@@ -61,11 +64,24 @@ typedef unsigned long u32;
 #define MFP_GPIP	(*(volatile u8 *)0xFFFFFA01)
 #define ACSI_IRQ()	((MFP_GPIP & 0x20) == 0)
 
+#define IDE_REG(o)	(*(volatile u8 *)(0xFFF00000UL + (o)))
+#define IDE_DATA	(*(volatile unsigned short *)0xFFF00000UL)
+#define R_ERR		0x05
+#define R_NSECT		0x09
+#define R_LBA0		0x0D
+#define R_LBA1		0x11
+#define R_LBA2		0x15
+#define R_DEVH		0x19
+#define R_STAT		0x1D		/* read: status; write: command */
+#define R_CTL		0x39
+#define BUS_ACSI	1
+#define BUS_IDE		2
+
 #define SPIN_BYTE	200000L		/* a command byte taken */
 #define SPIN_DONE	20000000L	/* a command done (seconds on a TT) */
 
-static int boottarget;
-static int fromacsi;			/* set by ldboot either way: past the
+static int boottarget;			/* ACSI target, or IDE unit */
+static int bus;			/* set by ldboot either way: past the
 					 * loaded image, nothing here is zeroed */
 static u32 nblocks;			/* the disk's size, from its root sector */
 static u8 sense[18];			/* the last error, for REQUEST SENSE */
@@ -201,6 +217,62 @@ static int acsi_rw(u32 lba, u32 n, u8 *addr, int write)
 	return 0;
 }
 
+/* the IDE status once (status & mask) == want, or -1 */
+static int ide_wait(int mask, int want)
+{
+	long i;
+	int st;
+
+	for (i = 0; i < SPIN_DONE; i++)
+		if (((st = IDE_REG(R_STAT)) & mask) == want)
+			return st;
+	return -1;
+}
+
+/* n sectors by polled PIO, LBA28; the 68030 moves words to odd addresses */
+static int ide_rw(u32 lba, u32 n, u8 *addr, int write)
+{
+	unsigned short *p = (unsigned short *)addr;
+	int i, st;
+
+	while (n > 0) {
+		u32 k = n > 256 ? 256 : n, s;
+
+		if (ide_wait(0x80, 0) < 0)
+			return -1;
+		IDE_REG(R_DEVH) = (u8)(0xE0 | (boottarget << 4) | ((lba >> 24) & 0x0f));
+		if (ide_wait(0x80, 0) < 0)
+			return -1;
+		IDE_REG(R_ERR) = 0;
+		IDE_REG(R_NSECT) = (u8)k;
+		IDE_REG(R_LBA0) = (u8)lba;
+		IDE_REG(R_LBA1) = (u8)(lba >> 8);
+		IDE_REG(R_LBA2) = (u8)(lba >> 16);
+		IDE_REG(R_STAT) = write ? 0x30 : 0x20;
+		(void)IDE_REG(R_CTL);
+		for (s = 0; s < k; s++) {
+			st = ide_wait(0x88, 0x08);
+			if (st < 0 || (st & 0x21))
+				return -1;
+			for (i = 256; --i >= 0; )
+				if (write)
+					IDE_DATA = *p++;
+				else
+					*p++ = IDE_DATA;
+		}
+		if (write && ((st = ide_wait(0x80, 0)) < 0 || (st & 0x21)))
+			return -1;
+		lba += k;
+		n -= k;
+	}
+	return 0;
+}
+
+static int disk_rw(u32 lba, u32 n, u8 *addr, int write)
+{
+	return bus == BUS_IDE ? ide_rw(lba, n, addr, write) : acsi_rw(lba, n, addr, write);
+}
+
 static void setsense(int key, int asc)
 {
 	zero(sense, sizeof sense);
@@ -218,10 +290,8 @@ static void put32(u8 *p, u32 v)
 /* the disk's size: the Atari root sector's hd_siz (0x1C2), else 2 GB */
 static void getsize(void)
 {
-	u8 c[6] = { 0x08, 0, 0, 0, 1, 0 };
-
 	nblocks = 0x3fffffUL;
-	if (acsi_cmd(boottarget, c, 6, 1, bounce, 0) == 0) {
+	if (disk_rw(0, 1, bounce, 0) == 0) {
 		u32 s = ((u32)bounce[0x1c2] << 24) | ((u32)bounce[0x1c3] << 16) |
 		    ((u32)bounce[0x1c4] << 8) | bounce[0x1c5];
 		if (s > 0 && s < 0x10000000UL)
@@ -306,7 +376,8 @@ static int run(u8 *j, long *n)
 		r[2] = 2;		/* SCSI-2 */
 		r[3] = 2;
 		r[4] = 31;
-		copy(r + 8, (const u8 *)"ATARI   ACSI DISK       1.0 ", 28);
+		copy(r + 8, (const u8 *)(bus == BUS_IDE ? "ATARI   IDE DISK        1.0 " :
+		    "ATARI   ACSI DISK       1.0 "), 28);
 		want = cdb[4] < 36 ? cdb[4] : 36;
 		if (want > len)
 			want = len;
@@ -341,7 +412,7 @@ static int run(u8 *j, long *n)
 	rw:
 		if (cnt * 512 > (u32)len)
 			cnt = (u32)len / 512;
-		if (acsi_rw(lba, cnt, data, cdb[0] == 0x0a || cdb[0] == 0x2a) < 0) {
+		if (disk_rw(lba, cnt, data, cdb[0] == 0x0a || cdb[0] == 0x2a) < 0) {
 			setsense(3, 0x11);	/* MEDIUM ERROR, unrecovered read error */
 			st = 2;
 		} else
@@ -356,7 +427,7 @@ static int run(u8 *j, long *n)
 }
 
 /*
- * The loader's job runner, for an ACSI boot: every job on the queue,
+ * The loader's job runner, for an ACSI or IDE boot: every job on the queue,
  * each finished the way the loader's own bus code finishes it.
  */
 void ldrun(u8 *j)
@@ -395,13 +466,19 @@ void ldrun(u8 *j)
  */
 void ldboot(long d4)
 {
-	if (d4 >= 8) {			/* SCSI (and IDE, not handled here) */
+	if (d4 >= 8 && d4 < 16) {	/* SCSI: the loader's own */
 		L_BOOTCTRL = d4 - 8;
-		fromacsi = 0;
+		bus = 0;
 		return;
 	}
-	fromacsi = 1;
-	boottarget = (int)(d4 & 7);
+	if (d4 >= 16) {			/* IDE: from ASVBOOT.PRG */
+		bus = BUS_IDE;
+		boottarget = (int)(d4 & 1);
+		IDE_REG(R_CTL) = 0x02;	/* nIEN: no interrupt */
+	} else {
+		bus = BUS_ACSI;
+		boottarget = (int)(d4 & 7);
+	}
 	L_BOOTCTRL = boottarget;
 	getsize();
 	setsense(0, 0);
@@ -415,7 +492,7 @@ void ldboot(long d4)
 
 /*
  * In place of the loader's call that fills the kernel's bootargs, just
- * before it starts the kernel: on an ACSI boot 'ACSI' goes in at +48,
+ * before it starts the kernel: 'ACSI' or 'IDE ' goes in at +48 for such a boot,
  * which nothing else uses, for the kernel's acsi driver (driver-acsi,
  * built in) to move the root there. hd's mapdevice names a SCSI disk
  * from the same target (+28) and slice (+40) first.
@@ -424,7 +501,8 @@ void ldargs(void)
 {
 	l_bootargs();
 	if (L_BOOTARGS)			/* cleared otherwise: no stale mark */
-		L_BOOTARGS[12] = fromacsi ? 0x41435349 : 0;
+		L_BOOTARGS[12] = bus == BUS_ACSI ? 0x41435349 :	/* 'ACSI' */
+		    bus == BUS_IDE ? 0x49444520 : 0;			/* 'IDE ' */
 }
 
 /* the loader's entry calls this (jsr, 6 bytes, and a nop): every register

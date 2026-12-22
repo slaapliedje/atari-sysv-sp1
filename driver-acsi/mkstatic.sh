@@ -1,6 +1,6 @@
 #!/bin/sh
 # mkstatic.sh - acsi built into the kernel (it can hold the root: sp1
-# bootdev/, the patcher's acsiboot), on the PC:
+# bootdev/, the patcher's diskboot), on the PC:
 #   sh driver-acsi/mkstatic.sh OUT.o
 # On ASV: cp master.d-acsi /etc/master.d/acsi; mkboot -m /etc/master.d
 # -d /boot acsi.o (OUT.o named acsi.o); INCLUDE:ACSI in /stand/system.
