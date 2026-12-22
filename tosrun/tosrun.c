@@ -544,6 +544,9 @@ static long gemdos(unsigned char *sp)
 		if (isatty(fd))		/* a console never moves: how libraries */
 			return 0;	/* tell a terminal from a file */
 		r = lseek(fd, L(a), W(a + 6) == 0 ? SEEK_SET : W(a + 6) == 1 ? SEEK_CUR : SEEK_END);
+		if (r < 0 && errno == ESPIPE)
+			return 0;	/* a pipe is a device too (a failed seek
+					   makes mintlib give up on the handle) */
 		return r < 0 ? ERANGE_ : r;
 	}
 	case 0x43:			/* Fattrib: name, set, attr */
