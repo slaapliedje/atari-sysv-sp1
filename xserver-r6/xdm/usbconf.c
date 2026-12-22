@@ -37,7 +37,7 @@ extern int gettimeofday(struct timeval *, void *);
 #define UBCTL		"/dev/ub0"
 #define MNTTAB		"/etc/mnttab"
 #define REFRESH_MS	2000	/* the device and disk lists */
-#define JOY_MS		80	/* the joystick page */
+#define JOY_MS		40	/* the joystick page: how often it looks */
 
 static struct ub_devinfo	dev[UB_NDEV];
 static struct ub_storinfo	stor[UB_NSTOR];
@@ -140,6 +140,23 @@ static int read_joy(int n)
 	return r >= 0 && js.present;
 }
 
+static int cur_joy;		/* the joystick on show (set by the page) */
+
+/* the shown joystick's state differs from the last look */
+static int joy_changed(void)
+{
+	static struct ub_joystate last;
+	static int last_joy = -1;
+	int changed;
+
+	if (!read_joy(cur_joy))
+		return last_joy != -2 ? (last_joy = -2, 1) : 0;
+	changed = cur_joy != last_joy || memcmp(&js, &last, sizeof js) != 0;
+	last = js;
+	last_joy = cur_joy;
+	return changed;
+}
+
 static const char *bus_name(void)
 {
 	switch (state >> 8) {
@@ -221,7 +238,9 @@ static int list(void)
 	for (i = 0; i < UB_NDEV; i++)
 		if (dev[i].present)
 			printf("  %2d  %04x:%04x  %-14s %s %s\n", dev[i].addr, dev[i].vid & 0xffff,
-			       dev[i].pid & 0xffff, class_name(dev[i].class), dev[i].mf, dev[i].prod);
+			       dev[i].pid & 0xffff, class_name(dev[i].class),
+			       strstr(dev[i].prod, "Root Hub") ? bus_name() : dev[i].mf,
+			       strstr(dev[i].prod, "Root Hub") ? "root hub" : dev[i].prod);
 	for (i = 0; i < UB_NSTOR; i++)
 		if (stor[i].present)
 			printf("disk /dev/dsk/usb%d: %s %s, %lu MB%s%s%s\n", i, stor[i].vendor, stor[i].product,
@@ -383,7 +402,10 @@ static void draw_devs(void)
 		sprintf(s, "%04x:%04x", dev[i].vid & 0xffff, dev[i].pid & 0xffff);
 		text(font, C_TEXT, PAD + 42, y, s);
 		text(font, C_TEXT, PAD + 132, y, class_name(dev[i].class));
-		sprintf(s, "%s%s%s", dev[i].mf, dev[i].mf[0] && dev[i].prod[0] ? ", " : "", dev[i].prod);
+		if (strstr(dev[i].prod, "Root Hub"))	/* the driver's one name for both cards */
+			sprintf(s, "%s root hub", bus_name());
+		else
+			sprintf(s, "%s%s%s", dev[i].mf, dev[i].mf[0] && dev[i].prod[0] ? ", " : "", dev[i].prod);
 		text(font, C_TEXT, PAD + 254, y, s);
 		y += ROW_H;
 	}
@@ -662,8 +684,14 @@ static int window(void)
 			refresh();
 			last = t;
 			draw();
-		} else if (page == P_JOY)
-			draw();		/* the joystick, live */
+		} else if (page == P_JOY && joy_changed()) {
+			/* the joystick, live: drawn only when it moved, and the
+			 * server waited for, so the picture never lags behind
+			 * a queue of older ones (a TT draws the window more
+			 * slowly than a stick changes) */
+			draw();
+			XSync(dpy, False);
+		}
 		XFlush(dpy);
 		{
 			fd_set r;
