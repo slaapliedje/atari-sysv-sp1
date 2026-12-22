@@ -37,7 +37,7 @@ if [ "`cat /etc/sp1/nova 2>/dev/null`" = yes -a -x /usr/x11r6/bin/xdm -a -x /usr
 	# where it is one Xnova has
 	m=`sed -n 's/^[^#].* -mode \([0-9]*x[0-9]*\).*/\1/p' $xs 2>/dev/null | sed 1q`
 	case "$m" in
-	640x480|800x600|1024x768)	;;
+	640x480|800x600|1024x768|1280x720|1280x768|1280x800|1360x768)	;;
 	*)	m=1024x768 ;;
 	esac
 	exec /usr/x11r6/bin/xdm -nodaemon -config /usr/x11r6/lib/X11/xdm/xdm-config \

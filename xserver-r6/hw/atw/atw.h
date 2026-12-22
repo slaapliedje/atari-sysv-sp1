@@ -95,6 +95,7 @@ extern void atwAccelInit(), atwAccelOn();
 
 /* atwVt.c: switching the card between servers (Ctrl+Alt+F1..F9) */
 extern void atwVtInit(), atwVtPoll(), atwVtSwitch(), atwVtConsole(), atwVtExit();
+extern int  atwLendAlways;	/* Ctrl+Alt+F10 without -vt (Xnova's is 1) */
 extern void atwActivate(), atwDeactivate(), atwDisplayOff();	/* atwInit.c */
 extern void atwInputOn(), atwInputOff();	/* atwIo.c */
 extern int  atwKeysReleaseAll();

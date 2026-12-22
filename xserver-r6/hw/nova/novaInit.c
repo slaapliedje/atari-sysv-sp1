@@ -23,6 +23,9 @@
 #include <sys/wait.h>
 #include <sys/resource.h>
 #include <sys/time.h>
+#include <sys/stat.h>
+#include <time.h>
+#include <utmp.h>
 
 #include "atw.h"
 #include "servermd.h"
@@ -62,8 +65,11 @@ static ColormapPtr novaInstalledMap;
 #define REG(p)	novaReg[p]
 
 /*
- * Modes: VESA DMT 60 Hz, 8 bits per pixel. 1 MB of video memory is all
- * the set-up asks for (MEM_CNTL), which 1024x768 fits.
+ * Modes: VESA DMT / CVT 60 Hz, 8 bits per pixel. The Nova's adapter
+ * reaches 1 MB of video memory (NOVA_LIN_SIZE), so a screen must fit in
+ * it: the widescreen modes up to 1360x768 do, 1440x900 and up do not.
+ * Horizontal values in multiples of 8 (the CRTC counts characters).
+ * The widescreen ones are untested on a real card.
  */
 static struct novaMode {
     int		w, h, khz;
@@ -73,6 +79,10 @@ static struct novaMode {
     {  640, 480, 25175, 16,  96,  48, 10, 2, 33, 0, 0 },
     {  800, 600, 40000, 40, 128,  88,  1, 4, 23, 1, 1 },
     { 1024, 768, 65000, 24, 136, 160,  3, 6, 29, 0, 0 },
+    { 1280, 720, 74500, 64, 128, 192,  3, 5, 20, 0, 1 },	/* CVT */
+    { 1280, 768, 79500, 64, 128, 192,  3, 7, 20, 0, 1 },	/* DMT (CVT) */
+    { 1280, 800, 83500, 72, 128, 200,  3, 6, 22, 0, 1 },	/* DMT (CVT) */
+    { 1360, 768, 85500, 64, 112, 256,  3, 6, 18, 1, 1 },	/* DMT */
 };
 #define NOVA_NMODES	(sizeof novaModes / sizeof novaModes[0])
 
@@ -754,6 +764,9 @@ novaSetMode(m)
     /* The row pitch: the card's driver rounds it up to 128 pixels (896
      * for 800x600) when the memory allows; 1 MB does for all three. */
     novaPitch = (novaLeave & 16) ? m->w : (((m->w + 127) >> 3) & ~15) << 3;
+    /* (where the rounded pitch would not fit the 1 MB: 1360x768) */
+    if ((unsigned long)novaPitch * m->h > NOVA_LIN_SIZE)
+	novaPitch = m->w;
     /* The display FIFO's low-water mark, CRTC_GEN_CNTL bits 16-19: how
      * empty the FIFO between the video memory and the DAC may run
      * before it is refilled.  A PC's BIOS sets it for each mode (Linux
@@ -998,12 +1011,15 @@ novaSaveScreen(pScreen, on)
     return FALSE;
 }
 
+static void novaLendPoll();
+
 /* input, as Xatw takes it (atwIo.c) */
 static void
 novaBlockHandler(index, blockData, pTimeout, pReadmask)
     int		index;
     pointer	blockData, pTimeout, pReadmask;
 {
+    novaLendPoll(pTimeout);
 }
 
 static void
@@ -1186,11 +1202,125 @@ ddxGiveUp()
 }
 
 /* atwIo.c's -vt switching: Xnova has none (atwScreen.vt is 0) */
-void atwVtConsole() { }
 void atwVtSwitch(n) int n; { }
 
 /*
- * -mode WxH       640x480, 800x600 or 1024x768 (the default)
+ * Ctrl+Alt+F10 lends the keyboard and mouse to the console on the TT's own
+ * screen, as Xatw does (../atw/atwVt.c, whose rules these are): Xnova
+ * closes /dev/ikbd and the console gets the keys; the card goes on
+ * showing X. They come back when the console user logs out, when nobody
+ * has logged in there after a minute, or when /tmp/.atwkbd is newer than
+ * the loan (atwkbd). The marker is only looked at, never opened.
+ */
+#define NOVA_KBD_FILE	"/tmp/.atwkbd"
+#define NOVA_LEND_WAIT	60
+int atwLendAlways = 1;
+static int	novaLend;	/* Ctrl+Alt+F10 pressed: lend it at the next block */
+static time_t	novaLent;	/* when it was lent, 0 = it is ours */
+static int	novaLogin;	/* someone was logged in on the console since */
+static int	novaTick;
+
+void
+atwVtConsole()
+{
+    if (!novaLent)
+	novaLend = 1;
+}
+
+/* someone logged in on the console? (compare devices: utmp names the
+ * console by whichever of its device names the login used) */
+static int
+novaConsoleUser()
+{
+    struct utmp *u;
+    struct stat con, st;
+    char path[5 + sizeof(u->ut_line) + 1];
+    int found = 0;
+
+    if (stat("/dev/console", &con) < 0)
+	return 0;
+    setutent();
+    while ((u = getutent()) != NULL) {
+	if (u->ut_type != USER_PROCESS)
+	    continue;
+	strcpy(path, "/dev/");
+	strncat(path, u->ut_line, sizeof(u->ut_line));
+	if (stat(path, &st) == 0 && (st.st_mode & S_IFMT) == S_IFCHR &&
+	    st.st_rdev == con.st_rdev)
+	    found = 1;
+    }
+    endutent();
+    return found;
+}
+
+static void
+novaConsoleSay(msg)
+    char *msg;
+{
+    int fd = open("/dev/console", O_WRONLY | O_NOCTTY | O_NDELAY);
+
+    if (fd >= 0) {
+	write(fd, msg, strlen(msg));
+	close(fd);
+    }
+}
+
+static void
+novaTakeInput(why)
+    char *why;
+{
+    ErrorF("nova: the keyboard back from the console: %s\n", why);
+    novaLent = 0;
+    atwInputOn();
+}
+
+/* from the block handler: lend, or once a second while lent, take back */
+static void
+novaLendPoll(pTimeout)
+    pointer pTimeout;
+{
+    static struct timeval tv;
+    struct timeval **tvp = (struct timeval **)pTimeout;
+    struct stat st;
+    time_t now;
+
+    if (novaLend) {
+	novaLend = 0;
+	atwKeysReleaseAll();
+	atwInputOff();
+	novaLent = time((time_t *)0);
+	novaLogin = novaConsoleUser();
+	novaTick = 0;
+	ErrorF("nova: Ctrl+Alt+F10: the keyboard lent to the console%s\n",
+	       novaLogin ? " (someone is logged in there)" : "");
+	novaConsoleSay("\r\nThe keyboard is here now (Ctrl+Alt+F10 on the Nova's X screen).\r\n"
+		       "Logging out, or atwkbd, gives it back to X; so does a minute without a login.\r\n");
+    }
+    if (!novaLent)
+	return;
+    /* (wake every 200 ms while lent: nothing else will) */
+    if (tvp && (*tvp == NULL || (*tvp)->tv_sec > 0 || (*tvp)->tv_usec > 200000)) {
+	tv.tv_sec = 0;
+	tv.tv_usec = 200000;
+	*tvp = &tv;
+    }
+    if (++novaTick < 5)
+	return;
+    novaTick = 0;
+    now = time((time_t *)0);
+    if (stat(NOVA_KBD_FILE, &st) == 0 && st.st_mtime >= novaLent)
+	novaTakeInput("atwkbd");
+    else if (novaConsoleUser())
+	novaLogin = 1;
+    else if (novaLogin)
+	novaTakeInput("logged out");
+    else if (now - novaLent >= NOVA_LEND_WAIT)
+	novaTakeInput("no login within a minute");
+}
+
+/*
+ * -mode WxH       640x480, 800x600, 1024x768 (the default), or wide:
+ *                 1280x720, 1280x768, 1280x800, 1360x768
  * -copy8, -copy16 write the card a byte or a word at a time (default:
  *                 longwords, which the VME bus splits into words)
  * -dsra N         the ATI-68860's Device Setup Register A (default 0x68:

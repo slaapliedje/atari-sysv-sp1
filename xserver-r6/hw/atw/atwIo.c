@@ -255,7 +255,10 @@ atwKey(code)
 	atwCtrl = !up;
     else if (sc == SC_ALT)
 	atwAlt = !up;
-    if (atwScreen.vt && sc >= SC_F1 && sc <= SC_F10) {
+    /* Ctrl+Alt+F1..F9 with -vt; F10, the console's loan, with -vt or in a
+     * server that lends without it (atwLendAlways: Xnova) */
+    if ((atwScreen.vt || (atwLendAlways && sc == SC_F10)) &&
+	sc >= SC_F1 && sc <= SC_F10) {
 	if (!up && atwCtrl && atwAlt) {
 	    if (getenv("ATW_DEBUG"))
 		ErrorF("atw: Ctrl+Alt+F%d\n", sc - SC_F1 + 1);

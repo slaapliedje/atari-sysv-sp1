@@ -48,6 +48,7 @@
 #define ATW_KBD_FILE	"/tmp/.atwkbd"	/* atwkbd: the keyboard back to X */
 #define ATW_LEND_WAIT	60		/* s: the console gets it if someone logs in */
 
+int atwLendAlways = 0;		/* (Xatw lends only with -vt) */
 static volatile int atwVtSig;	/* a SIGUSR2 came */
 static int	atwVtWant;	/* Ctrl+Alt+Fn pressed: switch to n */
 static int	atwVtPrev;	/* the server we took the card from */

@@ -1,8 +1,9 @@
 /*
- * atwconf - the ATW800/2's screen mode, in a dialog: the modes Xatw
- * offers (Xatw -listmodes), greyed out where the card has too little
- * video memory, with how to set its jumpers for 4 MB, and Apply, which
- * writes the mode into xdm's Xservers and restarts X.
+ * atwconf - the screen mode, in a dialog: the modes the X server offers
+ * (Xatw or Xnova -listmodes, whichever xdm's Xservers starts), greyed out
+ * where an ATW800/2 has too little video memory, with how to set its
+ * jumpers for 4 MB, and Apply, which writes the mode into xdm's Xservers
+ * and restarts X.
  *
  *   atwconf                    the dialog, on $DISPLAY
  *   atwconf -l                 the modes as text: which fit, the one set
@@ -45,6 +46,7 @@ extern int kill(pid_t, int);
 extern int select(int, fd_set *, fd_set *, fd_set *, struct timeval *);
 
 #define XATW		"/usr/x11r6/bin/Xatw"
+#define XNOVA		"/usr/x11r6/bin/Xnova"
 #define XDMDIR		"/usr/x11r6/lib/X11/xdm"
 #define XSERVERS	XDMDIR "/Xservers"
 #define XSERVERS_NEW	XDMDIR "/Xservers.new"
@@ -68,20 +70,29 @@ static int	card_mb;		/* 0: not known */
 static char	card_id[80];		/* "V0205 build ...", from xdm-errors */
 static int	set_w = 640, set_h = 480, set_depth = 8;	/* Xservers */
 static int	run_w, run_h, run_depth;	/* the running server, if Xatw */
+static int	nova;			/* Xservers starts Xnova (a Nova/Mach64) */
+static const char *server = XATW;	/* the server Xservers starts */
+static const char *card_name = "ATW800/2";
 
 /* --- the modes, the card, the Xservers line --------------------------- */
 
 static int load_modes(void)
 {
-	FILE *p = popen(XATW " -listmodes 2>&1", "r");
-	char line[200];
+	char cmd[100], line[200];
+	FILE *p;
 	Mode m;
 
-	if (p == NULL)
+	sprintf(cmd, "%s -listmodes 2>&1", server);
+	if ((p = popen(cmd, "r")) == NULL)
 		return 0;
 	while (fgets(line, sizeof line, p) != NULL && nmode < MAXMODE)
 		if (sscanf(line, " -mode %dx%d -depth %d (%d Hz)", &m.w, &m.h, &m.depth, &m.hz) == 4) {
 			m.needs4 = strstr(line, "needs 4 MB") != NULL;
+			mode[nmode++] = m;
+		} else if (sscanf(line, " -mode %dx%d (%d Hz", &m.w, &m.h, &m.hz) == 3) {
+			/* Xnova's: "-mode 1024x768  (60 Hz, 8 bpp)" */
+			m.depth = 8;
+			m.needs4 = 0;
 			mode[nmode++] = m;
 		}
 	pclose(p);
@@ -164,7 +175,8 @@ static int write_file(const char *path, const char *buf)
 	return close(fd);
 }
 
-/* the Xatw line: the first that is not a comment and names Xatw */
+/* the server's line: the first that is not a comment and names Xatw or
+ * Xnova */
 static char *xatw_line(char *buf, char **end)
 {
 	char *l = buf, *e;
@@ -179,7 +191,7 @@ static char *xatw_line(char *buf, char **end)
 			char c = *e;
 
 			*e = '\0';
-			if (strstr(l, "Xatw") != NULL) {
+			if (strstr(l, "Xatw") != NULL || strstr(l, "Xnova") != NULL) {
 				*e = c;
 				*end = e;
 				return l;
@@ -190,6 +202,14 @@ static char *xatw_line(char *buf, char **end)
 	return NULL;
 }
 
+/* a file whose first word is "yes" (what the boot found) */
+static int is_yes(const char *path)
+{
+	char buf[MAXFILE];
+
+	return read_file(path, buf) >= 3 && strncmp(buf, "yes", 3) == 0;
+}
+
 static void read_set_mode(void)
 {
 	char buf[MAXFILE], *l, *e, *t;
@@ -197,6 +217,13 @@ static void read_set_mode(void)
 	if (read_file(XSERVERS, buf) < 0 || (l = xatw_line(buf, &e)) == NULL)
 		return;
 	*e = '\0';
+	/* a Nova: the boot found one (xdm.sh then starts Xnova with this
+	 * line's -mode), or the line names Xnova itself */
+	if (strstr(l, "Xnova") != NULL || is_yes("/etc/opt/sp1/nova") || is_yes("/etc/sp1/nova")) {
+		nova = 1;
+		server = XNOVA;
+		card_name = "Nova";
+	}
 	for (t = strtok(l, " \t"); t != NULL; t = strtok(NULL, " \t"))
 		if (!strcmp(t, "-mode") && (t = strtok(NULL, " \t")) != NULL)
 			sscanf(t, "%dx%d", &set_w, &set_h);
@@ -216,7 +243,7 @@ static int write_mode(const Mode *m, char *err)
 		return -1;
 	}
 	if ((l = xatw_line(buf, &e)) == NULL || e - l >= (int)sizeof line) {
-		sprintf(err, "no Xatw line in %s", XSERVERS);
+		sprintf(err, "no Xatw or Xnova line in %s", XSERVERS);
 		return -1;
 	}
 	memcpy(line, l, e - l);
@@ -235,7 +262,7 @@ static int write_mode(const Mode *m, char *err)
 		o += sprintf(o, "%s%s", o == out + (l - buf) ? "" : " ", t);
 	}
 	o += sprintf(o, " -mode %dx%d", m->w, m->h);
-	if (m->depth != 8)
+	if (m->depth != 8 && !nova)
 		o += sprintf(o, " -depth %d", m->depth);
 	strcpy(o, e);
 	if (write_file(XSERVERS_NEW, out) < 0) {
@@ -562,9 +589,12 @@ static void draw_dlg(void)
 	int lh = font->ascent + font->descent + 2, y = PAD, i, n;
 
 	rect(C_FACE, 0, 0, DLG_W, dlg_h);
-	text(bold, C_TEXT, PAD, y, "ATW800/2 screen mode");
+	sprintf(s, "%s screen mode", card_name);
+	text(bold, C_TEXT, PAD, y, s);
 	y += bold->ascent + bold->descent + 8;
-	if (card_mb)
+	if (nova)
+		strcpy(s, "Card: Nova/Mach64 (Xnova), 256 colours");
+	else if (card_mb)
 		sprintf(s, "Card: %s%s%d MB of video memory", card_id, card_id[0] ? ", " : "", card_mb);
 	else
 		strcpy(s, "Card: its video memory is not known (no Xatw has run)");
@@ -670,7 +700,7 @@ static int dialog(void)
 			sel = i;
 	layout();
 	update_apply();
-	make_window(DLG_W, dlg_h, 0, "ATW800/2 screen mode");
+	make_window(DLG_W, dlg_h, 0, "Screen mode");
 	for (;;) {
 		XNextEvent(dpy, &ev);
 		switch (ev.type) {
@@ -859,7 +889,9 @@ static void list(void)
 {
 	int i;
 
-	if (card_mb)
+	if (nova)
+		printf("card: Nova/Mach64 (Xnova)\n");
+	else if (card_mb)
 		printf("card: %s%s%d MB of video memory\n", card_id, card_id[0] ? ", " : "", card_mb);
 	else
 		printf("card: video memory not known (no Xatw has run)\n");
@@ -883,7 +915,8 @@ static int set_cmd(int w, int h, int depth, int yes)
 		if (mode[i].w == w && mode[i].h == h && mode[i].depth == depth)
 			break;
 	if (i == nmode) {
-		fprintf(stderr, "atwconf: Xatw has no %dx%d at depth %d (atwconf -l lists the modes)\n", w, h, depth);
+		fprintf(stderr, "atwconf: %s has no %dx%d at depth %d (atwconf -l lists the modes)\n",
+			nova ? "Xnova" : "Xatw", w, h, depth);
 		return 1;
 	}
 	if (!fits(&mode[i])) {
@@ -939,11 +972,11 @@ int main(int argc, char **argv)
 		}
 		return 0;
 	}
+	read_set_mode();		/* the mode set, and which server: Xatw or Xnova */
 	if (!load_modes()) {
-		fprintf(stderr, "atwconf: %s -listmodes gave no modes\n", XATW);
+		fprintf(stderr, "atwconf: %s -listmodes gave no modes\n", server);
 		return 1;
 	}
-	read_set_mode();
 	if (argc > 1 && !strcmp(argv[1], "-l")) {
 		card_from_log();
 		list();
