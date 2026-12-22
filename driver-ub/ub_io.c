@@ -215,6 +215,64 @@ unsigned val;
 	ub_wr16(ub_fifo_wswap ? SWAP16(val) : (val & 0xffff));
 }
 
+/*
+ * The Lightning's FIFO data, n words at once.  A word at a time through
+ * ub_rd16plain() was 24 us a word (two calls, the bus and the byte order
+ * looked at again each time): nine tenths of a stick's reading time.
+ * Here both are settled first and the copy is one move a word (the
+ * 68030 takes an odd address too).  0: not this bus, do it the slow way.
+ */
+#define UB_X8(op)	op; op; op; op; op; op; op; op
+int
+ub_getwords(p, n)
+unsigned short *p;
+long n;
+{
+	register volatile unsigned short *r = l_data;
+	register unsigned short *d = p, w;
+	register long i;
+
+	if (ub_bus != UB_LIGHTNING)
+		return 0;
+	if ((ub_swap != 0) == (ub_fifo_rswap != 0)) {	/* the swaps cancel */
+		for (i = n >> 3; i > 0; i--) {
+			UB_X8(*d++ = *r);
+		}
+		for (i = n & 7; i > 0; i--)
+			*d++ = *r;
+	} else
+		for (i = n; i > 0; i--) {
+			w = *r;
+			*d++ = (w << 8) | (w >> 8);
+		}
+	return 1;
+}
+
+int
+ub_putwords(p, n)
+unsigned short *p;
+long n;
+{
+	register volatile unsigned short *r = l_data;
+	register unsigned short *d = p, w;
+	register long i;
+
+	if (ub_bus != UB_LIGHTNING)
+		return 0;
+	if ((ub_swap != 0) == (ub_fifo_wswap != 0)) {
+		for (i = n >> 3; i > 0; i--) {
+			UB_X8(*r = *d++);
+		}
+		for (i = n & 7; i > 0; i--)
+			*r = *d++;
+	} else
+		for (i = n; i > 0; i--) {
+			w = *d++;
+			*r = (w << 8) | (w >> 8);
+		}
+	return 1;
+}
+
 /* The chip's ID register, read with and without a swap, says which way
  * this bus hands words over: 0x61xx is the ISP1160. */
 int

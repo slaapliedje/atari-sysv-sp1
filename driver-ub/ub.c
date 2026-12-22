@@ -368,6 +368,22 @@ static int ub_held;		/* UBIOC_STOP: the daemon leaves the stack down */
 #define UB_BOUNCE	(16 * 1024)	/* a raw request's kernel buffer */
 static char *ub_bounce;
 
+/*
+ * Read-ahead.  Every disk command costs some 16 ms before its first
+ * byte, and pcfs reads its files a 512-byte block at a time: 23 KB/s on
+ * a TT where larger requests do 60 to 80.  So a small cache read that
+ * goes on where the last one ended fetches UB_RABYTES, and the reads
+ * after it are served from there.  Not more than 8 KB (0.1 s): the
+ * stack is locked meanwhile, and a USB mouse waits for it.  Good while
+ * ub_stor_gen stands (no write, no device come or gone).
+ */
+#define UB_RABYTES	(8 * 1024)
+static char *ub_rabuf;
+static struct ub_stor *ub_ras;		/* whose blocks, 0: none */
+static unsigned long ub_ralba, ub_ran, ub_ragen;
+static struct ub_stor *ub_rans;		/* the last small read's unit */
+static unsigned long ub_ranext;		/* and the block after it */
+
 /* The stack's memory, taken from the kernel the first time the stack
  * starts: the device table (32 devices, 82 KB), the configuration
  * descriptor buffer and the raw I/O bounce buffer.  Static arrays would
@@ -382,6 +398,7 @@ ub_mem()
 	usb_dev = (struct usb_device *)kmem_alloc(sizeof(struct usb_device) * USB_MAX_DEVICE, KM_SLEEP);
 	usb_cfgbuf = (unsigned char *)kmem_alloc(USB_CONFIG_BUFFER_SIZE, KM_SLEEP);
 	ub_bounce = (char *)kmem_alloc(UB_BOUNCE, KM_SLEEP);
+	ub_rabuf = (char *)kmem_alloc(UB_RABYTES, KM_SLEEP);	/* can do without */
 	if (usb_dev == (struct usb_device *)0 || usb_cfgbuf == (unsigned char *)0 ||
 	    ub_bounce == (char *)0) {
 		cmn_err(CE_WARN, "ub0: no memory for the USB stack");
@@ -764,6 +781,15 @@ int cmd, arg, mode;
 		ub_joystate(UB_JOY(dev), &st);
 		return ub_err(copyout((caddr_t)&st, (caddr_t)arg, sizeof st) ? EFAULT : 0);
 	}
+	case UBIOC_STATS: {
+		struct ub_stats st;
+
+		ub_lock();
+		st = ub_stats;
+		bzero((caddr_t)&ub_stats, sizeof ub_stats);
+		ub_unlock();
+		return ub_err(copyout((caddr_t)&st, (caddr_t)arg, sizeof st) ? EFAULT : 0);
+	}
 	case UBIOC_IKBD:
 		if (drv_priv(UB_UCRED))
 			return ub_err(EPERM);
@@ -851,6 +877,44 @@ int write;
 	return copyout(ub_bounce, (caddr_t)addr, len) ? -1 : 0;
 }
 
+/* a small cache read through the read-ahead buffer: 1 when addr has
+ * the data, 0 when it is still to be read.  With the stack locked. */
+static int
+ub_ahead(s, lba, n, addr)
+struct ub_stor *s;
+unsigned long lba, n;
+unsigned char *addr;
+{
+	unsigned long bs = s->blocksize, want;
+	int seq = ub_rans == s && ub_ranext == lba;
+
+	if (ub_rabuf == (char *)0 || n * bs >= UB_RABYTES)
+		return 0;
+	ub_rans = s;
+	ub_ranext = lba + n;
+	if (ub_ras != s || ub_ragen != ub_stor_gen || lba < ub_ralba ||
+	    lba + n > ub_ralba + ub_ran) {
+		if (!seq)
+			return 0;
+		want = UB_RABYTES / bs;
+		if (want > s->blocks - lba)
+			want = s->blocks - lba;
+		if (want < n)
+			return 0;
+		ub_ras = (struct ub_stor *)0;
+		ub_ragen = ub_stor_gen;
+		ub_stats.ra_fills++;
+		if (ub_stor_read(s, lba, want, (unsigned char *)ub_rabuf) < 0)
+			return 0;	/* perhaps a block not asked for */
+		ub_ras = s;
+		ub_ralba = lba;
+		ub_ran = want;
+	} else
+		ub_stats.ra_hits++;
+	bcopy(ub_rabuf + (lba - ub_ralba) * bs, (caddr_t)addr, n * bs);
+	return 1;
+}
+
 void
 ubstrategy(bp)
 struct buf *bp;
@@ -893,7 +957,10 @@ struct buf *bp;
 	addr = (unsigned char *)bp->b_un.b_addr;
 	max = (bp->b_flags & B_PHYS) ? UB_BOUNCE / bs : UB_CHUNK / bs;
 	ub_lock();
-	for (done = 0; done < n; done += chunk) {
+	done = 0;
+	if (!write && (bp->b_flags & B_PHYS) == 0 && ub_ahead(s, lba, n, addr))
+		done = n;
+	for (; done < n; done += chunk) {
 		chunk = n - done;
 		if (chunk > max)
 			chunk = max;
@@ -1226,6 +1293,8 @@ ub_unload()
 		kmem_free((caddr_t)usb_cfgbuf, USB_CONFIG_BUFFER_SIZE);
 	if (ub_bounce != (char *)0)
 		kmem_free((caddr_t)ub_bounce, UB_BOUNCE);
+	if (ub_rabuf != (char *)0)
+		kmem_free((caddr_t)ub_rabuf, UB_RABYTES);
 	if (ub_padraw != (unsigned char *)0)
 		kmem_free((caddr_t)ub_padraw, UB_PADRAW);
 	return 0;

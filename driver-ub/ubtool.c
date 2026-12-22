@@ -134,7 +134,7 @@ char **argv;
 	int n, i, r;
 
 	if (argc < 2) {
-		printf("usage: ubtool start [lightning|netusbee]|stop|poll [N]|devs|stor|read UNIT LBA N|dd UNIT LBA N|daemon|hid|joy [N [SECONDS [raw]]]|ikbd HH ...\n");
+		printf("usage: ubtool start [lightning|netusbee]|stop|poll [N]|devs|stor|read UNIT LBA N|dd UNIT LBA N|stats|daemon|hid|joy [N [SECONDS [raw]]]|ikbd HH ...\n");
 		return 2;
 	}
 	if ((fd = open("/dev/ub0", O_RDWR)) < 0)
@@ -173,7 +173,18 @@ char **argv;
 	else if ((strcmp(argv[1], "read") == 0 || strcmp(argv[1], "dd") == 0) && argc == 5)
 		read_blocks((int)number(argv[2]), number(argv[3]), number(argv[4]),
 		    argv[1][0] == 'd');
-	else if (strcmp(argv[1], "hid") == 0) {
+	else if (strcmp(argv[1], "stats") == 0) {
+		struct ub_stats t;
+
+		if (ioctl(fd, UBIOC_STATS, &t) < 0) {
+			perror("ubtool stats");
+			return 1;
+		}
+		printf("disk commands %lu, chip jobs %lu, %lu bytes\n", t.cmds, t.jobs, t.bytes);
+		printf("sent again %lu, %lu of them after a nap; looks while waiting %lu\n", t.resends, t.naps, t.polls);
+		printf("ms: sending %lu, napping %lu, waiting %lu, copying %lu\n", t.t_send, t.t_nap, t.t_wait, t.t_copy);
+		printf("read-ahead: %lu fetches, %lu requests served from it\n", t.ra_fills, t.ra_hits);
+	} else if (strcmp(argv[1], "hid") == 0) {
 		static struct ub_hidinfo h[UB_NHID];
 
 		if (ioctl(fd, UBIOC_HID, h) < 0)

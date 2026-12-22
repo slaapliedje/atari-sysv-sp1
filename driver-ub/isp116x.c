@@ -533,6 +533,15 @@ write_ptddata_to_fifo(struct isp116x *isp116x, void *buf, long len)
 	 * for an unaligned buffer, it's easier to use the raw write function
 	 * and explicitly swap the bytes.
 	 */
+	/* ASV: the whole words at once where the bus can (ub_io.c); only an
+	 * odd byte is left for the code below */
+	if (len > 1 && ub_putwords(dp2, len >> 1))
+	{
+		dp2 += len >> 1;
+		dp = (unsigned char *)dp2;
+		len &= 1;
+	}
+
 	if ((unsigned long)dp2 & 1)
 	{
 		/* not aligned */
@@ -624,6 +633,15 @@ read_ptddata_from_fifo(struct isp116x *isp116x, void *buf, long len)
 	 * and explicitly swap the bytes.
 	 */
 	DEBUG(("read fifo %ld bytes into %p (%s)", len, buf, ((unsigned long)dp2 & 1) ? "unaligned" : "aligned"));
+	/* ASV: the whole words at once where the bus can (ub_io.c); only an
+	 * odd byte is left for the code below */
+	if (len > 1 && ub_getwords(dp2, len >> 1))
+	{
+		dp2 += len >> 1;
+		dp = (unsigned char *)dp2;
+		len &= 1;
+	}
+
 	if ((unsigned long)dp2 & 1)
 	{
 		/* not aligned */
@@ -877,6 +895,22 @@ isp116x_interrupt(struct isp116x *isp116x)
 	return ret;
 }
 
+/* ASV: where bulk transfers spend their time (UBIOC_STATS), by the
+ * chip's own frame counter: 1 ms, 16 bits */
+struct ub_stats ub_stats;
+
+static unsigned long
+ub_frame(struct isp116x *isp116x)
+{
+	unsigned long f;
+
+	MINT_INT_OFF;
+	f = isp116x_read_reg32(isp116x, HCFMNUM) & 0xffff;
+	MINT_INT_ON;
+	return f;
+}
+#define UB_SINCE(a, b)	(((b) - (a)) & 0xffff)
+
 /* With one PTD we can transfer almost 1K in one go;
  * HC does the splitting into endpoint digestible transactions
  */
@@ -932,6 +966,8 @@ isp116x_submit_job(struct usb_device *dev, unsigned long pipe,
 	short retries = ((type==PIPE_INTERRUPT) || (flags&USB_BULK_FLAG_EARLY_TIMEOUT)) ? 0 : time_out;
 	short set_extra_delay = 0;
 	short poll_interrupts = 0;
+	short bulk = usb_pipebulk(pipe) != 0;
+	unsigned long f0 = 0, f1 = 0;
 
 	DEBUG(("------------------------------------------------"));
 	dump_msg(dev, pipe, buffer, len, "SUBMIT");
@@ -1033,8 +1069,17 @@ retry_same:
 	if (poll_interrupts && ikbd_int_pending())
 		fake_ikbd_int();
 
+	if (bulk)
+		f0 = ub_frame(isp116x);
+
 	/* Pack data into FIFO ram */
 	pack_fifo(isp116x, dev, pipe, ptd, buffer, len);
+
+	if (bulk) {
+		f1 = ub_frame(isp116x);
+		ub_stats.jobs++;
+		ub_stats.t_send += UB_SINCE(f0, f1);
+	}
 
 # ifdef EXTRA_DELAY
 	mdelay(EXTRA_DELAY);
@@ -1042,6 +1087,12 @@ retry_same:
 	if(set_extra_delay)
 	{
 		mdelay(2);
+		if (bulk) {
+			f0 = f1;
+			f1 = ub_frame(isp116x);
+			ub_stats.naps++;
+			ub_stats.t_nap += UB_SINCE(f0, f1);
+		}
 	}
 
 	/* Start the data transfer */
@@ -1060,6 +1111,8 @@ retry_same:
 
 		/* Check whether the controller is done */
 		stat = isp116x_interrupt(isp116x);
+		if (bulk)
+			ub_stats.polls++;
 
 		if (stat < 0)
 		{
@@ -1118,11 +1171,21 @@ retry_same:
 	if (poll_interrupts && ikbd_int_pending())
 		fake_ikbd_int();
 
+	if (bulk) {
+		f0 = ub_frame(isp116x);
+		ub_stats.t_wait += UB_SINCE(f1, f0);
+	}
+
 	/* Unpack data from FIFO ram */
 	cc = unpack_fifo(isp116x, dev, pipe, ptd, buffer, len);
 
 	i = PTD_GET_COUNT(ptd);
 	done += i;
+	if (bulk) {
+		f1 = ub_frame(isp116x);
+		ub_stats.t_copy += UB_SINCE(f0, f1);
+		ub_stats.bytes += i;
+	}
 	buffer = (char *)buffer + i;
 	len -= i;
 
@@ -1169,6 +1232,8 @@ retry_same:
 		if (retries)
 		{
 			--retries;
+			if (bulk)
+				ub_stats.resends++;
 			if (cc == TD_NOTACCESSED && PTD_GET_ACTIVE(ptd) && !PTD_GET_COUNT(ptd))
 			{
 				set_extra_delay = 1;

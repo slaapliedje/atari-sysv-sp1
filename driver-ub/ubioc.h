@@ -18,6 +18,7 @@
 #define UBIOC_STOP	(UBIOC | 11)	/* the stack down (the daemon brings it up again) */
 #define UBIOC_JOY	(UBIOC | 12)	/* on /dev/joyN; arg: struct ub_joystate, as it is now */
 #define UBIOC_JOYINFO	(UBIOC | 13)	/* arg: struct ub_joyinfo[UB_NJOY] */
+#define UBIOC_STATS	(UBIOC | 14)	/* arg: struct ub_stats, since the last call; clears them */
 
 /* UBIOC_START's arg: the bus to use, 0 = the one found at boot (the
  * Lightning VME first); UBIOC_STATUS returns ub_state | bus << 8 */
@@ -44,6 +45,15 @@ struct ub_rw {
 	int		unit;		/* index into UBIOC_STOR's list */
 	unsigned long	lba, n;		/* blocks */
 	char		*buf;		/* n * blocksize bytes */
+};
+
+/* where bulk transfers spend their time; the t_ in USB frames (1 ms) */
+struct ub_stats {
+	unsigned long	cmds, jobs, bytes;	/* disk commands, chip jobs */
+	unsigned long	resends, naps;		/* jobs sent again; of these after a nap */
+	unsigned long	polls;			/* looks at the chip while waiting */
+	unsigned long	t_send, t_nap, t_wait, t_copy;
+	unsigned long	ra_fills, ra_hits;	/* read-ahead: commands, requests served */
 };
 
 struct ub_hidinfo {

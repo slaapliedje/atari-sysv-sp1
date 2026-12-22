@@ -241,3 +241,25 @@ endpoint's packet, or than 32 bytes, are refused.  `ubuser -r` dumps
 every HID interface's report descriptor and a few reports from user
 space (stop the daemon and `ubtool stop` first; `ubtool start` after,
 the stop holds until then).
+
+2026-12-22, ub 0.11: faster sticks.  Reading files from a mounted stick
+ran at 33 KB/s on the TT (Lightning VME, SanDisk Cruzer Fit).  `ubtool
+stats` (UBIOC_STATS, new: counters since the last call, timed by the
+chip's own 1 ms frame counter) showed 11.4 of 12.3 s going into copying
+words out of the FIFO, 24 us each: two calls a word, the bus and the byte
+order looked at every time, and two swaps that cancel out.
+ub_getwords/ub_putwords (ub_io.c) settle that once and move a word an
+instruction; the NetUSBee still goes word by word (its frozen-cache
+accesses need the same treatment).  And as a disk command costs some
+16 ms before its first byte while pcfs asks for 512 bytes at a time, a
+small read that goes on where the last one ended now fetches 8 KB
+(ub_ahead, ub.c), dropped at any write or when a device comes or goes.
+Not more, as the stack is locked meanwhile and a USB mouse waits.
+Result on the TT: 81 KB/s, an 880 KB ADF in 10.8 s, of which the driver
+is 2.5; the rest is pcfs, the buffer cache, the reading program and the
+joystick and mouse polls, so that is where to look next.
+113 ADFs (104 MB) read in 19 minutes, 91 KB/s, every checksum right.
+
+The 2 GB limit is the raw device's only (and the block device's when read
+as a file): pcfs asks by block number, and a file past 2 GB on a mounted
+stick reads right.

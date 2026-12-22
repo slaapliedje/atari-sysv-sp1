@@ -14,6 +14,8 @@ struct ub_stor {
 };
 extern struct ub_stor ub_stor[UB_STOR_MAX];
 
+extern unsigned long ub_stor_gen;	/* changes when what is on a unit may have */
+
 long ub_stor_init();			/* register the class driver */
 long ub_stor_attach();			/* (s) ready, inquiry, capacity */
 long ub_stor_read();			/* (s, lba, n, buf) */

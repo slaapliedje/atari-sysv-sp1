@@ -112,6 +112,7 @@ unsigned long *actp;
 	w[13] = s->lun;
 	w[14] = cblen;
 	memcpy(w + 15, cb, cblen);
+	ub_stats.cmds++;
 	if (usb_bulk_msg(s->dev, pout, w, CBW_SIZE, &act, USB_CNTL_TIMEOUT * 5, 0) < 0 || act != CBW_SIZE) {
 		DEBUG(("ubstor: CBW not taken, status %lx", s->dev->status));
 		bbb_reset(s);
@@ -237,6 +238,10 @@ struct ub_stor *s;
 	return 0;
 }
 
+/* moves on at every write and whenever a device comes or goes: a copy
+ * of a unit's blocks (ub.c's read-ahead) is good only while it stands */
+unsigned long ub_stor_gen;
+
 /* n blocks from lba into buf (n * blocksize bytes) */
 long
 ub_stor_read(s, lba, n, buf)
@@ -262,6 +267,7 @@ unsigned char *buf;
 	unsigned char cb[10];
 
 	memset(cb, 0, sizeof cb);
+	ub_stor_gen++;
 	cb[0] = 0x2a;
 	cb[2] = lba >> 24; cb[3] = lba >> 16; cb[4] = lba >> 8; cb[5] = lba;
 	cb[7] = n >> 8; cb[8] = n;
@@ -275,6 +281,7 @@ struct ub_stor *s;
 {
 	int i;
 
+	ub_stor_gen++;
 	for (i = 0; i < 10; i++) {
 		if (ub_stor_test_ready(s) == 0)
 			break;
@@ -355,6 +362,7 @@ struct usb_device *dev;
 {
 	int i;
 
+	ub_stor_gen++;
 	for (i = 0; i < UB_STOR_MAX; i++)
 		if (ub_stor[i].dev == dev)
 			ub_stor[i].dev = (struct usb_device *)0, ub_stor[i].ready = 0;
