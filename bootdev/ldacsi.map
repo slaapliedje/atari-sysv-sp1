@@ -1,0 +1,15 @@
+001d7ab0 T ldentry
+001d7aca t copy
+001d7aea t irq
+001d7b04 t acsi_cmd
+001d7c32 t setsense
+001d7c84 T ldrun
+001d81b8 T ldboot
+001d82f8 A __bss_start
+001d82f8 A _edata
+001d82f8 A _etext
+001d82f8 b bounce
+001d84f8 b sense
+001d850a b nblocks
+001d850e b boottarget
+001d8512 A _end
