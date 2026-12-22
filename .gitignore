@@ -27,3 +27,6 @@ bootdev/acsi.o
 bootdev/rootof
 bootdev/ide.o
 bootdev/ASVBOOT.PRG
+tosrun/tosrun
+tosrun/tests/*.tos
+tosrun/tests/*.ttp

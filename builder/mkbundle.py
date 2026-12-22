@@ -186,6 +186,9 @@ def main():
     # clock: ttntp, static like rsync (sp1/tools/ttntp/README.md)
     os.makedirs(os.path.join(B, "clock"))
     shutil.copy(os.path.join(SP1, "tools", "ttntp", "ttntp"), os.path.join(B, "clock", "ttntp"))
+    # tosrun: sp1/tosrun/build.sh's TOS program runner
+    os.makedirs(os.path.join(B, "tosrun"))
+    shutil.copy(os.path.join(SP1, "tosrun", "tosrun"), os.path.join(B, "tosrun", "tosrun"))
     # tmod: sp1/tmod/build.sh's static MOD player
     os.makedirs(os.path.join(B, "tmod"))
     shutil.copy(os.path.join(SP1, "tmod", "tmod"), os.path.join(B, "tmod", "tmod"))

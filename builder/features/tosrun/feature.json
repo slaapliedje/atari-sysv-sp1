@@ -1,0 +1,22 @@
+{
+  "title": "TOS programs on Unix (tosrun)",
+  "version": 1,
+  "changes": {
+    "1": "First version (patcher 1.6): text-mode TOS programs."
+  },
+  "description": "tosrun runs an Atari TOS program (.TOS, .TTP, .PRG) as an ordinary Unix process: tosrun PROGRAM.TTP arguments. The 68030 runs the program's own code; tosrun loads and relocates it and carries out its GEMDOS, BIOS and XBIOS calls with Unix ones: the console is the terminal, files are Unix files (C:\\DIR\\FILE.TXT is dir/FILE.TXT, an existing name found in any case), the arguments arrive whole (the ARGV convention). Programs built with mintlib (gcc) run, with stdio, floating point, time and directories. The first step towards running GEM programs from Unix, in the spirit of Apple's A/UX: programs that use GEM windows (AES/VDI), go to supervisor mode or touch the hardware stop with a message saying so. -m sets the memory beyond the program's size (default 1024 KB), -v -vv trace its calls. Installed in /opt/sp1/bin.",
+  "host": "host.py",
+  "guest": "install.sh",
+  "options": {
+    "tosrun": "~/dev/asv/sp1/tosrun/tosrun"
+  },
+  "advanced": [
+    "tosrun"
+  ],
+  "labels": {
+    "tosrun": "tosrun build"
+  },
+  "bundle": {
+    "tosrun": "tosrun"
+  }
+}

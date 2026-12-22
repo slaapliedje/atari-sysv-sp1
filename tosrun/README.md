@@ -1,0 +1,88 @@
+# tosrun: TOS programs on Atari System V
+
+The first step of a GEM layer for ASV in the spirit of Apple's A/UX, which
+ran Macintosh programs under Unix: `tosrun` runs an Atari TOS program as an
+ordinary Unix process.
+
+    tosrun [-m KB] [-v] PROGRAM [ARGUMENTS...]
+
+    tosrun LHARC.TTP x archive.lzh
+    tosrun -m 4096 big.ttp          # 4 MB beyond the program's own size
+    tosrun -vv test.tos             # trace every call
+
+In the patcher it is the feature `tosrun` (installed in `/opt/sp1/bin`).
+
+## How it works
+
+The TT's 68030 runs the program's own code. tosrun reads the program
+(the GEMDOS header, text, data, BSS and the relocation stream), relocates
+it into its own memory, builds the basepage (command line, environment,
+the TPA bounds) and jumps to it with a0 = 0, as GEMDOS does.
+
+ASV knows nothing of TOS's traps, and it turns them into signals that a
+plain user program can catch; measured on ASV:
+
+| Trap | Signal | Saved pc | Saved a7 |
+|---|---|---|---|
+| `trap #1` (GEMDOS) | SIGTRAP | at the trap (ASV treats it as a breakpoint); +2 to go on | 8 below the program's stack |
+| `trap #13` BIOS, `#14` XBIOS, `#2` AES/VDI | SIGSYS | after the trap | 8 below the program's stack |
+
+All other registers come back from the handler as they were, and d0 as
+the handler sets it. So the handler, on its own stack (sigaltstack), reads
+the call from the program's stack, does it with Unix calls and returns
+the result in d0. One signal per call is cheap enough for console and
+file programs. No kernel module is needed.
+
+## What a program gets
+
+- **Console:** the terminal (Cconin, Cconout, Cconws, Cconrs, Crawio,
+  Crawcin, Cconis; BIOS Bconin, Bconout, Bconstat). Keyboard reads put
+  the terminal in raw mode for as long as the program runs.
+- **Files:** Fopen, Fcreate, Fread, Fwrite, Fseek, Fclose, Fdelete,
+  Frename, Fattrib, Fdatime, Fdup, Fforce, Fsfirst/Fsnext (DTA),
+  Dsetpath/Dgetpath, Dcreate, Ddelete, Dfree. A GEMDOS path loses its
+  drive letter and its backslashes become slashes; a name that does not
+  exist as written is looked for without regard to case, so `HELLO.TXT`
+  finds `hello.txt`. New files keep the name as written. `Fseek` on a
+  terminal returns 0 as on TOS's console, which is how C libraries tell
+  a terminal from a file.
+- **Arguments:** the Atari extended argument convention (ARGV in the
+  environment, 127 in the command line's length byte), so arguments
+  arrive whole whatever their length or spaces, with argv[0]; the
+  command line also carries what fits for programs that read only that.
+- **Environment:** PATH, TERM, HOME.
+- **Memory:** Malloc/Mxalloc/Mfree/Mshrink from the Unix heap; the
+  program's area is its own size plus `-m` KB (default 1024).
+- **Time:** Tgetdate, Tgettime, XBIOS Gettime; Random.
+- **Machine:** Sversion says GEMDOS 0.25 (TOS 3.06). MiNT's Ssystem
+  answers cookie queries: `_CPU` 30, `_FPU` 68881/2, `_MCH` and `_VDO` TT,
+  everything else missing, so a C library sees a TT with plain TOS and
+  never needs supervisor mode to read the cookie jar.
+- **Exit:** Pterm0/Pterm/Ptermres become the process's exit status.
+
+Programs built with mintlib (gcc) run: stdio, floating point, time,
+directories, malloc (`tests/libc.c`).
+
+## What stops a program (with a message)
+
+- GEM (`trap #2`, AES/VDI): the next step, through X.
+- Super(0) and XBIOS Supexec: a Unix process cannot have supervisor mode.
+- Touching the hardware or system variables: a bus error or segmentation
+  fault, reported with the pc.
+- Pexec (starting another program) is not there yet.
+
+Other calls answer EINVFN (-32), as a TOS without them would; `-v` names
+them.
+
+## Building and testing
+
+    sh build.sh            # ./tosrun (static; needs ASV_SYSROOT)
+    sh build.sh tests      # and tests/*.tos, *.ttp with m68k-atari-mint-gcc
+
+- `tests/hello.tos`: no C library; command line, Cconws, BIOS Bconout,
+  XBIOS Random, Fcreate/Fwrite/Fopen/Fread, Pterm(3) (exit status 3).
+- `tests/probe.tos`: the stack pointer and registers around each kind of
+  trap (how the table above was measured).
+- `tests/libc.ttp`: a mintlib program; exit status 7.
+
+All three run in Hatari (patcher test image); not yet on a real TT.
