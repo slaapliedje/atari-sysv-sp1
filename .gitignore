@@ -19,3 +19,5 @@ driver-ub/ubtool
 driver-midi/miditool
 tools/ttntp/ttntp
 mint/ufsxfs/*.o
+tmod/tmod
+tmod/tmod-host

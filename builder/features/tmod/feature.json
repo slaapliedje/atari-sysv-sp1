@@ -1,0 +1,25 @@
+{
+  "title": "MOD player (tmod)",
+  "version": 1,
+  "changes": {
+    "1": "First version (patcher 1.6)."
+  },
+  "description": "tmod plays ProTracker modules (.mod: 4-channel M.K. and its relatives, 6- and 8-channel, FLT8, and 15-sample Soundtracker files, with ProTracker 2's effects) through /dev/audio, the TT's DMA sound: tmod song.mod. -r picks the rate for the song (6258, 12517, 25033 or 50066 Hz; a busy 8-channel module may want 12517 on a TT), -m mono, -s the stereo separation (0-100, default 70; 100 is the Amiga's hard left and right), -l plays it again until ^C, and - reads the module from standard input. -b mixes the whole song without playing it and prints the CPU time it took. If the TT cannot keep up, tmod says at the end that the sound ran dry. Checked against OpenMPT; in Hatari it plays 12.5 kHz mono without a dropout, and the cost on a real TT (about a third of the CPU for 4 channels at 25 kHz stereo, by Hatari's figures scaled for the caches it doesn't model) is not yet measured. Installed in /opt/sp1/bin.",
+  "requires": [
+    "drivers"
+  ],
+  "host": "host.py",
+  "guest": "install.sh",
+  "options": {
+    "tmod": "~/dev/asv/sp1/tmod/tmod"
+  },
+  "advanced": [
+    "tmod"
+  ],
+  "labels": {
+    "tmod": "tmod build"
+  },
+  "bundle": {
+    "tmod": "tmod"
+  }
+}
