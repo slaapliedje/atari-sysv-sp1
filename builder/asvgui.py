@@ -213,6 +213,11 @@ class Patcher(QMainWindow):
                         "without building a new image")
         live.clicked.connect(self.open_live)
         bl.addWidget(live)
+        insp = QPushButton("Inspect an image...")
+        insp.setToolTip("Show what an ASV image or SD card has (its features and their versions), "
+                        "without booting it")
+        insp.clicked.connect(self.open_inspect)
+        bl.addWidget(insp)
         self.build_btn = QPushButton("Build"); self.build_btn.clicked.connect(self.build)
         self.stop_btn = QPushButton("Stop"); self.stop_btn.clicked.connect(self.stop); self.stop_btn.setEnabled(False)
         bl.addWidget(self.build_btn); bl.addWidget(self.stop_btn)
@@ -573,6 +578,13 @@ class Patcher(QMainWindow):
     def open_live(self):
         LiveDialog(self).exec()
 
+    def open_inspect(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Inspect an image (on an SD card, pick its HD0.bin)", self.out.text() or "",
+            "Disk images (*.img *.bin *.hda);;All files (*)")
+        if path:
+            InspectDialog(self, path).exec()
+
     def live_sets(self, order):
         """--set arguments for these features: the options set in this window"""
         a = []
@@ -583,6 +595,77 @@ class Patcher(QMainWindow):
                 if self.values[n][k] != str(default):
                     a += ["--set", "%s.%s=%s" % (n, k, self.values[n][k])]
         return a
+
+
+def html_escape(t):
+    import html
+    return html.escape(t)
+
+
+class InspectDialog(QDialog):
+    """what an image or SD card has, read without booting it (asvinspect.py)"""
+
+    def __init__(self, main, path):
+        super().__init__(main)
+        self.setWindowTitle("Inspect: " + os.path.basename(path))
+        self.resize(760, 640)
+        top = QVBoxLayout(self)
+        self.view = QTextBrowser()
+        self.view.setHtml("<p>Reading %s ...</p>" % html_escape(path))
+        top.addWidget(self.view)
+        close = QPushButton("Close"); close.clicked.connect(self.accept)
+        bl = QHBoxLayout(); bl.addStretch(1); bl.addWidget(close); top.addLayout(bl)
+        self.out = ""
+        self.proc = QProcess(self)
+        self.proc.setProcessChannelMode(QProcess.SeparateChannels)
+        self.proc.finished.connect(self.done_reading)
+        self.proc.start(sys.executable, ["-u", os.path.join(HERE, "asvinspect.py"), "--json", path])
+
+    def done_reading(self, code, status):
+        import json
+        out = bytes(self.proc.readAllStandardOutput()).decode("utf-8", "replace")
+        err = bytes(self.proc.readAllStandardError()).decode("utf-8", "replace").strip()
+        if code != 0:
+            self.view.setHtml("<p><b>Could not read it.</b></p><pre>%s</pre>" % html_escape(err or out))
+            return
+        i = json.loads(out)
+        e = html_escape
+        h = "<h3>%s</h3><p>%d MB: %s</p><table>" % (
+            e(i["image"]), i["size_mb"],
+            ", ".join("%s %d MB" % (f["kind"], f["size_mb"]) for f in i["filesystems"]))
+        for k, label in (("hostname", "Name"), ("root_home", "Root's home"),
+                         ("runlevel", "Starts in run level"), ("boot", "Boot code")):
+            if i.get(k) is not None:
+                h += "<tr><td>%s:&nbsp;</td><td>%s</td></tr>" % (label, e(str(i[k])))
+        if i["users"]:
+            h += "<tr><td>Users:&nbsp;</td><td>%s</td></tr>" % e(", ".join(i["users"]))
+        if i["mounts"]:
+            h += "<tr><td>Mounts:&nbsp;</td><td>%s</td></tr>" % e(", ".join(i["mounts"]))
+        h += "</table>"
+        if not i["record"]:
+            h += ("<p><i>No feature record: a stock image, or one built before patcher 1.2 "
+                  "started keeping one. Update a running ASV would offer every feature as new.</i></p>")
+        have = [r for r in i["features"] if r["installed"] is not None]
+        if have:
+            h += "<p><b>Installed features</b></p><table cellpadding=2><tr><th align=left>Feature</th>" \
+                 "<th align=left>On the image</th><th align=left>This patcher</th></tr>"
+            for r in have:
+                av = "-" if r["available"] is None else "version %d" % r["available"]
+                newer = r["available"] is not None and r["installed"] < r["available"]
+                h += "<tr><td>%s</td><td>version %d</td><td>%s%s</td></tr>" % (
+                    e(r["title"]), r["installed"], av, " <b>(newer)</b>" if newer else "")
+                for c in r["changes"]:
+                    h += "<tr><td></td><td colspan=2><small>%d: %s</small></td></tr>" % (c["version"], e(c["text"]))
+            h += "</table>"
+        rest = [r["title"] for r in i["features"] if r["installed"] is None]
+        if rest:
+            h += "<p><b>Not installed</b></p><ul>%s</ul>" % "".join("<li>%s</li>" % e(t) for t in rest)
+        self.view.setHtml(h)
+
+    def reject(self):
+        if self.proc.state() != QProcess.NotRunning:
+            self.proc.kill(); self.proc.waitForFinished(2000)
+        super().reject()
 
 
 class LiveDialog(QDialog):

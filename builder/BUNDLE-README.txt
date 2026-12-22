@@ -193,6 +193,19 @@ network. The same from a terminal:
     python3 builder/asvlive.py --host NAME --list
     python3 builder/asvlive.py --host NAME --features clock,rsync --reboot
 
+Looking inside an image
+-----------------------
+"Inspect an image..." in the patcher's window shows what an image or an
+SD card's HD0.bin has, without booting it: the features the patcher
+installed and their versions against this patcher's (with what is new
+since), the system's name, root's home, its users and mounts, and
+whether its boot code can start from ACSI and IDE. It only reads the
+image. Images built before patcher 1.2 (and stock ones) have no record
+of their features. From a terminal:
+
+    python3 builder/asvinspect.py HD0.bin
+    python3 builder/asvinspect.py /path/to/the/sd-card
+
 If something goes wrong
 -----------------------
 The build folder next to your image (asv-mytt.img.work; for an SD card,

@@ -53,6 +53,19 @@ The base image is left untouched; `--out` is a copy with the features
 applied. The build log and the files each feature worked on are in
 `--out`.work/.
 
+## Looking inside an image
+
+`asvinspect.py` (the window's "Inspect an image..." button) reads an
+image, or the HD0.bin in an SD card folder, from the host without
+booting it: the record of installed features (`/etc/opt/sp1/features`,
+or the older `/etc/asvfeatures`) against this patcher's versions with
+the changes in between, the file systems, `/etc/nodename`, root's home,
+users, `/etc/vfstab`'s mounts, the default run level and whether the
+loader is the stock one or diskboot's. It opens the image read-only.
+`--json` gives the same for the window.
+
+    python3 asvinspect.py ../../asv-release/out/HD0.bin
+
 ## Updating a running system
 
 `asvlive.py` (the window's "Update a running ASV..." button) adds
