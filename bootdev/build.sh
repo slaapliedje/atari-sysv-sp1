@@ -21,3 +21,10 @@ cp "$B/ldacsi.s" "$B/ldacsi.svr4.s"
 "$ASV_CROSS/bin/m68k-cbm-sysv4-nm" "$B/ldacsi.elf" | sort > "$here/ldacsi.map"
 grep ' ldentry$' "$here/ldacsi.map"
 ls -l "$here/ldacsi.bin"
+# the acsi driver built into the kernel, for the root (driver-acsi/acsi.c -DACSI_STATIC)
+sh "$here/../driver-acsi/mkstatic.sh" "$here/acsi.o" 2>&1 | grep -v 'within comment\|In file included\|^  *from \|built-in function .strcmp' || true
+ls -l "$here/acsi.o"
+# rootof, for rootdisk: a static ASV program
+: "${ASV_SYSROOT:=$here/../xserver-r6/work/sysroot}"
+ASV_SYSROOT=$ASV_SYSROOT "$here/../rsync/asv-static-cc" -O -o "$here/rootof" "$here/rootof.c"
+ls -l "$here/rootof"

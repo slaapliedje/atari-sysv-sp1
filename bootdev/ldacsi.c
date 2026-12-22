@@ -34,6 +34,8 @@ typedef unsigned long u32;
 #define l_done		((void (*)(u8 *))0x1C3C5C)
 #define l_fail		((void (*)(u8 *, long))0x1C4894)
 #define l_next		((u8 *(*)(void))0x1C3DBC)
+#define l_bootargs	((void (*)(void))0x1C1C38)	/* fills the kernel's bootargs */
+#define L_BOOTARGS	(*(u32 **)0x1C82C0)		/* where they are (0x400) */
 
 /* a job (the kernel's SCSI job layer) */
 #define J_CDBLEN	10
@@ -63,6 +65,8 @@ typedef unsigned long u32;
 #define SPIN_DONE	20000000L	/* a command done (seconds on a TT) */
 
 static int boottarget;
+static int fromacsi;			/* set by ldboot either way: past the
+					 * loaded image, nothing here is zeroed */
 static u32 nblocks;			/* the disk's size, from its root sector */
 static u8 sense[18];			/* the last error, for REQUEST SENSE */
 static u8 bounce[512] __attribute__((aligned(2)));
@@ -393,8 +397,10 @@ void ldboot(long d4)
 {
 	if (d4 >= 8) {			/* SCSI (and IDE, not handled here) */
 		L_BOOTCTRL = d4 - 8;
+		fromacsi = 0;
 		return;
 	}
+	fromacsi = 1;
 	boottarget = (int)(d4 & 7);
 	L_BOOTCTRL = boottarget;
 	getsize();
@@ -405,6 +411,20 @@ void ldboot(long d4)
 	put32(L_RUNJOB + 2, (u32)ldrun);
 	/* the 68030's instruction cache cleared (CACR bit 3) */
 	__asm__ volatile("movec %%cacr,%%d0\n\tor.l &8,%%d0\n\tmovec %%d0,%%cacr" : : : "d0");
+}
+
+/*
+ * In place of the loader's call that fills the kernel's bootargs, just
+ * before it starts the kernel: on an ACSI boot 'ACSI' goes in at +48,
+ * which nothing else uses, for the kernel's acsi driver (driver-acsi,
+ * built in) to move the root there. hd's mapdevice names a SCSI disk
+ * from the same target (+28) and slice (+40) first.
+ */
+void ldargs(void)
+{
+	l_bootargs();
+	if (L_BOOTARGS)			/* cleared otherwise: no stale mark */
+		L_BOOTARGS[12] = fromacsi ? 0x41435349 : 0;
 }
 
 /* the loader's entry calls this (jsr, 6 bytes, and a nop): every register

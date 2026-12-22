@@ -21,3 +21,7 @@ tools/ttntp/ttntp
 mint/ufsxfs/*.o
 tmod/tmod
 tmod/tmod-host
+bootdev/ldacsi.bin
+bootdev/ldacsi.map
+bootdev/acsi.o
+bootdev/rootof

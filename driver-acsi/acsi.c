@@ -42,7 +42,8 @@
  * The kernel calls a driver with a block side the old way: see
  * driver-ub/ub.c and driver-ide/ide.c.  A loadable module (sp1 dlm/)
  * filling the rows of an empty acsi driver in the kernel; it loads only
- * where a target answers.
+ * where a target answers.  Built with -DACSI_STATIC it is a driver in
+ * the kernel itself, which can hold the root (sp1 bootdev/).
  */
 #include <sys/types.h>
 #include <sys/param.h>
@@ -685,6 +686,74 @@ acsi_probe()
 	return found ? 0 : -1;
 }
 
+#ifdef ACSI_STATIC
+/*
+ * Built into the kernel (sp1 bootdev/, the patcher's acsiboot) in place
+ * of the empty driver: the buffer is taken from ST-RAM at io_start,
+ * while it is still free, the targets are probed, and when the boot
+ * loader says the system came from an ACSI disk (bootdev/ldacsi.c:
+ * 'ACSI' at bootargs+48, the target at +28, the slice at +40) the root
+ * is moved there; hd's mapdevice, asked first, had named a SCSI disk.
+ * io_start runs after the clock is started and before the root mount.
+ */
+#define ACSI_ST_RAM	0x40000000	/* iomem_alloc's attribute: ST-RAM */
+#define ACSI_ST_TOP	0x1000000	/* the DMA chip's 24 address bits */
+#define ACSI_BOOTARGS	((unsigned long *)0x400)
+#define ACSI_BA_MAGIC	0xBA287EC0
+#define ACSI_BA_MARK	0x41435349	/* 'ACSI' */
+
+extern caddr_t	iomem_alloc();
+extern dev_t	rootdev;
+extern char	swapfile[];		/* swapconf's: fs type (16), then the path */
+#define ACSI_SWAPPATH	(swapfile + 16)
+
+void
+acsistart()
+{
+	unsigned long *ba = ACSI_BOOTARGS;
+	int unit, slice;
+
+	acsi_buf = (char *)iomem_alloc(ACSI_BUF, ACSI_ST_RAM);
+	if (acsi_buf == (char *)0 ||
+	    (unsigned long)kvtophys(acsi_buf) + ACSI_BUF > ACSI_ST_TOP) {
+		cmn_err(CE_CONT, "acsi: no ST-RAM for its buffer\n");
+		return;
+	}
+	acsi_phys = (unsigned long)kvtophys(acsi_buf);
+	if (acsi_probe() < 0)
+		return;
+	if (ba[13] != ACSI_BA_MAGIC || ba[12] != ACSI_BA_MARK)
+		return;
+	unit = (int)(ba[7] & 7);
+	slice = (int)(ba[10] & 0xf);
+	if (!acsi_unit[unit].present) {
+		cmn_err(CE_CONT, "acsi: booted from acsi%d, which does not answer\n", unit);
+		return;
+	}
+	rootdev = makedevice(ACSI_MAJOR, (unit << 4) | slice);
+	cmn_err(CE_CONT, "acsi: root on acsi%ds%x\n", unit, slice);
+	/*
+	 * swapconf, before init, adds swap from the path in swapfile,
+	 * /dev/swap, which names the SCSI disk's slice: the same disk's
+	 * swap slice by its /dev/dsk/acsiTsS name instead (the drivers
+	 * pack makes them; rootdisk then points /dev/swap at it too).
+	 */
+	for (slice = 0; slice < V_NUMPAR; slice++)
+		if (acsi_unit[unit].part[slice].p_tag == V_SWAP &&
+		    acsi_unit[unit].part[slice].p_size > 0) {
+			static char path[] = "/dev/dsk/acsi0s0";
+
+			path[13] = '0' + unit;
+			path[15] = "0123456789abcdef"[slice];
+			strcpy(ACSI_SWAPPATH, path);
+			cmn_err(CE_CONT, "acsi: swap on %s\n", path);
+			return;
+		}
+	cmn_err(CE_CONT, "acsi: no swap slice on acsi%d\n", unit);
+}
+
+#else /* a loadable module */
+
 #include <sys/conf.h>
 #include "sys/moddefs.h"
 
@@ -754,3 +823,5 @@ acsi_unload()
 	dlm_stram_give((caddr_t)acsi_buf);
 	return 0;
 }
+
+#endif /* ACSI_STATIC */

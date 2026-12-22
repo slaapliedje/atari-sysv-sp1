@@ -178,6 +178,10 @@ def main():
     os.makedirs(os.path.join(B, "pcfs"))
     for f in feature_module("pcfs").FILES:
         shutil.copy(os.path.join(SP1, "driver-pcfs", f), os.path.join(B, "pcfs", f))
+    # acsiboot: sp1/bootdev/build.sh's loader code, built-in acsi driver, rootof
+    os.makedirs(os.path.join(B, "acsiboot"))
+    for f in feature_module("acsiboot").FILES:
+        shutil.copy(os.path.join(SP1, "bootdev", f), os.path.join(B, "acsiboot", f))
     # clock: ttntp, static like rsync (sp1/tools/ttntp/README.md)
     os.makedirs(os.path.join(B, "clock"))
     shutil.copy(os.path.join(SP1, "tools", "ttntp", "ttntp"), os.path.join(B, "clock", "ttntp"))

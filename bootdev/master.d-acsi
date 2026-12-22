@@ -1,0 +1,8 @@
+*ident	"acsi 0.2 - disks on the ACSI port, in the kernel: /dev/dsk/acsiTsS"
+*
+* ACSI - driver-acsi/acsi.c built with -DACSI_STATIC (sp1 bootdev/): it
+* takes its ST-RAM buffer and probes the port at io_start, and holds the
+* root when the boot loader says the system came from an ACSI disk.
+*
+*FLAG	PREFIX	MAJOR	#DEV	DEPENDENCIES/VARIABLES
+obcsn	acsi	49

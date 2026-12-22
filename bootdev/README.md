@@ -2,14 +2,37 @@
 
 Stock ASV boots only from SCSI. This directory holds what it takes to
 boot from an ACSI disk (a TT's or Mega STE's DMA port, or an ST's with a
-PAK68/3): so far the boot loader; the kernel's root on ACSI comes next.
+PAK68/3) as well: the boot loader's part, the kernel's, and a boot script.
+The patcher's `acsiboot` feature puts them into an image.
 
-    sh build.sh                    # ldacsi.bin and ldacsi.map (the mint GCC + the SVR4 binutils)
-    python3 patch-loader.py IMAGE  # put it into an image's boot slice
+    sh build.sh                    # ldacsi.bin/.map (the mint GCC + the SVR4 binutils),
+                                   # acsi.o (driver-acsi, built in), rootof
+    python3 patch-loader.py IMAGE  # the loader part alone, into an image's boot slice
 
-The image then boots the same from SCSI, and from ACSI (TOS's DMAread
-device 0-7) as far as the kernel: with the root still looked for on
-SCSI, the kernel stops with `vfs_mountroot: no root filesystem`.
+## The kernel's part
+
+The kernel picks its root in `devinit`, early: each driver's
+`mapdevice` is asked in turn, and hd's, asked first, takes any boot. So
+the loader marks an ACSI boot instead ('ACSI' at bootargs+48, which
+nothing else uses; `ldargs` wraps the loader's call that fills
+bootargs), and driver-acsi, built into the kernel with `-DACSI_STATIC`
+(`acsistart`, from io_start: after the clock starts, before the root
+is mounted), takes its ST-RAM buffer, probes the port and, seeing the
+mark, sets `rootdev` to the same target (+28) and slice (+40) on ACSI.
+
+## The boot script
+
+`/dev/root`, `/dev/rroot` and `/etc/vfstab` name the SCSI disk the
+system was installed on. `rootdisk`, run first at boot (inittab
+`rd::sysinit`, before bcheckrc), asks `rootof` for the root's device:
+on ACSI (major 49) it points them at the same slices on that target,
+keeping the SCSI ones in /etc/opt/sp1/scsiroot; after a boot from SCSI
+it puts them back.
+
+Swap is the kernel's: `swapconf` adds it from the path `/dev/swap`
+before init runs, so `/dev/swap` keeps naming the SCSI disk (a boot
+from SCSI needs it), and at a boot from ACSI the built-in driver points
+that path at the disk's swap-tagged slice, `/dev/dsk/acsiTsS`.
 
 ## What the patch changes
 

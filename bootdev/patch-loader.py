@@ -8,7 +8,9 @@ partition (flag 0x41), its VTOC two sectors in, the slice tagged boot
 load address, entry at +0x70). The loader is lengthened to take the code
 after its BSS, the count raised, and the entry's two instructions
 (subq.l #8,d4; move.l d4,bootcontroller) become jsr ldentry; nop. The
-loader's heap, which began where its BSS ends, now begins past the code.
+loader's heap, which began where its BSS ends, now begins past the code,
+and its call that fills the kernel's bootargs goes through ldargs, which
+marks an ACSI boot there for the kernel's acsi driver.
 U0boot, the partition's first sector, masks every interrupt before its
 XBIOS DMAread calls: TOS's ACSI code waits on the 200 Hz timer, so
 from ACSI the first of them never returns. Its move.w #0x2700,sr becomes
@@ -23,18 +25,17 @@ LOAD, ORG = 0x1C0000, 0x1D7AB0
 ENTRY_AT = 0x1C0020
 ENTRY_OLD = bytes.fromhex("518423c4001c7df3")
 HEAP_AT, HEAP_OLD = 0x1C87FC, 0x1D7AA0          # the loader's heap pointer: its BSS end
+ARGS_AT, ARGS_OLD = 0x1C0F82, 0x1C1C38          # jsr to the bootargs filler
 
 
 def entry_new(at):
     return bytes.fromhex("4eb9") + struct.pack(">I", at) + bytes.fromhex("4e71")
 
 
-def main():
-    if len(sys.argv) != 2:
-        sys.exit(__doc__)
-    path = sys.argv[1]
-    code = open(os.path.join(HERE, "ldacsi.bin"), "rb").read()
-    syms = dict((l.split()[2], int(l.split()[0], 16)) for l in open(os.path.join(HERE, "ldacsi.map")) if len(l.split()) == 3)
+def patch(path, here=HERE, log=print):
+    """patch the image at path with ldacsi.bin/.map from here"""
+    code = open(os.path.join(here, "ldacsi.bin"), "rb").read()
+    syms = dict((l.split()[2], int(l.split()[0], 16)) for l in open(os.path.join(here, "ldacsi.map")) if len(l.split()) == 3)
     if syms.get("_end", 0) - ORG > 0x1000:
         sys.exit("ldacsi.map: the code and its variables pass 4 KB")
     if syms.get("ldentry") != ORG:
@@ -58,7 +59,7 @@ def main():
         struct.pack_into(">H", u0, 0x1fe, (0x1234 - s) & 0xffff)
         f.seek(part * 512)
         f.write(u0)
-        print("%s: U0boot no longer masks interrupts" % path)
+        log("%s: U0boot no longer masks interrupts" % path)
     elif u0[0x10:0x14] != bytes.fromhex("4e714e71"):
         sys.exit("%s: not the U0boot this was made for" % path)
     vtoc = rd(part + 2)
@@ -87,6 +88,11 @@ def main():
     if struct.unpack(">I", new[h:h + 4])[0] not in (HEAP_OLD,) and not again:
         sys.exit("%s: the loader's heap pointer is not 0x%X" % (path, HEAP_OLD))
     struct.pack_into(">I", new, h, (syms["_end"] + 15) & ~15)
+    c = ARGS_AT - LOAD
+    op, to = struct.unpack(">HI", new[c:c + 6])
+    if op != 0x4EB9 or not (to == ARGS_OLD or (again and ORG <= to < syms["_end"])):
+        sys.exit("%s: no jsr to the bootargs filler at 0x%X" % (path, ARGS_AT))
+    struct.pack_into(">I", new, c + 2, syms["ldargs"])
     n = (len(new) + 511) // 512
     if 1 + n > boot[3]:
         sys.exit("%s: the boot slice has %d sectors, the patched loader needs %d" % (path, boot[3], 1 + n))
@@ -97,7 +103,10 @@ def main():
     f.seek(hsec * 512)
     f.write(hdr)
     f.close()
-    print("%s: loader %s for ACSI (%d -> %d sectors of a %d-sector boot slice)" % (path, "updated" if again else "patched", count, n, boot[3]))
+    log("%s: loader %s for ACSI (%d -> %d sectors of a %d-sector boot slice)" % (path, "updated" if again else "patched", count, n, boot[3]))
 
 
-main()
+if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
+    patch(sys.argv[1])
