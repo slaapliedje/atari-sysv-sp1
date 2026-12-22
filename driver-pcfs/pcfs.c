@@ -27,6 +27,12 @@
  * operation's blocks are handed to the disk driver before it returns.
  * One lock per mounted volume serialises everything.
  *
+ * The buffer cache holds the volume in 512-byte blocks only: it finds a
+ * buffer by its first block and does not see that two of different sizes
+ * overlap. File data goes to and from the disk in runs of up to 8 KB all
+ * the same (pc_run): through a buffer of the volume's own, from which a
+ * read fills the 512-byte ones.
+ *
  * Disk addresses are 512-byte blocks, so a volume may be up to 64 GB; a
  * directory entry is named by its "slot", block * 16 + entry in block.
  *
@@ -59,7 +65,7 @@
 #include <sys/fstyp.h>
 #include <sys/time.h>
 
-#define	PCFS_VERSION	"pcfs 0.2"
+#define	PCFS_VERSION	"pcfs 0.3"
 
 /* mount data: mount -o part=N */
 struct pcfs_args {
@@ -107,7 +113,13 @@ struct pcmnt {
 	u_long		pm_goneseq;
 	struct pcnode	*pm_nodes;	/* every node in use */
 	struct pcnode	*pm_root;
+	struct buf	*pm_run;	/* pc_run()'s, with PC_RUN blocks of room */
+	/* what the last read ahead left in it: pm_ran blocks of the disk
+	 * from pm_rablk; good until the next pc_run or change (pc_dirty) */
+	daddr_t		pm_rablk;
+	u_long		pm_ran;
 };
+#define	PC_RUN		16		/* blocks in one request */
 
 /* a node: the root (key 0), a directory (key its first cluster), a file
  * (key the slot of its directory entry, | PN_FILEKEY), or a file removed
@@ -130,6 +142,7 @@ struct pcnode {
 	u_short		pn_flag;
 	u_long		pn_lastidx;	/* cluster chain cache: cluster pn_lastcl */
 	u_long		pn_lastcl;	/* is number pn_lastidx of the chain */
+	u_long		pn_rdend;	/* where the last read ended */
 };
 
 #define	VTOPN(vp)	((struct pcnode *)(vp)->v_data)
@@ -248,6 +261,70 @@ pc_rawio(dev, blk, off, buf, len, wr)
 
 static void pc_dirty();
 
+/* nblk blocks from blk of the device (absolute), read into or written
+ * from the volume's own buffer. Its own, not the cache's: ngeteblk(8192)
+ * throws out sixteen 512-byte buffers for each one it hands out, which
+ * cost ten times what the larger requests saved. The volume is locked */
+static int
+pc_run(pm, blk, nblk, rw)
+	struct pcmnt *pm;
+	daddr_t blk;
+	u_long nblk;
+	int rw;
+{
+	struct buf *bp = pm->pm_run;
+	dev_t dev = pm->pm_dev;
+	int error = 0;
+
+	pm->pm_ran = 0;
+	bp->b_flags = B_BUSY | B_KERNBUF | rw;
+	bp->b_edev = dev;
+	bp->b_dev = (o_dev_t)cmpdev(dev);
+	bp->b_blkno = blk;
+	bp->b_bcount = nblk * 512;
+	bp->b_resid = 0;
+	bp->b_error = 0;
+	(*bdevsw[getmajor(dev)].d_strategy)(bp);
+	(void) biowait(bp);
+	if (bp->b_flags & B_ERROR) {
+		error = geterror(bp);
+		if (!error)
+			error = EIO;
+	} else if (bp->b_resid)
+		error = EIO;
+	return error;
+}
+
+/* bring nblk blocks from blk into the cache with one request, as far as
+ * none of them is there yet (one that is may be newer than the disk).
+ * A failure is not reported: the bread of each block will tell */
+static void
+pc_fill(pm, blk, nblk)
+	struct pcmnt *pm;
+	daddr_t blk;
+	u_long nblk;
+{
+	struct buf *b1;
+	dev_t dev = pm->pm_dev;
+	u_long i;
+
+	for (i = 0; i < nblk && !incore(dev, blk + i, 512); i++)
+		;
+	nblk = i;
+	if (nblk < 2)
+		return;
+	if (pc_run(pm, blk, nblk, B_READ) == 0)
+		for (i = 0; i < nblk; i++) {
+			b1 = getblk(dev, blk + i, 512);
+			if (!(b1->b_flags & B_DONE)) {
+				bcopy(pm->pm_run->b_un.b_addr + i * 512, b1->b_un.b_addr, 512);
+				b1->b_resid = 0;
+				b1->b_flags |= B_DONE;
+			}
+			brelse(b1);
+		}
+}
+
 /* hand every block written so far to the disk driver */
 static void
 pc_flush(pm)
@@ -319,6 +396,7 @@ static void
 pc_dirty(pm)
 	struct pcmnt *pm;
 {
+	pm->pm_ran = 0;
 	if (pm->pm_mark || pm->pm_nomark || pm->pm_wasdirty)
 		return;
 	pm->pm_mark = 1;
@@ -1784,6 +1862,9 @@ pc_mount(vfsp, mvp, uap, cr)
 		binval(dev);
 		return error;
 	}
+	pm->pm_run = (struct buf *)kmem_zalloc(sizeof(struct buf), KM_SLEEP);
+	pm->pm_run->b_un.b_addr = (caddr_t)kmem_alloc(PC_RUN * 512, KM_SLEEP);
+	pm->pm_run->b_bufsize = PC_RUN * 512;
 	vfsp->vfs_data = (caddr_t)pm;
 	vfsp->vfs_flag |= VFS_NOTRUNC;
 	if (ro)
@@ -1845,6 +1926,8 @@ pc_unmount(vfsp, cr)
 	(void) VOP_CLOSE(pm->pm_devvp, pm->pm_oflag, 1, 0, cr);
 	VN_RELE(pm->pm_devvp);
 	binval(pm->pm_dev);
+	kmem_free(pm->pm_run->b_un.b_addr, PC_RUN * 512);
+	kmem_free(pm->pm_run, sizeof(struct buf));
 	kmem_free(pm, sizeof *pm);
 	vfsp->vfs_data = 0;
 	return 0;
@@ -1985,8 +2068,9 @@ pc_rd(vp, uiop, ioflag, cr)
 {
 	struct pcnode *pn = VTOPN(vp);
 	struct pcmnt *pm = pn->pn_pm;
-	u_long off, n, c, co, bo;
+	u_long off, n, c, co, bo, want, have, cc, next;
 	struct buf *bp;
+	daddr_t blk;
 	int error = 0;
 
 	if (vp->v_type == VDIR)
@@ -2010,8 +2094,55 @@ pc_rd(vp, uiop, ioflag, cr)
 			n = pn->pn_size - off;
 		if (n > uiop->uio_resid)
 			n = uiop->uio_resid;
-		bp = bread(pm->pm_dev,
-		    (daddr_t)(pm->pm_pstart + CLBLK(pm, c) + (co >> 9)), 512);
+		blk = pm->pm_pstart + CLBLK(pm, c) + (co >> 9);
+		/* what this read wants, or 8 KB when it goes on where the
+		 * last one ended, as far as it lies together on the disk */
+		if (blk >= pm->pm_rablk && blk < pm->pm_rablk + pm->pm_ran) {
+			/* read ahead already: all there is of this cluster */
+			n = (pm->pm_rablk + pm->pm_ran - blk) * 512 - bo;
+			if (n > pm->pm_clsize - co)
+				n = pm->pm_clsize - co;
+			if (n > pn->pn_size - off)
+				n = pn->pn_size - off;
+			if (n > uiop->uio_resid)
+				n = uiop->uio_resid;
+			pn->pn_rdend = off + n;
+			if (error = uiomove(pm->pm_run->b_un.b_addr +
+			    (blk - pm->pm_rablk) * 512 + bo, (long)n, UIO_READ, uiop))
+				break;
+			continue;
+		}
+		want = off == pn->pn_rdend ? PC_RUN : (bo + uiop->uio_resid + 511) >> 9;
+		have = (pn->pn_size - (off - bo) + 511) >> 9;
+		if (want > have)
+			want = have;
+		if (want > PC_RUN)
+			want = PC_RUN;
+		if (want > 1 && !incore(pm->pm_dev, blk, 512)) {
+			have = pm->pm_clblks - (co >> 9);
+			for (cc = c; have < want; cc = next, have += pm->pm_clblks)
+				if (pc_fatent(pm, cc, &next) || next != cc + 1)
+					break;
+			if (want > have)
+				want = have;
+			/* a file's beginning goes through the cache, so that
+			 * a small one is found there the next time; the rest
+			 * straight from the volume's buffer, as the cache
+			 * costs more time per block than the disk */
+			if (off < PC_RUN * 512)
+				pc_fill(pm, blk, want);
+			else {
+				for (have = 1; have < want && !incore(pm->pm_dev, blk + have, 512); have++)
+					;
+				if (have > 1 && pc_run(pm, blk, have, B_READ) == 0) {
+					pm->pm_rablk = blk;
+					pm->pm_ran = have;
+					continue;
+				}
+			}
+		}
+		pn->pn_rdend = off + n;
+		bp = bread(pm->pm_dev, blk, 512);
 		if (bp->b_flags & B_ERROR) {
 			error = geterror(bp);
 			brelse(bp);
@@ -2037,8 +2168,8 @@ pc_wr(vp, uiop, ioflag, cr)
 {
 	struct pcnode *pn = VTOPN(vp);
 	struct pcmnt *pm = pn->pn_pm;
-	u_long off, n, c, co, bo;
-	struct buf *bp;
+	u_long off, n, c, co, bo, i;
+	struct buf *bp, *b1;
 	daddr_t blk;
 	int error = 0;
 
@@ -2071,6 +2202,32 @@ pc_wr(vp, uiop, ioflag, cr)
 		co = off % pm->pm_clsize;
 		blk = pm->pm_pstart + CLBLK(pm, c) + (co >> 9);
 		bo = co & 511;
+		if (bo == 0 && uiop->uio_resid >= 1024 && pm->pm_clblks - (co >> 9) > 1) {
+			/* whole blocks: up to 8 KB of this cluster at once */
+			n = uiop->uio_resid >> 9;
+			if (n > pm->pm_clblks - (co >> 9))
+				n = pm->pm_clblks - (co >> 9);
+			if (n > PC_RUN)
+				n = PC_RUN;
+			bp = pm->pm_run;
+			if (!(error = uiomove(bp->b_un.b_addr, (long)(n * 512), UIO_WRITE, uiop))) {
+				/* a cached copy gets the new data too, and is
+				 * written again after */
+				for (i = 0; i < n; i++)
+					if (incore(pm->pm_dev, blk + i, 512)) {
+						b1 = getblk(pm->pm_dev, blk + i, 512);
+						bcopy(bp->b_un.b_addr + i * 512, b1->b_un.b_addr, 512);
+						bdwrite(b1);
+					}
+				error = pc_run(pm, blk, n, B_WRITE);
+			}
+			if (error)
+				break;
+			n *= 512;
+			if (off + n > pn->pn_size)
+				pn->pn_size = off + n;
+			continue;
+		}
 		n = 512 - bo;
 		if (n > uiop->uio_resid)
 			n = uiop->uio_resid;

@@ -170,3 +170,34 @@ filesystem types on ASV yet. It prints `pcfs 0.2` at boot.
 - **Nodes.** Folders are known by their first cluster and files by the
   place of their directory entry, so the same file always gets the same
   node and inode number.
+
+## Speed (pcfs 0.3, 2026-12-22)
+
+Up to 0.2 every 512 bytes of a file was a disk request of its own. Now
+file data moves in runs of up to 8 KB as far as it lies together on the
+disk. The buffer cache still holds the volume in 512-byte blocks only: it
+does not see that two buffers of different sizes overlap, and the FAT and
+the folders are cached 512 bytes at a time. So a run goes through one 8 KB
+buffer of the volume's own. (ngeteblk(8192) did this first and was up to
+fifteen times slower: it throws out small buffers to make each large one.)
+Reading stops a run at a block the cache holds, which may be newer than
+the disk; the first 8 KB of a file go into the cache, the rest straight to
+the reader. Writing brings cached copies up to date first.
+
+900 KB in Hatari (no data cache, so the CPU's share is overstated):
+
+| | 0.2 | 0.3 |
+|---|---|---|
+| SCSI read | 2.8 s | 1.4 s |
+| SCSI write | 5.4 s | 4.6 s |
+| USB read (ub 0.11) | 4.1 s | 3.5 s |
+| USB write | 12.8 s, 2100 commands | 6.5 s, 569 commands |
+
+What is left of the write is the FATs and the folder entry, sent out at
+the end of every write(2) by design.
+
+tests/fuzz.c makes the same random reads, writes, appends and truncations
+on a FAT file and a UFS one and compares them all along (static build:
+rsync/asv-static-cc): 7800 operations on FAT32 (USB) and FAT16 with 1 KB
+clusters (SCSI), two programs at once, files compared again after a
+remount, both volumes clean in fsck.fat.
