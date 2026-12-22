@@ -52,14 +52,17 @@ if [ ! -d xc ]; then
 	(cd xc && patch -p1 < "$HERE/patches/xnova-server.patch")
 	sed "s|@ASV_CROSS@|$CROSS|g; s|@ASV_SYSROOT@|$SYSROOT|g" \
 		"$HERE/config/asv.cf" > xc/config/cf/asv.cf
-	mkdir -p xc/programs/Xserver/hw/atw
-	cp "$HERE"/hw/atw/* xc/programs/Xserver/hw/atw/
-	# the keymap is shared with the X11R4 server
-	cp "$HERE/../xserver/atwKMap.c" xc/programs/Xserver/hw/atw/
-	# Xnova (the Nova/Mach64) takes Xatw's keyboard and mouse code from there
-	mkdir -p xc/programs/Xserver/hw/nova
-	cp "$HERE"/hw/nova/* xc/programs/Xserver/hw/nova/
 fi
+# our servers' sources, on every run (cp -p only when changed, so make
+# rebuilds what changed and nothing else)
+mkdir -p xc/programs/Xserver/hw/atw xc/programs/Xserver/hw/nova
+for f in "$HERE"/hw/atw/* "$HERE/../xserver/atwKMap.c"; do	# (the keymap is the X11R4 server's too)
+	cmp -s "$f" xc/programs/Xserver/hw/atw/`basename "$f"` || cp -p "$f" xc/programs/Xserver/hw/atw/
+done
+# Xnova (the Nova/Mach64) takes Xatw's keyboard and mouse code from there
+for f in "$HERE"/hw/nova/*; do
+	cmp -s "$f" xc/programs/Xserver/hw/nova/`basename "$f"` || cp -p "$f" xc/programs/Xserver/hw/nova/
+done
 cd xc
 
 # 3. objects every program links (asv.cf: AsvFpsetObjs):
@@ -88,17 +91,17 @@ cp "$HERE/../xserver/atwCompat.c" config/asv/asvcompat.c
 
 # 4. host tools: imake, and the two generators the build runs on the PC
 if [ ! -x config/imake/imake ]; then
-	gcc -O -w -Ulinux -U__linux__ -DASV_CROSS -Iinclude \
+	gcc -O -w -std=gnu89 -Ulinux -U__linux__ -DASV_CROSS -Iinclude \
 		-o config/imake/imake config/imake/imake.c
 fi
 ./config/imake/imake -DASV -I./config/cf -DTOPDIR=. -DCURDIR=. -s xmakefile
 make -f xmakefile Makefiles IMAKE_DEFINES=-DASV > Makefiles.log 2>&1
 # (object and program both, or make relinks makestrs with the cross compiler)
-gcc -O -w -Iinclude -c -o config/util/makestrs.o config/util/makestrs.c
+gcc -O -w -std=gnu89 -Iinclude -c -o config/util/makestrs.o config/util/makestrs.c
 gcc -o config/util/makestrs config/util/makestrs.o
 touch config/util/makestrs
 make -f xmakefile includes > includes.log 2>&1 || true
-gcc -O -w -Iexports/include -o config/util/makekeys.host lib/X11/util/makekeys.c
+gcc -O -w -std=gnu89 -Iexports/include -o config/util/makekeys.host lib/X11/util/makekeys.c
 ./config/util/makekeys.host < exports/include/X11/keysymdef.h > lib/X11/ks_tables.h
 make -f xmakefile includes > includes.log 2>&1
 
@@ -170,6 +173,14 @@ $CC -o programs/usbconf programs/usbconf.o -Lexports/lib -lX11 \
 	config/asv/asviob.o -rpath=/usr/x11r6/lib -rpath-link=exports/lib
 python3 "$HERE/../xserver/fixneeded.py" programs/usbconf > /dev/null
 
+# xmatrix: the session's screen saver, falling green characters (the
+# release takes it from $REL/xmatrix)
+$CC -O -Iexports/include -c "$HERE/xdm/xmatrix.c" -o programs/xmatrix.o
+$CC -o programs/xmatrix programs/xmatrix.o -Lexports/lib -lX11 \
+	-lsocket -lsockhost -lnsl config/asv/libcextra.o config/asv/asvcompat.o \
+	config/asv/asviob.o -rpath=/usr/x11r6/lib -rpath-link=exports/lib
+python3 "$HERE/../xserver/fixneeded.py" programs/xmatrix > /dev/null
+
 # wmchooser: the window manager, picked on xdm's login screen (the release
 # takes it from $REL/wmchooser; Xatw from $REL/Xatw)
 $CC -O -Iexports/include -c "$HERE/xdm/wmchooser.c" -o programs/wmchooser.o
@@ -192,7 +203,7 @@ cp programs/xtermxf/XTerm.ad $A/XTerm
 cp programs/xtermxf/XTerm-col.ad $A/XTerm-color
 mkdir -p $D/lib/terminfo
 cp programs/xtermxf/xterm-xf86.ti $D/lib/terminfo/
-cp programs/ttpanel programs/atwconf programs/usbconf $D/bin/
+cp programs/ttpanel programs/atwconf programs/usbconf programs/xmatrix $D/bin/
 mkdir -p $D/lib/X11/xdm $D/lib/X11/twm
 cp programs/wmchooser $D/lib/X11/xdm/
 cp "$HERE/xdm/system.twmrc" $D/lib/X11/twm/

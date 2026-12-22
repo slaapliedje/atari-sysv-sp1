@@ -22,7 +22,14 @@ test -x $HOME/.xsession && exec $HOME/.xsession
 # ~/.wm, else everyone's default in /etc/X11/wm (setwm sets both); its
 # program from /etc/X11/wms
 d=`echo "$DISPLAY" | sed 's/^[^:]*:\([0-9]*\).*$/\1/'`
-pick=`sed -n 1p /usr/x11r6/lib/X11/xdm/wmpick.$d 2>/dev/null`
+# (the chooser runs on this machine's own screens only: a remote login's
+# display, another host's :0, has no pick)
+h=`echo "$DISPLAY" | sed 's/:.*//'`
+pick=
+case "$h" in
+""|unix|localhost|127.0.0.1|`uname -n`)
+	pick=`sed -n 1p /usr/x11r6/lib/X11/xdm/wmpick.$d 2>/dev/null` ;;
+esac
 test -n "$pick" && echo "$pick" > $HOME/.wm
 wm=`sed -n 1p $HOME/.wm 2>/dev/null`
 test -z "$wm" && wm=`sed -n 1p /etc/X11/wm 2>/dev/null`
@@ -47,6 +54,13 @@ xsetroot -solid '#5f7f9f'
 case "$wm:$prog" in
 *-panel:*/olvwm|*-panel:*/olwm)	echo 'OpenWindows.IconLocation: top' | xrdb -nocpp -merge ;;
 esac
+# the screen saver: falling green characters when /etc/X11/saver says
+# matrix (the patcher's x11 saver option), else the server's blank screen.
+# It waits for the server's saver: xset s SECONDS sets when; xmatrix -now
+# shows it at once
+if test "`sed -n 1p /etc/X11/saver 2>/dev/null`" = matrix && test -x /usr/x11r6/bin/xmatrix; then
+	xmatrix &
+fi
 # the window manager will have this shell's pid: ttpanel's Log out ends
 # the session through it when olvwm is not there to ask
 TTPANEL_WM_PID=$$; export TTPANEL_WM_PID
