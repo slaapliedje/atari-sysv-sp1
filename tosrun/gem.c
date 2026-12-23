@@ -152,6 +152,20 @@ static void x_open(void)
 	 * manager's frame, and the menu bar in it */
 	sw = DisplayWidth(dpy, scr) - 16;
 	sh = DisplayHeight(dpy, scr) - 40;
+	{
+		/* sp1's panel along the bottom stays on top: end above it */
+		char name[32];
+		Window pan, r;
+		int x, y;
+		unsigned int w, h, b, d;
+
+		sprintf(name, "_TTPANEL_S%d", scr);
+		pan = XGetSelectionOwner(dpy, XInternAtom(dpy, name, False));
+		if (pan != None && XGetGeometry(dpy, pan, &r, &x, &y, &w, &h, &b, &d) &&
+		    XTranslateCoordinates(dpy, pan, r, 0, 0, &x, &y, &r) &&
+		    y - 40 >= 400 && y < sh + 40)
+			sh = y - 40;
+	}
 	gc = XCreateGC(dpy, RootWindow(dpy, scr), 0, (XGCValues *)0);
 	XSetGraphicsExposures(dpy, gc, False);
 	wm_protocols = XInternAtom(dpy, "WM_PROTOCOLS", False);
