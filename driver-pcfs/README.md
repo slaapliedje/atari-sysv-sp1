@@ -193,6 +193,15 @@ the reader. Writing brings cached copies up to date first.
 | USB read (ub 0.11) | 4.1 s | 3.5 s |
 | USB write | 12.8 s, 2100 commands | 6.5 s, 569 commands |
 
+On the real TT (SCSI: the TOS disk on a BlueSCSI; USB: a SanDisk Cruzer
+Fit on the Lightning VME, the file copied from and to the hard disk):
+
+| | 0.2 | 0.3 |
+|---|---|---|
+| SCSI read, 856 KB | 6.1 s | 1.7 s |
+| USB read, 880 KB | 15.5 s | 12.2 s |
+| USB write, 880 KB | 22.9 s | 12.8 s |
+
 What is left of the write is the FATs and the folder entry, sent out at
 the end of every write(2) by design.
 
