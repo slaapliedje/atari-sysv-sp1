@@ -23,6 +23,6 @@
     "dist": "ircII's installed tree for Atari System V (asv-ircii: mkpkg.sh's stage/opt/ircii)"
   },
   "bundle": {
-    "dist": "ircii"
+    "dist": "."
   }
 }

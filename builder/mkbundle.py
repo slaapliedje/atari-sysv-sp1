@@ -236,6 +236,17 @@ def main():
             "https://github.com/slaapliedje/hatari (branch tt-dev), commit %s.\n" % git_rev(os.path.expanduser("~/dev/hatari-tt")))
         shutil.copy(os.path.expanduser("~/dev/hatari-tt/gpl.txt"), os.path.join(L, "gpl.txt"))
 
+    # every path a feature.json's "bundle" names is there (a path relative
+    # to bundle/FEATURE; a wrong one shows only in the user's build)
+    for f in sorted(os.listdir(os.path.join(HERE, "features"))):
+        fj = os.path.join(HERE, "features", f, "feature.json")
+        if os.path.isfile(fj):
+            for opt, rel in json.load(open(fj)).get("bundle", {}).items():
+                if not os.path.exists(os.path.join(B, f, rel)):
+                    raise SystemExit("mkbundle: %s's %s: no bundle/%s/%s" % (f, opt, f, rel))
+    # an option whose folder holds a program the feature insists on
+    feature_module("ircii").tree(os.path.join(B, "ircii"))
+
     # the manifest: versions and checksums of everything prebuilt
     files = {}
     for root, _, names in os.walk(B):
