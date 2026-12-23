@@ -698,7 +698,7 @@ static long gem_trap(long d0, long d1)
 		vdi((unsigned char *)d1);
 		return 0;
 	case 0xfffe:			/* vq_gdos: unchanged means there is none */
-		return d0;
+		return gdos ? 0x5f46534dL : d0;		/* _FSM; the cookie says Speedo */
 	}
 	if (verbose)
 		say("trap #2 with d0 = 0x%lx", d0);

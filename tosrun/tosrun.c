@@ -48,6 +48,7 @@
 
 extern char *optarg;
 extern int optind;
+static int gdos = 1;			/* tosgem: fonts through GDOS; -G: a system without */
 extern int getopt();
 
 #define R_D0	0
@@ -829,12 +830,22 @@ static void low_memory(void)
 		0x5f465055, 0x00040000L,	/* _FPU */
 		0x5f4d4348, 0x00020000L,	/* _MCH: TT */
 		0x5f56444f, 0x00020000L,	/* _VDO */
+#ifdef GEM
+		0, 0,				/* FSMC, below */
+#endif
 		0, 16
 	};
+#ifdef GEM
+	static long fsmc[4] = { 0x5f535044, 0x0420, 0, 0 };	/* _SPD: SpeedoGDOS */
+#endif
 	static short os[24];			/* the OS header: TOS 3.06, US */
 	int fd = open("/dev/zero", O_RDWR);
 	void *p;
 
+#ifdef GEM
+	if (gdos)
+		jar[8] = 0x46534d43, jar[9] = (long)fsmc;
+#endif
 	if (fd < 0)
 		return;
 	p = mmap((caddr_t)0, 8192, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_FIXED, fd, 0);
@@ -934,10 +945,11 @@ int main(int argc, char **argv)
 	   library's start-up it is a desk accessory, a0 its basepage) */
 	static unsigned short go[] = { 0x226f, 0x0004, 0x206f, 0x0008, 0x2e48, 0x91c8, 0x4ed1 };
 
-	while ((c = getopt(argc, argv, "m:v")) != -1)
+	while ((c = getopt(argc, argv, "m:vG")) != -1)
 		switch (c) {
 		case 'm': kb = atol(optarg); break;
 		case 'v': verbose++; break;
+		case 'G': gdos = 0; break;
 		default: usage();
 		}
 	if (optind >= argc)

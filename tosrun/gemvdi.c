@@ -9,6 +9,8 @@ struct vws {				/* a virtual workstation */
 	const struct font *font;
 	int	mtype, mheight, mcolor;
 	int	clip, cx, cy, cw, ch;
+	int	face, pt;		/* GDOS: a face from 1 up, and its size */
+	XFontStruct *xf;		/* the X font for them, if open */
 };
 #define NVWS	16
 static struct vws vws[NVWS + 1];
@@ -16,7 +18,7 @@ static struct vws vws[NVWS + 1];
 static void work_out(short *o, short *p)	/* v_opnvwk's answer */
 {
 	static const short dev[45] = {
-		0, 0, 0, 372, 372, 3, 7, 0, 6, 8, 3, 24, 12, 16, 10,
+		0, 0, 0, 278, 278, 3, 7, 0, 6, 8, 3, 24, 12, 16, 10,
 		1, 2, 3, 4, 5, 6, 7, 8, 9, 10,			/* GDPs */
 		3, 0, 3, 3, 3, 0, 3, 0, 3, 2,			/* their attributes */
 		1, 1, 1, 0, 256, 2, 1, 1, 1, 2 };
@@ -208,6 +210,8 @@ static void vpoly(struct vws *v, short *p, int n)
 	}
 }
 
+#include "gemfont.c"
+
 /* arcs, circles, ellipses, rounded boxes; angles in tenths of a degree */
 static void vgdp(struct vws *v, int n, short *in, short *p)
 {
@@ -229,8 +233,7 @@ static void vgdp(struct vws *v, int n, short *in, short *p)
 			frame(x0, y0, w, h, v->lwidth > 1 ? v->lwidth : 1, v->lcolor);
 		return;
 	}
-	case 10:				/* v_justified: as it is */
-		vtext(v, p[0], p[1], in + 2, 0);
+	case 10:				/* v_justified: see vdi() */
 		return;
 	case 2: case 3:				/* v_arc, v_pieslice */
 		x = p[0]; y = p[1]; rx = ry = p[6];
@@ -441,6 +444,8 @@ static void vdi(unsigned char *pb)
 		v->font = SYSFONT, v->mode = REPLACE, v->ltype = 1;
 	f = v->font;
 #define RET(x)	(o[0] = (x), c[4] = 1)
+	if (gdos && font_call(v, c, in, p, o, po))
+		return;
 	switch (op) {
 	case 1: case 100:		/* v_opnwk, v_opnvwk */
 		for (h = 2; h <= NVWS && vws[h].used; h++)
@@ -490,6 +495,10 @@ static void vdi(unsigned char *pb)
 		vpoly(v, p, n);
 		return;
 	case 11:
+		if (c[5] == 10) {	/* v_justified: as it is */
+			vtext(v, p[0], p[1], in + 2, c[3] - 2);
+			return;
+		}
 		vgdp(v, c[5], in, p);
 		return;
 	case 12: case 107:		/* vst_height (pixels), vst_point */
