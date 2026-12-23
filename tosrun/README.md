@@ -75,10 +75,12 @@ work in `../doc/gem-layer.md`.
 - `gemdata.h`: the Atari fonts, the alert icons and the fill patterns, from
   EmuTOS by `mkgemdata.py`
 
-AtariWorks 1.207 opens a word processor document, takes typing, its menus
-work, and it quits; not there yet: the file selector (fsel_input), the
-program's own mouse shapes, graf_rubberbox and dragbox, fonts beyond the
-system's, starting other programs.
+AtariWorks 1.207 works in its three parts, word processor, spreadsheet and
+database: opening and saving, typing, bold, copy and paste, scrolling,
+resizing, menus and dialogs, tried in Hatari with an X server and mwm on the
+network. Not there yet: the program's own mouse shapes, graf_rubberbox and
+dragbox, fonts beyond the system's (GDOS), printing, starting other programs,
+the X clipboard. Not tried yet: a real TT, other GEM programs, two at once.
 
 ## What stops a program (with a message)
 

@@ -749,7 +749,7 @@ static void menu_place(void)
 	if (!menu)
 		return;
 	for (i = 1; i <= NWIN; i++)
-		if (wins[i].open) {
+		if (wins[i].open && wins[i].s->top) {
 			surf_new(MENU, 0, 0, sw, MENU_H, "", &wins[i]);
 			any = 1;
 		}
@@ -1598,8 +1598,10 @@ static int wind_close(int h)
 	}
 	if (draw_win == h)
 		draw_win = top_win;
-	if (!top_win)
-		menu_place();
+	for (i = 1; i <= NWIN && !(wins[i].open && wins[i].s->top); i++)
+		;
+	if (i > NWIN)
+		menu_place();		/* back into a window of its own */
 	return 1;
 }
 

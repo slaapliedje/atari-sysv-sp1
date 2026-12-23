@@ -175,7 +175,7 @@ static struct surf *surf_new(int kind, int x, int y, int w, int h, const char *t
 
 	s->kind = kind; s->g = g;
 	s->x = x; s->y = y; s->w = w; s->h = h;
-	s->top = kind == GWIN ? MENU_H : 0;
+	s->top = kind == GWIN && HAS_TITLE(g->kind) ? MENU_H : 0;
 	if (kind == MENU && g)
 		up = g->s->win;			/* in a window */
 	wa.background_pixel = pen[0];
@@ -209,10 +209,18 @@ static struct surf *surf_new(int kind, int x, int y, int w, int h, const char *t
 	XSetClassHint(dpy, s->win, &ch);
 	XStoreName(dpy, s->win, title);
 	XSetIconName(dpy, s->win, prog_name);
+	if (kind == GWIN && !HAS_TITLE(g->kind)) {
+		/* a strip or palette of the program's: a border, no title
+		 * (Motif's hint, which most window managers know) */
+		static long mh[5] = { 2, 0, 2, 0, 0 };
+		Atom a = XInternAtom(dpy, "_MOTIF_WM_HINTS", False);
+
+		XChangeProperty(dpy, s->win, a, a, 32, PropModeReplace, (unsigned char *)mh, 5);
+	}
 	XSetWMProtocols(dpy, s->win, &wm_delete, 1);
 	if (kind == DIALOG)
 		for (o = surfs; o; o = o->next)
-			if (o->kind == GWIN && o->mapped) {
+			if (o->kind == GWIN) {
 				XSetTransientForHint(dpy, s->win, o->win);
 				break;
 			}
@@ -269,21 +277,26 @@ static void surf_show(struct surf *s, int x, int y, int w, int h)
 	XCopyArea(dpy, s->pix, s->win, gc, x, y, w, h, x, y + s->top);
 }
 
-/* what was drawn since the last time, onto the screen */
+/* what was drawn since the last time, onto the screen; the oldest first, so
+ * that a dialog opened with a window comes on top of it */
+static void flush1(struct surf *s)
+{
+	if (!s)
+		return;
+	flush1(s->next);
+	if (!s->mapped) {
+		if (s->dx1 == 0)
+			return;			/* shown with its first contents */
+		s->mapped = 1;
+		XMapRaised(dpy, s->win);
+	} else if (s->dx1)
+		surf_show(s, s->dx0, s->dy0, s->dx1 - s->dx0, s->dy1 - s->dy0);
+	s->dx1 = 0;
+}
+
 static void surf_flush(void)
 {
-	struct surf *s;
-
-	for (s = surfs; s; s = s->next) {
-		if (!s->mapped) {
-			if (s->dx1 == 0)
-				continue;	/* shown with its first contents */
-			s->mapped = 1;
-			XMapRaised(dpy, s->win);
-		} else if (s->dx1)
-			surf_show(s, s->dx0, s->dy0, s->dx1 - s->dx0, s->dy1 - s->dy0);
-		s->dx1 = 0;
-	}
+	flush1(surfs);
 }
 
 /* ---- drawing --------------------------------------------------------------- */
