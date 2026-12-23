@@ -32,6 +32,7 @@
 #include <sys/siginfo.h>
 #include <sys/ucontext.h>
 #include <sys/termios.h>
+#include <sys/mman.h>
 #include <ctype.h>
 #include <dirent.h>
 #include <errno.h>
@@ -50,6 +51,7 @@ extern int optind;
 extern int getopt();
 
 #define R_D0	0
+#define R_D1	1
 #define R_A7	15
 #define R_PC	16
 
@@ -457,10 +459,17 @@ static long gemdos(unsigned char *sp)
 	case 0x2f:			/* Fgetdta */
 		return (long)dta;
 	case 0x20:			/* Super */
-		if (L(a) == 1)
-			return 0;	/* user mode */
-		say("the program asked for supervisor mode, which a Unix process cannot have");
-		bye(1);
+		/* a Unix process cannot have it, but most programs only want
+		   to read low memory, which low_memory() gives them; what
+		   touches the hardware ends in on_fault() */
+		{
+			static int super;
+
+			if (L(a) == 1)
+				return super ? -1 : 0;
+			super = L(a) == 0;
+			return super ? (long)sp : 0;
+		}
 	case 0x2a: {			/* Tgetdate */
 		return dos_date(time(0));
 	}
@@ -698,14 +707,64 @@ static long xbios(unsigned char *sp)
 		time_t t = time(0);
 		return ((long)dos_date(t) << 16) | dos_time(t);
 	}
-	case 38:			/* Supexec */
-		say("the program asked to run code in supervisor mode (Supexec), "
-		    "which a Unix process cannot do");
-		bye(1);
+	case 38: {			/* Supexec: run it as it is, see Super */
+		sigset_t t, old;
+		long v;
+
+		/* it may make TOS calls of its own */
+		sigemptyset(&t);
+		sigaddset(&t, SIGTRAP);
+		sigaddset(&t, SIGSYS);
+		sigprocmask(SIG_UNBLOCK, &t, &old);
+		v = ((long (*)(void)) L(sp + 2))();
+		sigprocmask(SIG_SETMASK, &old, (sigset_t *)0);
+		return v;
+	}
 	}
 	if (verbose)
 		say("XBIOS %d not supported", fn);
 	return EINVFN;
+}
+
+#ifdef GEM
+#include "gem.c"
+#endif
+
+/* TOS's low memory, where a program may look for the system variables: a
+ * page of ours at address 0 with the cookie jar and the few others that
+ * mean something here. Programs read it in supervisor mode, which tosrun
+ * lets them think they are in. */
+static void low_memory(void)
+{
+	static long jar[] = {
+		0x5f435055, 30,			/* _CPU */
+		0x5f465055, 0x00040000L,	/* _FPU */
+		0x5f4d4348, 0x00020000L,	/* _MCH: TT */
+		0x5f56444f, 0x00020000L,	/* _VDO */
+		0, 16
+	};
+	static short os[24];			/* the OS header: TOS 3.06, US */
+	int fd = open("/dev/zero", O_RDWR);
+	void *p;
+
+	if (fd < 0)
+		return;
+	p = mmap((caddr_t)0, 8192, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_FIXED, fd, 0);
+	close(fd);
+	if (p != (void *)0) {
+		if (verbose)
+			say("no page at address 0: %s", strerror(errno));
+		return;
+	}
+	os[1] = 0x0306;
+	L(os + 4) = (long)os;
+	{
+		static char *volatile zero;	/* not known to the compiler */
+		L(zero + 0x5a0) = (long)jar;	/* _p_cookies */
+		L(zero + 0x4f2) = (long)os;	/* _sysbase */
+		W(zero + 0x446) = 2;		/* _bootdev: C */
+		L(zero + 0x4c2) = 4;		/* _drvbits */
+	}
 }
 
 static void on_trap(int sig, siginfo_t *si, void *v)
@@ -744,9 +803,15 @@ static void on_trap(int sig, siginfo_t *si, void *v)
 	case 14:
 		g[R_D0] = xbios(sp);
 		break;
+#ifdef GEM
+	case 2:
+		g[R_D0] = gem_trap(g[R_D0], g[R_D1]);
+		break;
+#else
 	case 2:
 		say("the program uses GEM (AES/VDI), which tosrun does not do yet");
 		bye(1);
+#endif
 	default:
 		say("trap #%d at pc 0x%lx", trap, (long)pc - 2);
 		bye(127);
@@ -887,6 +952,11 @@ int main(int argc, char **argv)
 	for (i = 0; i < NFILES; i++)
 		fdmap[i] = i < 6 ? (i < 3 ? i : (i == 3 ? -1 : 1)) : -1;
 	fdmap[0] = 0; fdmap[1] = 1; fdmap[2] = 1;	/* con, con, aux */
+
+	low_memory();
+#ifdef GEM
+	gem_init(argv[optind]);
+#endif
 
 	/* the handler runs on its own stack: the program's may be small */
 	ss.ss_sp = malloc(65536);

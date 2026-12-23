@@ -63,10 +63,21 @@ file programs. No kernel module is needed.
 Programs built with mintlib (gcc) run: stdio, floating point, time,
 directories, malloc (`tests/libc.c`).
 
+## GEM: tosgem (in work)
+
+`sh build.sh gem` makes `tosgem`: tosrun with `trap #2` (AES and VDI)
+answered on X by `gem.c`, every GEM window an X window of its own; design
+and order of work in `../doc/gem-layer.md`. So far: start-up, resource
+files, and form_alert. AtariWorks 1.207 starts and shows its first message.
+`gemdata.h` is the Atari system font and the alert icons, from EmuTOS.
+
 ## What stops a program (with a message)
 
-- GEM (`trap #2`, AES/VDI): the next step, through X.
-- Super(0) and XBIOS Supexec: a Unix process cannot have supervisor mode.
+- GEM (`trap #2`) in plain tosrun.
+- Supervisor mode is not there, but Super(0) and Supexec succeed: most
+  programs only want the system variables, and find a page at address 0 with
+  a cookie jar (_CPU, _FPU, _MCH, _VDO), _sysbase and _drvbits in it.
+  Privileged instructions stop the program.
 - Touching the hardware or system variables: a bus error or segmentation
   fault, reported with the pc.
 - Pexec (starting another program) is not there yet.

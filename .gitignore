@@ -30,3 +30,4 @@ bootdev/ASVBOOT.PRG
 tosrun/tosrun
 tosrun/tests/*.tos
 tosrun/tests/*.ttp
+tosrun/tosgem
