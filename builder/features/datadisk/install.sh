@@ -29,6 +29,12 @@ do	echo "mkfs slice $s, $n sectors, for $mp"
 	chmod 755 $mp
 	df -k $mp | tail -1
 	umount $mp || exit 1
+	# Hatari up to asv-2026-12-23 keeps the last block written, the one with
+	# the "clean" mark, until the disk is used again, and loses it when it
+	# is stopped: the first boot would then check the whole disk, for
+	# minutes. The second fsck reads the disk, which writes the block out
+	fsck -F ufs -y /dev/rdsk/${B}s$s < /dev/null > /tmp/dd.fsck 2>&1
+	fsck -F ufs -m /dev/rdsk/${B}s$s < /dev/null > /dev/null 2>&1 || { tail -5 /tmp/dd.fsck; echo "the new filesystem is not clean"; exit 1; }
 	# by hand "mount /data" works; at boot the rc script does it, so
 	# that a boot without the disk is not held up (automnt no)
 	echo "/dev/dsk/${D}s$s /dev/rdsk/${D}s$s $mp ufs 2 no -" >> /tmp/vfstab.new
@@ -40,7 +46,7 @@ rm -f /etc/datadisk.conf
 cp $FEAT/payload/datadisk.init /etc/init.d/datadisk && chmod 744 /etc/init.d/datadisk || exit 1
 rm -f /etc/rc2.d/S03datadisk /etc/rc0.d/K85datadisk
 ln /etc/init.d/datadisk /etc/rc2.d/S03datadisk && ln /etc/init.d/datadisk /etc/rc0.d/K85datadisk || exit 1
-rm -f /tmp/dd.vtoc /tmp/dd.mkfs /tmp/vfstab.new /tmp/datadisk.conf
+rm -f /tmp/dd.vtoc /tmp/dd.mkfs /tmp/dd.fsck /tmp/vfstab.new /tmp/datadisk.conf
 cat /etc/opt/sp1/datadisk.conf
 ls -l /etc/rc2.d/S03datadisk
 exit 0

@@ -40,7 +40,7 @@ SP1_FILES = ["LICENSE", "tools/ufs.py", "release/bfs.py", "release/rwhod.init", 
             ["xserver-r6/xdm/" + f for f in ("Xstartup", "Xservers", "xdm-config", "Xsetup_0", "Xsession", "wms",
                                               "setwm.sh", "atwkbd.sh", "system.twmrc", "Mwm.colour", "mwm.sh",
                                               "mwmcolour.sh", "mwminstall.sh")]
-BUILDER_FILES = ["asvbuild.py", "asvgui.py", "asvinspect.py", "asvlib.py", "asvlive.py", "asvremote.py", "guestrun.py", "launch.py", "README.md"]
+BUILDER_FILES = ["asvbuild.py", "asvgui.py", "asvinspect.py", "asvlib.py", "asvlive.py", "asvremote.py", "asvrun.py", "guestrun.py", "launch.py", "README.md"]
 X11_FILES = ("Xatw", "Xnova", "wmchooser", "atwconf", "ttpanel", "jwm", "usbconf", "xmatrix")
 # old test copies in the release xtrees.cpio, left out of the bundle's (the
 # tree keeps Xatw and ttpanel: install.sh checks for Xatw before it copies

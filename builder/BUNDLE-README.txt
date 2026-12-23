@@ -119,8 +119,12 @@ off-centre or with a strip missing at one side: run the monitor's
 auto-adjust with a desktop on screen, or set the monitor to 4:3. Xnova
 runs on one real card so far; reports from others are welcome.
 
-  Hatari (our fork is in builder/bundle/hatari/, or any TT-capable Hatari):
-      hatari --machine tt --tos tos306us.img --scsi 0=asv-mytt.img
+  Hatari, on this computer: press "Run in Hatari..." and choose the image.
+      It opens in a window with a graphics card, the network and your mouse
+      set up; "Make a desktop shortcut" puts it on the desktop. Shut ASV
+      down before closing the window: init 0 as root, until it says
+      "System secured for powering down."
+      More: https://github.com/slaapliedje/atari-sysv-sp1/blob/main/doc/hatari.md
   MiSTer TT core: copy the image to the SD card and choose it as the
       SCSI 0 hard disk in the core's menu.
   ZuluSCSI / BlueSCSI: choose "Write to: an SD card for a ZuluSCSI" (or

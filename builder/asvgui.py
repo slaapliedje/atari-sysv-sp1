@@ -11,7 +11,7 @@ you. The build itself is asvbuild.py, run as a separate process; the
 window shows its log and the command line it ran, which can be pasted
 into a terminal to build the same image again.
 """
-import os, shlex, subprocess, sys, time
+import os, shlex, subprocess, sys, tempfile, time
 from math import gcd
 
 # Qt 6 needs Windows 10 version 1809 or later; on an older one it only says
@@ -225,6 +225,10 @@ class Patcher(QMainWindow):
                         "without booting it")
         insp.clicked.connect(self.open_inspect)
         bl.addWidget(insp)
+        runb = QPushButton("Run in Hatari...")
+        runb.setToolTip("Run an ASV image on this computer, or put a shortcut to it on the desktop")
+        runb.clicked.connect(self.open_run)
+        bl.addWidget(runb)
         self.build_btn = QPushButton("Build"); self.build_btn.clicked.connect(self.build)
         self.stop_btn = QPushButton("Stop"); self.stop_btn.clicked.connect(self.stop); self.stop_btn.setEnabled(False)
         bl.addWidget(self.build_btn); bl.addWidget(self.stop_btn)
@@ -592,6 +596,13 @@ class Patcher(QMainWindow):
         if path:
             InspectDialog(self, path).exec()
 
+    def open_run(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Run an ASV image in Hatari", self.out.text() or "",
+            "Disk images (*.img *.bin *.hda);;All files (*)")
+        if path:
+            RunDialog(self, path).exec()
+
     def live_sets(self, order):
         """--set arguments for these features: the options set in this window"""
         a = []
@@ -607,6 +618,60 @@ class Patcher(QMainWindow):
 def html_escape(t):
     import html
     return html.escape(t)
+
+
+class RunDialog(QDialog):
+    """run an image in the bundled Hatari, or make a desktop shortcut (asvrun.py)"""
+
+    def __init__(self, main, path):
+        super().__init__(main)
+        self.path = path; self.tos = main.tos.text(); self.hatari = main.hatari.text()
+        self.setWindowTitle("Run in Hatari: " + os.path.basename(path))
+        self.resize(620, 300)
+        top = QVBoxLayout(self)
+        t = QLabel("Hatari shows an emulated TT with a graphics card, and the image starts in it. "
+                   "Your pointer is ASV's pointer.\n\n"
+                   "ASV writes to the image. Before you close Hatari, shut ASV down: type "
+                   "init 0 as root and wait for \"System secured for powering down.\" "
+                   "To try something risky, work on a copy of the image.")
+        t.setWordWrap(True); top.addWidget(t)
+        self.view = QLabel(""); self.view.setWordWrap(True)
+        self.view.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        top.addWidget(self.view, 1)
+        bl = QHBoxLayout()
+        self.link = QPushButton("Make a desktop shortcut"); self.link.clicked.connect(self.make_link)
+        self.go = QPushButton("Run"); self.go.clicked.connect(self.run_it); self.go.setDefault(True)
+        close = QPushButton("Close"); close.clicked.connect(self.accept)
+        bl.addWidget(self.link); bl.addStretch(1); bl.addWidget(self.go); bl.addWidget(close)
+        top.addLayout(bl)
+
+    def start(self, *extra):
+        """asvrun.py on its own: Hatari stays when the patcher is closed. What
+        it says in its first seconds is shown here"""
+        a = [sys.executable, "-u", os.path.join(HERE, "asvrun.py")] + list(extra)
+        if self.tos:
+            a += ["--tos", self.tos]
+        if self.hatari and "--shortcut" not in extra:
+            a += ["--hatari", self.hatari]
+        kw = {"creationflags": 0x08000000} if os.name == "nt" else {"start_new_session": True}
+        self.log = tempfile.TemporaryFile()
+        self.child = subprocess.Popen(a + [self.path], stdout=self.log, stderr=subprocess.STDOUT,
+                                      stdin=subprocess.DEVNULL, **kw)
+        self.view.setText("Starting ...")
+        QTimer.singleShot(3000, self.look)
+
+    def look(self):
+        self.log.seek(0)
+        out = self.log.read(4000).decode("utf-8", "replace").strip()
+        if self.child.poll() is None:
+            out = "Running. From this computer:\n" + out if out else "Running."
+        self.view.setText(out)
+
+    def run_it(self):
+        self.start()
+
+    def make_link(self):
+        self.start("--shortcut")
 
 
 class InspectDialog(QDialog):
