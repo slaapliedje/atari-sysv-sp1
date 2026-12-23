@@ -1,0 +1,28 @@
+#!/sbin/sh
+# Xreset - xdm runs this as root when a session is over. Where the user
+# chose Shut down or Restart in the log out dialog (ttlogout, which leaves
+# the word in ~/.ttlogout) on the machine's own screen, do that.
+f=$HOME/.ttlogout
+test -n "$HOME" -a -f "$f" || exit 0
+what=`sed -n 1p "$f" 2>/dev/null`
+rm -f "$f"
+n=`uname -n`
+case "$DISPLAY" in
+:0|:0.*|$n:0|$n:0.*)	;;
+*)	exit 0 ;;
+esac
+case "$what" in
+off)	i=0 ;;
+reboot)	i=6 ;;
+*)	exit 0 ;;
+esac
+# the X server leaves this picture up when it goes (it blanks the screen
+# otherwise); the xdm start script takes the file away at the next boot
+: > /etc/opt/sp1/going-down
+/usr/x11r6/bin/ttlogout -wait $what
+cd /
+/usr/sbin/shutdown -y -i$i -g0 > /dev/console 2>&1 < /dev/null
+# init ends xdm, and this, on the way: no new login box until then
+sleep 120
+rm -f /etc/opt/sp1/going-down
+exit 0

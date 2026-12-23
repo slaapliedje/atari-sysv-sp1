@@ -181,6 +181,14 @@ $CC -o programs/xmatrix programs/xmatrix.o -Lexports/lib -lX11 \
 	config/asv/asviob.o -rpath=/usr/x11r6/lib -rpath-link=exports/lib
 python3 "$HERE/../xserver/fixneeded.py" programs/xmatrix > /dev/null
 
+# ttlogout: log out, restart or shut down (the release takes it from
+# $REL/ttlogout; xdm's Xreset does the last two)
+$CC -O -Iexports/include -c "$HERE/xdm/ttlogout.c" -o programs/ttlogout.o
+$CC -o programs/ttlogout programs/ttlogout.o -Lexports/lib -lX11 \
+	-lsocket -lsockhost -lnsl config/asv/libcextra.o config/asv/asvcompat.o \
+	config/asv/asviob.o -rpath=/usr/x11r6/lib -rpath-link=exports/lib
+python3 "$HERE/../xserver/fixneeded.py" programs/ttlogout > /dev/null
+
 # wmchooser: the window manager, picked on xdm's login screen (the release
 # takes it from $REL/wmchooser; Xatw from $REL/Xatw)
 $CC -O -Iexports/include -c "$HERE/xdm/wmchooser.c" -o programs/wmchooser.o
@@ -203,7 +211,7 @@ cp programs/xtermxf/XTerm.ad $A/XTerm
 cp programs/xtermxf/XTerm-col.ad $A/XTerm-color
 mkdir -p $D/lib/terminfo
 cp programs/xtermxf/xterm-xf86.ti $D/lib/terminfo/
-cp programs/ttpanel programs/atwconf programs/usbconf programs/xmatrix $D/bin/
+cp programs/ttpanel programs/atwconf programs/usbconf programs/xmatrix programs/ttlogout $D/bin/
 mkdir -p $D/lib/X11/xdm $D/lib/X11/twm
 cp programs/wmchooser $D/lib/X11/xdm/
 cp "$HERE/xdm/system.twmrc" $D/lib/X11/twm/

@@ -29,4 +29,6 @@ if test -n "$XAUTHORITY" -a -n "$HOME" -a -n "$USER"; then
 	$x -f "$XAUTHORITY" nlist | $x -f "$HOME/.Xauthority" nmerge -
 	chown "$USER" "$HOME/.Xauthority"
 fi
+# a word left by an earlier session's log out dialog (see Xreset)
+test -n "$HOME" && rm -f "$HOME/.ttlogout"
 exit 0

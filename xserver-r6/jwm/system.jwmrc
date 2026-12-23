@@ -44,7 +44,7 @@
             <Program label="JWM from the next login">setwm jwm</Program>
         </Menu>
         <Restart label="Restart JWM"/>
-        <Exit label="Log out" confirm="true"/>
+        <Program label="Log out...">ttlogout</Program>
     </RootMenu>
 
     <!-- the session's terminal: started here, once JWM manages windows (Xsession

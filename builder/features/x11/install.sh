@@ -46,6 +46,8 @@ else
 fi
 cp $P/atwconf $X/bin/atwconf && chmod 755 $X/bin/atwconf || exit 1
 cp $P/ttpanel $X/bin/ttpanel && chmod 755 $X/bin/ttpanel || exit 1
+cp $P/ttlogout $X/bin/ttlogout && chmod 755 $X/bin/ttlogout || exit 1
+cp $P/Xreset $X/lib/X11/xdm/Xreset && chmod 775 $X/lib/X11/xdm/Xreset || exit 1
 cp $P/Xsetup_0 $X/lib/X11/xdm/Xsetup_0 && chmod 775 $X/lib/X11/xdm/Xsetup_0 || exit 1
 cp $P/Xatw $X/bin/Xatw && chmod 755 $X/bin/Xatw || exit 1
 if [ -f $P/Xnova ]; then cp $P/Xnova $X/bin/Xnova && chmod 755 $X/bin/Xnova || exit 1; fi
@@ -79,6 +81,9 @@ cp $P/default_wm /etc/X11/wm && chmod 644 /etc/X11/wm || exit 1
 cp $P/setwm.sh /opt/sp1/bin/setwm && chmod 755 /opt/sp1/bin/setwm || exit 1
 [ -d $X/lib/X11/twm ] || mkdir $X/lib/X11/twm
 cp $P/system.twmrc $X/lib/X11/twm/system.twmrc && chmod 644 $X/lib/X11/twm/system.twmrc || exit 1
+# the stock template gives every new user a .twmrc of their own, which hides
+# that menu (Applications, Log out...): keep it, but out of /etc/skel
+[ -f /etc/skel/.twmrc ] && { mkdir -p /opt/sp1/lib; mv /etc/skel/.twmrc /opt/sp1/lib/twmrc.stock || exit 1; }
 cp $P/jwm $X/bin/jwm && chmod 755 $X/bin/jwm || exit 1
 [ -d $X/lib/X11/jwm ] || mkdir $X/lib/X11/jwm
 cp $P/system.jwmrc $X/lib/X11/jwm/system.jwmrc && chmod 644 $X/lib/X11/jwm/system.jwmrc || exit 1

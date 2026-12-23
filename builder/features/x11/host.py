@@ -27,7 +27,7 @@ def run(img, work, log, rel="~/dev/asv-release", default_wm="olvwm-panel", mwm_c
     # same in every version: a running system that has x11 keeps its own,
     # which on a TT's network saves a quarter of an hour
     trees = not getattr(img, "installed", {}).get("x11")
-    for f in ("xtrees.cpio", "Xatw", "wmchooser", "atwconf", "ttpanel", "jwm"):
+    for f in ("xtrees.cpio", "Xatw", "wmchooser", "atwconf", "ttpanel", "jwm", "ttlogout"):
         if f == "xtrees.cpio" and not trees:
             continue
         src = os.path.join(rel, f)
@@ -50,7 +50,7 @@ def run(img, work, log, rel="~/dev/asv-release", default_wm="olvwm-panel", mwm_c
         saver = "blank"
     open(os.path.join(pay, "saver"), "w").write(saver + "\n")
     xdm = os.path.join(SP1, "xserver-r6", "xdm")
-    for f in ("Xstartup", "Xservers", "xdm-config", "Xsetup_0", "Xsession", "wms", "setwm.sh", "atwkbd.sh", "system.twmrc",
+    for f in ("Xstartup", "Xreset", "Xservers", "xdm-config", "Xsetup_0", "Xsession", "wms", "setwm.sh", "atwkbd.sh", "system.twmrc",
               "Mwm.colour", "mwm.sh", "mwmcolour.sh", "mwminstall.sh"):
         shutil.copy(os.path.join(xdm, f), pay)
     shutil.copy(os.path.join(SP1, "xserver-r6", "jwm", "system.jwmrc"), pay)

@@ -60,7 +60,7 @@ menu "main"
 	"Window manager"	f.menu "wm"
 	"Refresh"		f.refresh
 	"Restart twm"		f.restart
-	"Log out"		f.quit
+	"Log out..."		f.exec "exec ttlogout &"
 }
 
 # the same programs as JWM's Applications menu (jwm/system.jwmrc)

@@ -20,6 +20,7 @@ DisplayManager*xrdb:		/usr/x11r6/lib/X11/xdm/xrdb-nocpp
 ! a "_0" resource never matched it); Xsetup_0 leaves remote ones alone
 DisplayManager*setup:		/usr/x11r6/lib/X11/xdm/Xsetup_0
 DisplayManager*startup:		/usr/x11r6/lib/X11/xdm/Xstartup
+DisplayManager*reset:		/usr/x11r6/lib/X11/xdm/Xreset
 DisplayManager*session:		/usr/x11r6/lib/X11/xdm/Xsession
 DisplayManager*authorize:	true
 DisplayManager*userPath:	/usr/openwin/bin:/usr/x11r6/bin:/usr/bin:/bin:/usr/ucb:/usr/local/bin

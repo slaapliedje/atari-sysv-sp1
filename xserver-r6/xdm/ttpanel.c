@@ -44,10 +44,11 @@
  * With olvwm (as patched for Atari System V) the panel also has a
  * workspace switcher - a button per screen of the virtual desktop, read
  * from the root's _OLVWM_DESKTOP and chosen with an _OLVWM_GOTO message -
- * and a Log out button, which sends _OLVWM_EXIT: olvwm then asks to
- * confirm, as its Workspace menu's Exit does. Under another window
- * manager Log out ends it at once, as twm's own Log out does: Xsession
- * puts its pid in TTPANEL_WM_PID before it starts it.
+ * and a Log out button, which starts ttlogout: log out, restart or shut
+ * down. Where that is not installed it sends _OLVWM_EXIT: olvwm then asks
+ * to confirm, as its Workspace menu's Exit does. Under another window
+ * manager it then ends that at once: Xsession puts its pid in
+ * TTPANEL_WM_PID before it starts it.
  *
  * The right button opens a menu on the panel: on a launcher, Edit...,
  * Add after..., Remove, Move left and Move right (and on a drawer, Add
@@ -773,7 +774,7 @@ static void read_desktop(void)
 
 static void send_root(Atom what, long arg);
 
-/* olvwm asks and ends the session; any other window manager Xsession
+/* ttlogout asks; without it olvwm asks and ends the session; any other window manager Xsession
  * started (its pid in TTPANEL_WM_PID) is told to quit */
 static void log_out(void)
 {
@@ -784,6 +785,10 @@ static void log_out(void)
 	const char *s = getenv("TTPANEL_WM_PID");
 	long pid = s ? atol(s) : 0;
 
+	if (access("/usr/x11r6/bin/ttlogout", X_OK) == 0) {
+		launch("/usr/x11r6/bin/ttlogout");
+		return;
+	}
 	if (XGetWindowProperty(dpy, RootWindow(dpy, scr), a_desktop, 0, 3, False,
 			       XA_INTEGER, &type, &fmt, &n, &after, &p) == Success && p != NULL) {
 		XFree((char *)p);

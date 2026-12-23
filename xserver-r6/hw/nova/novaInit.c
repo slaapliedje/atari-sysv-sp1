@@ -1198,6 +1198,9 @@ AbortDDX()
 void
 ddxGiveUp()
 {
+    /* the system is going down: the picture that says so stays (Xreset) */
+    if (access("/etc/opt/sp1/going-down", 0) == 0)
+	return;
     novaDisplayOff();
 }
 

@@ -49,6 +49,13 @@ finds it by content. `xfuji` waits for the login box and draws the logo,
 doubled, in the space above it, shaped (SHAPE extension) so that only the
 logo covers the root.
 
+Log out (the panel's button, twm's and JWM's menus) starts `ttlogout`
+(`xdm/ttlogout.c`): Log out, Restart, Shut down or Cancel. The last two
+leave a word in `~/.ttlogout`, and `xdm/Xreset`, which xdm runs as root
+when the session is over, stops the system all the way (`-i0`, or `-i6`),
+on the machine's own screen only. The X server then keeps the "do not
+switch off yet" picture up instead of blanking the card.
+
 Under the login box `wmchooser` (`xdm/wmchooser.c`, started by `Xsetup_0`
 and ended by `Xstartup`) shows a button with the pick, which drops a list
 of the window managers installed - the list is `/etc/X11/wms`: name,
