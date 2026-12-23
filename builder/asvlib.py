@@ -13,6 +13,24 @@ SP1 = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(SP1, "tools"))
 from ufs import UFS                     # noqa: E402
 
+
+def windows_certificates():
+    """On Windows, trust the CA list packed in the program (certifi) besides
+    Windows' own store. A Windows that is new or seldom updated lacks many
+    roots: it fetches one when a program of its own meets it, which Python
+    cannot make it do, and the AMIX download then failed with
+    CERTIFICATE_VERIFY_FAILED. Python loads both, so a company's own root in
+    the store still counts. frozen.py does the like on Linux and the Mac."""
+    if sys.platform == "win32" and not os.environ.get("SSL_CERT_FILE"):
+        try:
+            import certifi
+            os.environ["SSL_CERT_FILE"] = certifi.where()
+        except ImportError:
+            pass
+
+
+windows_certificates()
+
 BFS_PY = os.path.join(SP1, "release", "bfs.py")
 
 

@@ -41,7 +41,8 @@ Making an image
               out alone, without the folders it needs.
 
 2. Start the patcher:
-     Windows: double-click "ASV Patcher.exe". If SmartScreen says "Windows
+     Windows (10 version 1809 or later, or 11):
+     double-click "ASV Patcher.exe". If SmartScreen says "Windows
               protected your PC", click "More info", then "Run anyway".
      Mac:     macOS blocks programs downloaded from the web that Apple
               hasn't notarised ("Apple could not verify ..."). Before the
