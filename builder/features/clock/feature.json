@@ -1,8 +1,9 @@
 {
   "title": "Clock: time from the network, time zone",
-  "version": 1,
+  "version": 2,
   "changes": {
-    "1": "First version (patcher 1.6)."
+    "1": "First version (patcher 1.6).",
+    "2": "The default zone (this computer's own) works when the patcher runs on Windows: its long zone names stopped the build."
   },
   "description": "Sets the clock from an NTP time server at every boot and every hour with ttntp (sp1/tools/ttntp: SNTP, its own DNS lookup; measured on a real TT, an hour and a half slow to within a hundredth of a second). The first try is made before the X login starts; if the network is not up yet (a BlueSCSI's WiFi can take a minute to join) it keeps trying for ten minutes. server is the time server (pool.ntp.org, or your router's address; empty: no network time). chip=tos keeps the TT's clock chip on local time, as TOS keeps it, so TOS and System V show the same time; chip=gmt leaves the chip on GMT, as stock System V expects (then TOS shows GMT). zone sets the time zone in /etc/TIMEZONE. ASV's own zone files are from 1991 and have old daylight-time dates, so the patcher gives the system the rules it needs: auto (the default) takes the zone of the computer running the patcher and writes out its daylight-time changes up to 2037 (when ASV's clock ends), on Windows, Mac and Linux alike; a zone name such as Europe/Berlin does the same for that zone where this computer knows it; the four US zones get today's US dates (the second Sunday in March to the first in November); GMT has none. keep leaves the image's zone (EST5EDT on the stock images, with the 1987 dates).",
   "requires": [

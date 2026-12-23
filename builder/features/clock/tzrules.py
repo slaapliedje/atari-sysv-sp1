@@ -10,13 +10,61 @@ MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 END_YEAR = 2037
 
 
+# Windows names a zone "Mountain Standard Time", in its own language and with
+# spaces; zic wants a word. By the zone's key in the registry, which is
+# English everywhere: (standard, daylight)
+WINDOWS = {}
+for _abbr, _keys in {
+    "HST": "Hawaiian", "AKST AKDT": "Alaskan", "PST PDT": "Pacific;Pacific Standard Time (Mexico)",
+    "MST MDT": "Mountain;US Mountain;Mountain Standard Time (Mexico)",
+    "CST CDT": "Central;Canada Central;Central Standard Time (Mexico);Central America",
+    "EST EDT": "Eastern;US Eastern;SA Pacific;Eastern Standard Time (Mexico);Haiti;Cuba",
+    "AST ADT": "Atlantic", "NST NDT": "Newfoundland",
+    "GMT BST": "GMT", "GMT": "Greenwich", "UTC": "UTC",
+    "CET CEST": "W. Europe;Central Europe;Romance;Central European",
+    "EET EEST": "E. Europe;FLE;GTB;Middle East;Egypt;Kaliningrad",
+    "MSK": "Russian", "SAST": "South Africa", "IST IDT": "Israel", "IST": "India",
+    "PKT": "Pakistan", "ICT": "SE Asia", "SGT": "Singapore", "CST": "China;Taipei",
+    "JST": "Tokyo", "KST": "Korea", "AWST": "W. Australia", "ACST ACDT": "Cen. Australia;AUS Central",
+    "AEST AEDT": "AUS Eastern;Tasmania;E. Australia", "NZST NZDT": "New Zealand",
+}.items():
+    for _k in _keys.split(";"):
+        WINDOWS[_k if "Time" in _k or _k == "UTC" else _k + " Standard Time"] = (_abbr.split() * 2)[:2]
+
+
+def windows_key():
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
+                            r"SYSTEM\CurrentControlSet\Control\TimeZoneInformation") as k:
+            return winreg.QueryValueEx(k, "TimeZoneKeyName")[0].split("\0")[0]
+    except (ImportError, OSError):
+        return None
+
+
+def abbreviation(name, dst, key=None):
+    """NAME if zic can take it, else the zone's usual abbreviation, else LST or
+    LDT (local standard, local daylight time)"""
+    if 3 <= len(name) <= 6 and name.isascii() and name.isalpha():
+        return name
+    pair = WINDOWS.get(key) or WINDOWS.get(name) or \
+        WINDOWS.get(name.replace(" Daylight ", " Standard ").replace(" Summer ", " Standard "))
+    return (pair or ("LST", "LDT"))[1 if dst else 0]
+
+
+_key = [False]
+
+
 def local_offset(t):
     """this computer's zone: (seconds east of GMT, abbreviation) at time t"""
     lt = time.localtime(t)
     off = getattr(lt, "tm_gmtoff", None)
     if off is None:                       # an old Python: from the two clocks
         off = calendar.timegm(lt) - int(t)
-    return off, getattr(lt, "tm_zone", None) or time.tzname[lt.tm_isdst > 0]
+    if _key[0] is False:
+        _key[0] = windows_key()
+    return off, abbreviation(getattr(lt, "tm_zone", None) or time.tzname[lt.tm_isdst > 0],
+                             lt.tm_isdst > 0, _key[0])
 
 
 def named_offset(name):
@@ -25,7 +73,7 @@ def named_offset(name):
 
     def f(t):
         d = datetime.datetime.fromtimestamp(t, z)
-        return int(d.utcoffset().total_seconds()), d.tzname()
+        return int(d.utcoffset().total_seconds()), abbreviation(d.tzname(), bool(d.dst()))
     return f
 
 

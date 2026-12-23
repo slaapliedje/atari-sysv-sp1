@@ -195,7 +195,7 @@ class Patcher(QMainWindow):
         run = QGroupBox("Build tools"); rf = QFormLayout(run)
         self.tos = self.path_row(rf, "TOS 3.06 ROM:", "tos", self.pick_tos,
                                  "Your own TOS 3.06 ROM image; Hatari boots ASV with it for the steps that run inside ASV.",
-                                 default="/usr/share/hatari/tos306us.img")
+                                 default="" if sys.platform == "win32" else "/usr/share/hatari/tos306us.img")
         self.hatari = self.path_row(rf, "Hatari:", "hatari", self.pick_hatari,
                                     "The Hatari with SCSI networking (github slaapliedje/hatari, branch tt-dev).",
                                     default=default_hatari())
