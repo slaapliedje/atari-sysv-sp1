@@ -15,14 +15,11 @@ import os, shlex, subprocess, sys, time
 from math import gcd
 
 # Qt 6 needs Windows 10 version 1809 or later; on an older one it only says
-# "no Qt platform plugin could be initialized"
+# "no Qt platform plugin could be initialized". The frozen program shows an
+# exception's text in a window (it has no ctypes for a message box of ours)
 if sys.platform == "win32" and sys.getwindowsversion().build < 17763:
-    import ctypes
-    ctypes.windll.user32.MessageBoxW(None,
-        "ASV Patcher's window needs Windows 10 version 1809 or later, or Windows 11.\n\n"
-        "This is build %d. Run Windows Update, or build from a command prompt:\n"
-        "README.txt shows how." % sys.getwindowsversion().build, "ASV Patcher", 0x10)
-    sys.exit(1)
+    raise RuntimeError("ASV Patcher's window needs Windows 10 version 1809 or later, or Windows 11; "
+                       "this is build %d. Please run Windows Update." % sys.getwindowsversion().build)
 
 from PySide6.QtCore import QProcess, QProcessEnvironment, QSettings, QStandardPaths, Qt, QTimer
 from PySide6.QtGui import QFont, QTextCursor
