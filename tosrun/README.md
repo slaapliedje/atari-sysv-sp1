@@ -66,10 +66,19 @@ directories, malloc (`tests/libc.c`).
 ## GEM: tosgem (in work)
 
 `sh build.sh gem` makes `tosgem`: tosrun with `trap #2` (AES and VDI)
-answered on X by `gem.c`, every GEM window an X window of its own; design
-and order of work in `../doc/gem-layer.md`. So far: start-up, resource
-files, and form_alert. AtariWorks 1.207 starts and shows its first message.
-`gemdata.h` is the Atari system font and the alert icons, from EmuTOS.
+answered on X, every GEM window an X window of its own; design and order of
+work in `../doc/gem-layer.md`.
+
+- `gem.c`: X, the windows' surfaces, drawing, resource files
+- `gemaes.c`: objects, events, menus, dialogs, windows, the AES's calls
+- `gemvdi.c`: the VDI's calls
+- `gemdata.h`: the Atari fonts, the alert icons and the fill patterns, from
+  EmuTOS by `mkgemdata.py`
+
+AtariWorks 1.207 opens a word processor document, takes typing, its menus
+work, and it quits; not there yet: the file selector (fsel_input), the
+program's own mouse shapes, graf_rubberbox and dragbox, fonts beyond the
+system's, starting other programs.
 
 ## What stops a program (with a message)
 
@@ -80,7 +89,7 @@ files, and form_alert. AtariWorks 1.207 starts and shows its first message.
   Privileged instructions stop the program.
 - Touching the hardware or system variables: a bus error or segmentation
   fault, reported with the pc.
-- Pexec (starting another program) is not there yet.
+- Pexec only loads (mode 3, overlays); starting another program is not there yet.
 
 Other calls answer EINVFN (-32), as a TOS without them would; `-v` names
 them.

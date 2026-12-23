@@ -383,6 +383,91 @@ static long tos_malloc(long n)
 
 /* ---- the calls -------------------------------------------------------------- */
 
+/* ---- loading ------------------------------------------------------------- */
+
+/* a program file into memory of its own, relocated, with a basepage and
+ * room bytes for its heap and stack; 0 (said why) when it will not go */
+static unsigned char *load(FILE *f, const char *name, long room)
+{
+	unsigned char hdr[28], *tpa, *text, *rel;
+	long tlen, dlen, blen, slen, size, n, at, fix, i;
+
+	if (fread(hdr, 1, 28, f) != 28 || W(hdr) != 0x601a) {
+		say("%s is not a TOS program", name);
+		return 0;
+	}
+	tlen = L(hdr + 2); dlen = L(hdr + 6); blen = L(hdr + 10); slen = L(hdr + 14);
+	/* the program's area: itself plus room for its heap and stack (TOS
+	   would give it all free memory; -m sets the room) */
+	size = ((256 + tlen + dlen + blen + room) + 4095) & ~4095L;
+	if (!(tpa = calloc(1, (size_t)size))) {
+		say("no memory for %s: %ld KB", name, size / 1024);
+		return 0;
+	}
+	text = tpa + 256;
+	if (fread(text, 1, tlen + dlen, f) != (size_t)(tlen + dlen)) {
+		say("%s is cut short", name);
+		free(tpa);
+		return 0;
+	}
+	/* relocation: after the symbols, a first offset then the byte stream */
+	if (fseek(f, 28 + tlen + dlen + slen, SEEK_SET) == 0 && W(hdr + 26) == 0) {
+		unsigned char l4[4];
+		if (fread(l4, 1, 4, f) == 4 && (fix = L(l4)) != 0) {
+			at = fix;
+			L(text + at) += (long)text;
+			rel = malloc(65536);
+			while ((n = fread(rel, 1, 65536, f)) > 0)
+				for (i = 0; i < n; i++) {
+					if (rel[i] == 0)
+						goto relocated;
+					if (rel[i] == 1) {
+						at += 254;
+						continue;
+					}
+					at += rel[i];
+					L(text + at) += (long)text;
+				}
+		relocated:
+			free(rel);
+		}
+	}
+	memset(text + tlen + dlen, 0, blen);
+
+	/* the basepage */
+	L(tpa + 0x00) = (long)tpa;
+	L(tpa + 0x04) = (long)tpa + size;
+	L(tpa + 0x08) = (long)text;
+	L(tpa + 0x0c) = tlen;
+	L(tpa + 0x10) = (long)text + tlen;
+	L(tpa + 0x14) = dlen;
+	L(tpa + 0x18) = (long)text + tlen + dlen;
+	L(tpa + 0x1c) = blen;
+	L(tpa + 0x20) = (long)tpa + 0x80;
+	return tpa;
+}
+
+/* Pexec 3: load a program and leave it to the caller (an overlay) */
+static long pexec_load(const char *name, const unsigned char *cmd, const char *env)
+{
+	char u[1024];
+	unsigned char *p;
+	FILE *f;
+
+	unix_name(name, u, sizeof u);
+	if (!(f = fopen(u, "rb")))
+		return tos_err();
+	p = load(f, name, 256 * 1024L);
+	fclose(f);
+	if (!p)
+		return -66;			/* EPLFMT */
+	L(p + 0x24) = (long)bp;
+	L(p + 0x2c) = env ? (long)env : L(bp + 0x2c);
+	if (cmd)
+		memcpy(p + 0x80, cmd, 128);
+	return (long)p;
+}
+
 static long gemdos(unsigned char *sp)
 {
 	short fn = W(sp);
@@ -601,7 +686,10 @@ static long gemdos(unsigned char *sp)
 	case 0x4a:			/* Mshrink: 0, block, size */
 		return 0;
 	case 0x4b:			/* Pexec */
-		say("Pexec (starting another program) is not supported yet");
+		if (W(a) == 3)			/* load, do not start */
+			return pexec_load((char *)L(a + 2), (unsigned char *)L(a + 6), (char *)L(a + 10));
+		if (verbose)
+			say("Pexec %d (starting another program) is not supported yet", W(a));
 		return EINVFN;
 	case 0x154:			/* Ssystem (MiNT's): mode, arg1, arg2 */
 		/* there so that libraries ask it for cookies instead of going
@@ -827,8 +915,6 @@ static void on_fault(int sig, siginfo_t *si, void *v)
 	bye(128 + sig);
 }
 
-/* ---- loading ------------------------------------------------------------- */
-
 static void usage(void)
 {
 	fprintf(stderr, "usage: tosrun [-m KB] [-v] PROGRAM [ARGUMENTS...]\n");
@@ -837,8 +923,8 @@ static void usage(void)
 
 int main(int argc, char **argv)
 {
-	unsigned char hdr[28], *tpa, *text, *rel;
-	long tlen, dlen, blen, slen, flags, kb = 1024, n, at, fix;
+	unsigned char *tpa, *text;
+	long tlen, dlen, blen, kb = 1024;
 	FILE *f;
 	struct sigaction sa;
 	stack_t ss;
@@ -860,62 +946,13 @@ int main(int argc, char **argv)
 		perror(argv[optind]);
 		return 1;
 	}
-	if (fread(hdr, 1, 28, f) != 28 || W(hdr) != 0x601a) {
-		fprintf(stderr, "tosrun: %s is not a TOS program\n", argv[optind]);
+	if (!(bp = load(f, argv[optind], kb * 1024L)))
 		return 1;
-	}
-	tlen = L(hdr + 2); dlen = L(hdr + 6); blen = L(hdr + 10); slen = L(hdr + 14);
-	flags = L(hdr + 22);
-	(void) flags;
-	/* the program's area: itself plus room for its heap and stack (TOS
-	   would give it all free memory; -m sets the room) */
-	tpa_size = ((256 + tlen + dlen + blen + kb * 1024L) + 4095) & ~4095L;
-	if (!(tpa = calloc(1, (size_t)tpa_size))) {
-		fprintf(stderr, "tosrun: no memory for %ld KB\n", kb);
-		return 1;
-	}
-	bp = tpa;
-	text = tpa + 256;
-	if (fread(text, 1, tlen + dlen, f) != (size_t)(tlen + dlen)) {
-		fprintf(stderr, "tosrun: %s is cut short\n", argv[optind]);
-		return 1;
-	}
-	/* relocation: after the symbols, a first offset then the byte stream */
-	if (fseek(f, 28 + tlen + dlen + slen, SEEK_SET) == 0 && W(hdr + 26) == 0) {
-		unsigned char l4[4];
-		if (fread(l4, 1, 4, f) == 4 && (fix = L(l4)) != 0) {
-			at = fix;
-			L(text + at) += (long)text;
-			rel = malloc(65536);
-			while ((n = fread(rel, 1, 65536, f)) > 0) {
-				for (i = 0; i < n; i++) {
-					if (rel[i] == 0)
-						goto relocated;
-					if (rel[i] == 1) {
-						at += 254;
-						continue;
-					}
-					at += rel[i];
-					L(text + at) += (long)text;
-				}
-			}
-		relocated:
-			free(rel);
-		}
-	}
 	fclose(f);
-	memset(text + tlen + dlen, 0, blen);
-
-	/* the basepage */
-	L(bp + 0x00) = (long)tpa;
-	L(bp + 0x04) = (long)tpa + tpa_size;
-	L(bp + 0x08) = (long)text;
-	L(bp + 0x0c) = tlen;
-	L(bp + 0x10) = (long)text + tlen;
-	L(bp + 0x14) = dlen;
-	L(bp + 0x18) = (long)text + tlen + dlen;
-	L(bp + 0x1c) = blen;
-	L(bp + 0x20) = (long)bp + 0x80;
+	tpa = bp;
+	text = tpa + 256;
+	tpa_size = L(bp + 4) - (long)tpa;
+	tlen = L(bp + 0x0c); dlen = L(bp + 0x14); blen = L(bp + 0x1c);
 	dta = bp + 0x80;
 	{
 		/* the environment, then the arguments by the Atari extended
@@ -959,8 +996,8 @@ int main(int argc, char **argv)
 #endif
 
 	/* the handler runs on its own stack: the program's may be small */
-	ss.ss_sp = malloc(65536);
-	ss.ss_size = 65536;
+	ss.ss_sp = malloc(262144);	/* GEM calls may nest */
+	ss.ss_size = 262144;
 	ss.ss_flags = 0;
 	sigaltstack(&ss, 0);
 	memset(&sa, 0, sizeof sa);

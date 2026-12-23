@@ -3,11 +3,16 @@
  * is an X window of its own. Design: ../doc/gem-layer.md. Included by
  * tosrun.c when it is built as tosgem (-DGEM).
  *
- * This is the first step: start-up, resources, form_alert.
+ * GEM coordinates are the program's own affair: a window or dialog has a
+ * place on the GEM screen (surf x,y), and drawing and the mouse are offset
+ * by it. Where the user has moved the X window to makes no difference, and
+ * the program is not told.
  */
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 #include <X11/keysym.h>
+#include <sys/time.h>
+#include <sys/select.h>
 #include "gemdata.h"
 
 #define GW	8			/* the system font's cell */
@@ -23,13 +28,50 @@ static unsigned char *rsc;		/* its resource file, relocated */
 static char prog_path[1100];		/* C:\DIR\PROG.PRG */
 static const char *prog_name = "GEM";
 
-/* a window of ours: GEM's screen rectangle x,y,w,h; what is drawn goes to
- * the pixmap, and to the window from there */
+
+/* a window of ours. x,y,w,h is what it shows of the GEM screen; drawing goes
+ * to the pixmap, and to the window from there (surf_flush) */
+enum { DIALOG, GWIN, MENU, POPUP };
 struct surf {
+	struct surf *next;
+	int	kind, mapped;
 	Window	win;
 	Pixmap	pix;
 	int	x, y, w, h;
+	int	dx0, dy0, dx1, dy1;	/* drawn, not shown yet (dx1 0: nothing) */
+	struct gwin *g;
 };
+static struct surf *surfs;
+
+/* a GEM window: cur is its outside, on the GEM screen */
+struct gwin {
+	int	used, kind, open;
+	short	cur[4], full[4], prev[4];
+	int	hpos, vpos, hsize, vsize;	/* the sliders, in thousandths */
+	char	name[128], info[128];
+	struct surf *s;
+};
+#define NWIN	16
+static struct gwin wins[NWIN + 1];
+static int top_win, draw_win;		/* the one last asked about for drawing */
+
+#define MENU_H	19			/* the menu bar with its line */
+#define BAR	18			/* a slider's width */
+#define NAME	0x001
+#define CLOSER	0x002
+#define FULLER	0x004
+#define MOVER	0x008
+#define INFO	0x010
+#define SIZER	0x020
+#define UPARROW	0x040
+#define DNARROW	0x080
+#define VSLIDE	0x100
+#define LFARROW	0x200
+#define RTARROW	0x400
+#define HSLIDE	0x800
+#define HAS_TITLE(k)	((k) & (NAME | CLOSER | FULLER | MOVER))
+#define HAS_RIGHT(k)	((k) & (UPARROW | DNARROW | VSLIDE | SIZER))
+#define HAS_BOTTOM(k)	((k) & (LFARROW | RTARROW | HSLIDE))
 
 /* ---- X --------------------------------------------------------------------- */
 
@@ -115,23 +157,42 @@ static void x_open(void)
 		pen[i] = colour(rgb[i][0], rgb[i][1], rgb[i][2]);
 }
 
-/* x, y -1: where the window manager likes */
-static void surf_open(struct surf *s, int x, int y, int w, int h, const char *title)
+
+/* ---- surfaces ------------------------------------------------------------- */
+
+static struct surf *surf_new(int kind, int x, int y, int w, int h, const char *title, struct gwin *g)
 {
+	struct surf *s = (struct surf *)calloc(1, sizeof *s), *o;
+	XSetWindowAttributes wa;
 	XSizeHints sz;
 	XWMHints wh;
 	XClassHint ch;
+	int rx = x, ry = y;
 
-	s->x = x < 0 ? 0 : x; s->y = y < 0 ? 0 : y; s->w = w; s->h = h;
-	s->win = XCreateSimpleWindow(dpy, RootWindow(dpy, scr), s->x, s->y, w, h, 0, pen[1], pen[0]);
+	s->kind = kind; s->g = g;
+	s->x = x; s->y = y; s->w = w; s->h = h;
+	wa.background_pixel = pen[0];
+	wa.border_pixel = pen[1];
+	wa.override_redirect = kind == POPUP;
+	wa.save_under = kind == POPUP;
+	s->win = XCreateWindow(dpy, RootWindow(dpy, scr), rx, ry, w, h, kind == POPUP ? 1 : 0,
+	    CopyFromParent, InputOutput, CopyFromParent,
+	    CWBackPixel | CWBorderPixel | CWOverrideRedirect | CWSaveUnder, &wa);
 	s->pix = XCreatePixmap(dpy, s->win, w, h, DefaultDepth(dpy, scr));
+	XSetClipMask(dpy, gc, None);
+	XSetFunction(dpy, gc, GXcopy);
 	XSetForeground(dpy, gc, pen[0]);
 	XFillRectangle(dpy, s->pix, gc, 0, 0, w, h);
 	memset(&sz, 0, sizeof sz);
-	sz.flags = PMinSize | PMaxSize | PSize | (x < 0 ? 0 : PPosition);
-	sz.x = s->x; sz.y = s->y;
-	sz.width = sz.min_width = sz.max_width = w;
-	sz.height = sz.min_height = sz.max_height = h;
+	sz.flags = PSize | PPosition | PMinSize;
+	sz.x = rx; sz.y = ry; sz.width = w; sz.height = h;
+	if (kind == GWIN && (g->kind & SIZER))
+		sz.min_width = 100, sz.min_height = 80;
+	else {
+		sz.flags |= PMaxSize;
+		sz.min_width = sz.max_width = w;
+		sz.min_height = sz.max_height = h;
+	}
 	XSetWMNormalHints(dpy, s->win, &sz);
 	wh.flags = InputHint | StateHint;
 	wh.input = True;
@@ -140,219 +201,341 @@ static void surf_open(struct surf *s, int x, int y, int w, int h, const char *ti
 	ch.res_name = (char *)prog_name; ch.res_class = "Tosgem";
 	XSetClassHint(dpy, s->win, &ch);
 	XStoreName(dpy, s->win, title);
+	XSetIconName(dpy, s->win, prog_name);
 	XSetWMProtocols(dpy, s->win, &wm_delete, 1);
+	if (kind == DIALOG)
+		for (o = surfs; o; o = o->next)
+			if (o->kind == GWIN && o->mapped) {
+				XSetTransientForHint(dpy, s->win, o->win);
+				break;
+			}
 	XSelectInput(dpy, s->win, ExposureMask | KeyPressMask | ButtonPressMask |
-	    ButtonReleaseMask | PointerMotionMask | StructureNotifyMask);
+	    ButtonReleaseMask | PointerMotionMask | StructureNotifyMask | FocusChangeMask);
+	s->next = surfs;
+	surfs = s;
+	return s;
+}
+
+static void surf_free(struct surf *s)
+{
+	struct surf **p;
+
+	for (p = &surfs; *p; p = &(*p)->next)
+		if (*p == s) {
+			*p = s->next;
+			break;
+		}
+	XDestroyWindow(dpy, s->win);
+	XFreePixmap(dpy, s->pix);
+	free(s);
+}
+
+static struct surf *surf_of(Window w)
+{
+	struct surf *s;
+
+	for (s = surfs; s; s = s->next)
+		if (s->win == w)
+			return s;
+	return 0;
+}
+
+static struct surf *surf_kind(int kind)
+{
+	struct surf *s;
+
+	for (s = surfs; s; s = s->next)
+		if (s->kind == kind)
+			return s;
+	return 0;
 }
 
 static void surf_show(struct surf *s, int x, int y, int w, int h)
 {
+	XSetClipMask(dpy, gc, None);
+	XSetFunction(dpy, gc, GXcopy);
 	XCopyArea(dpy, s->pix, s->win, gc, x, y, w, h, x, y);
 }
 
-static void surf_close(struct surf *s)
+/* what was drawn since the last time, onto the screen */
+static void surf_flush(void)
 {
-	XDestroyWindow(dpy, s->win);
-	XFreePixmap(dpy, s->pix);
-	XSync(dpy, False);
+	struct surf *s;
+
+	for (s = surfs; s; s = s->next) {
+		if (!s->mapped) {
+			if (s->dx1 == 0)
+				continue;	/* shown with its first contents */
+			s->mapped = 1;
+			XMapRaised(dpy, s->win);
+		} else if (s->dx1)
+			surf_show(s, s->dx0, s->dy0, s->dx1 - s->dx0, s->dy1 - s->dy0);
+		s->dx1 = 0;
+	}
 }
 
-/* ---- drawing, in a surface's own coordinates -------------------------------- */
+/* ---- drawing --------------------------------------------------------------- */
 
-static void box(struct surf *s, int x, int y, int w, int h, int c)
+/* where the drawing calls below go: a surface, and a clip in GEM's screen
+ * coordinates. The callers' coordinates are GEM's too */
+static struct { struct surf *s; int x0, y0, x1, y1; } D;
+
+static void target(struct surf *s, int x, int y, int w, int h)
 {
-	XSetForeground(dpy, gc, pen[c & 15]);
-	XFillRectangle(dpy, s->pix, gc, x, y, w, h);
+	XRectangle r;
+
+	D.s = s;
+	if (!s)
+		return;
+	D.x0 = x > s->x ? x : s->x;
+	D.y0 = y > s->y ? y : s->y;
+	D.x1 = x + w < s->x + s->w ? x + w : s->x + s->w;
+	D.y1 = y + h < s->y + s->h ? y + h : s->y + s->h;
+	if (D.x1 <= D.x0 || D.y1 <= D.y0) {
+		D.s = 0;
+		return;
+	}
+	r.x = D.x0 - s->x; r.y = D.y0 - s->y;
+	r.width = D.x1 - D.x0; r.height = D.y1 - D.y0;
+	XSetClipRectangles(dpy, gc, 0, 0, &r, 1, YXBanded);
+}
+
+static void whole(struct surf *s)
+{
+	target(s, s->x, s->y, s->w, s->h);
+}
+
+/* x0,y0 to x1,y1 (outside) is about to be drawn: 0 when none of it shows */
+static int damage(int x0, int y0, int x1, int y1)
+{
+	struct surf *s = D.s;
+
+	if (!s)
+		return 0;
+	if (x0 < D.x0) x0 = D.x0;
+	if (y0 < D.y0) y0 = D.y0;
+	if (x1 > D.x1) x1 = D.x1;
+	if (y1 > D.y1) y1 = D.y1;
+	if (x1 <= x0 || y1 <= y0)
+		return 0;
+	x0 -= s->x; x1 -= s->x; y0 -= s->y; y1 -= s->y;
+	if (s->dx1 == 0)
+		s->dx0 = x0, s->dy0 = y0, s->dx1 = x1, s->dy1 = y1;
+	else {
+		if (x0 < s->dx0) s->dx0 = x0;
+		if (y0 < s->dy0) s->dy0 = y0;
+		if (x1 > s->dx1) s->dx1 = x1;
+		if (y1 > s->dy1) s->dy1 = y1;
+	}
+	return 1;
+}
+
+/* the VDI's writing modes */
+#define REPLACE	1
+#define TRANS	2
+#define XOR	3
+#define ERASE	4
+
+static void ink(int mode, int c)
+{
+	if (mode == XOR) {
+		XSetFunction(dpy, gc, GXxor);
+		XSetForeground(dpy, gc, pen[0] ^ pen[1]);
+	} else {
+		XSetFunction(dpy, gc, GXcopy);
+		XSetForeground(dpy, gc, pen[c & 15]);
+		XSetBackground(dpy, gc, pen[0]);
+	}
+}
+
+static void box(int x, int y, int w, int h, int c)
+{
+	if (w <= 0 || h <= 0 || !damage(x, y, x + w, y + h))
+		return;
+	ink(REPLACE, c);
+	XFillRectangle(dpy, D.s->pix, gc, x - D.s->x, y - D.s->y, w, h);
+}
+
+static void invert(int x, int y, int w, int h)
+{
+	if (w <= 0 || h <= 0 || !damage(x, y, x + w, y + h))
+		return;
+	ink(XOR, 1);
+	XFillRectangle(dpy, D.s->pix, gc, x - D.s->x, y - D.s->y, w, h);
 }
 
 /* a frame of thickness t inside x,y,w,h */
-static void frame(struct surf *s, int x, int y, int w, int h, int t, int c)
+static void frame(int x, int y, int w, int h, int t, int c)
 {
-	box(s, x, y, w, t, c);
-	box(s, x, y + h - t, w, t, c);
-	box(s, x, y, t, h, c);
-	box(s, x + w - t, y, t, h, c);
+	if (t <= 0)
+		return;
+	box(x, y, w, t, c);
+	box(x, y + h - t, w, t, c);
+	box(x, y + t, t, h - 2 * t, c);
+	box(x + w - t, y + t, t, h - 2 * t, c);
 }
 
-/* one-plane data, stride bytes a line (a multiple of 2), in two colours;
- * bg < 0: only where it is set */
-static void bits(struct surf *s, int x, int y, int w, int h, const unsigned char *data, int stride,
-    int fg, int bg)
+/* one-plane data into a bitmap on the server */
+static Pixmap bitmap(const unsigned char *data, int stride, int sx, int sy, int w, int h)
 {
-	XImage *im = XCreateImage(dpy, DefaultVisual(dpy, scr), 1, bg < 0 ? XYBitmap : XYBitmap, 0,
-	    (char *)data, w, h, 16, stride);
+	static GC g1;
+	Pixmap m = XCreatePixmap(dpy, RootWindow(dpy, scr), w, h, 1);
+	XImage *im = XCreateImage(dpy, DefaultVisual(dpy, scr), 1, XYBitmap, 0, (char *)data,
+	    stride * 8, sy + h, 16, stride);
 
-	if (!im)
-		return;
-	im->byte_order = im->bitmap_bit_order = MSBFirst;
-	if (bg >= 0) {
-		XSetForeground(dpy, gc, pen[fg & 15]);
-		XSetBackground(dpy, gc, pen[bg & 15]);
-		XPutImage(dpy, s->pix, gc, im, 0, 0, x, y, w, h);
-	} else {
-		Pixmap m = XCreatePixmap(dpy, s->win, w, h, 1);
-		GC g1 = XCreateGC(dpy, m, 0, (XGCValues *)0);
-
+	if (!g1) {
+		g1 = XCreateGC(dpy, m, 0, (XGCValues *)0);
 		XSetForeground(dpy, g1, 1);
 		XSetBackground(dpy, g1, 0);
-		XPutImage(dpy, m, g1, im, 0, 0, 0, 0, w, h);
-		XFreeGC(dpy, g1);
-		XSetForeground(dpy, gc, pen[fg & 15]);
-		XSetStipple(dpy, gc, m);
-		XSetTSOrigin(dpy, gc, x, y);
-		XSetFillStyle(dpy, gc, FillStippled);
-		XFillRectangle(dpy, s->pix, gc, x, y, w, h);
-		XSetFillStyle(dpy, gc, FillSolid);
-		XFreePixmap(dpy, m);
 	}
+	im->byte_order = im->bitmap_bit_order = MSBFirst;
+	XPutImage(dpy, m, g1, im, sx, sy, 0, 0, w, h);
 	im->data = 0;
 	XDestroyImage(im);
+	return m;
 }
 
-static void text(struct surf *s, int x, int y, const char *t, int n, int fg, int bg)
+/* fill through the bitmap m, its corner at ox,oy: set points in fg, and in
+ * mode REPLACE the others in bg */
+static void through(Pixmap m, int ox, int oy, int x, int y, int w, int h, int mode, int fg, int bg)
 {
-	static unsigned char b[256 * GH];
-	int i, r, st;
+	ink(mode, fg);
+	if (mode != XOR)
+		XSetBackground(dpy, gc, pen[bg & 15]);
+	XSetStipple(dpy, gc, m);
+	XSetTSOrigin(dpy, gc, ox - D.s->x, oy - D.s->y);
+	XSetFillStyle(dpy, gc, mode == REPLACE ? FillOpaqueStippled : FillStippled);
+	XFillRectangle(dpy, D.s->pix, gc, x - D.s->x, y - D.s->y, w, h);
+	XSetFillStyle(dpy, gc, FillSolid);
+}
+
+/* one-plane data, stride bytes a line (even), from sx,sy in it */
+static void bits(int x, int y, int w, int h, const unsigned char *data, int stride, int sx, int sy,
+    int mode, int fg, int bg)
+{
+	Pixmap m;
+	unsigned char *inv = 0;
+
+	if (w <= 0 || h <= 0 || !damage(x, y, x + w, y + h))
+		return;
+	if (mode == ERASE) {		/* the clear points, in bg */
+		long i, n = (long)stride * (sy + h);
+
+		inv = (unsigned char *)malloc(n);
+		for (i = 0; i < n; i++)
+			inv[i] = ~data[i];
+		data = inv; mode = TRANS; fg = bg;
+	}
+	m = bitmap(data, stride, sx, sy, w, h);
+	through(m, x, y, x, y, w, h, mode, fg, bg);
+	XFreePixmap(dpy, m);
+	if (inv)
+		free(inv);
+}
+
+/* a VDI fill: interior (0 hollow 1 solid 2 pattern 3 hatch 4 user), style */
+static unsigned short user_pat[16];
+
+static void fill(int x, int y, int w, int h, int inter, int style, int c, int mode)
+{
+	static Pixmap cache[5][25];
+	const unsigned short *p = user_pat;
+	int n = 16, i;
+	unsigned short pat[16];
+
+	if (w <= 0 || h <= 0)
+		return;
+	if (inter == 2 && style >= 1 && style <= 8) {
+		p = dither + 4 * (style - 1); n = 4;
+		if (style == 8)
+			inter = 1;
+	} else if (inter == 2 && style <= 24 && style > 8)
+		p = oempat + 8 * (style - 9), n = 8;
+	else if (inter == 3 && style >= 1 && style <= 6)
+		p = hatch0 + 8 * (style - 1), n = 8;
+	else if (inter == 3 && style <= 12 && style > 6)
+		p = hatch1 + 16 * (style - 7);
+	else if (inter != 4 && inter != 0)
+		inter = 1;
+	if (inter == 0 || inter == 1) {
+		if (mode == XOR) {
+			if (inter)
+				invert(x, y, w, h);
+		} else if (inter == 0) {
+			if (mode == REPLACE)
+				box(x, y, w, h, 0);
+		} else if (mode != ERASE)
+			box(x, y, w, h, c);
+		return;
+	}
+	if (!damage(x, y, x + w, y + h))
+		return;
+	for (i = 0; i < 16; i++) {
+		pat[i] = p[i % n];
+		if (mode == ERASE)
+			pat[i] = ~pat[i];
+	}
+	if (mode == ERASE || inter == 4) {
+		Pixmap m = bitmap((unsigned char *)pat, 2, 0, 0, 16, 16);
+		through(m, 0, 0, x, y, w, h, mode == ERASE ? TRANS : mode, c, 0);
+		XFreePixmap(dpy, m);
+		return;
+	}
+	if (!cache[inter][style])
+		cache[inter][style] = bitmap((unsigned char *)pat, 2, 0, 0, 16, 16);
+	through(cache[inter][style], 0, 0, x, y, w, h, mode, c, 0);
+}
+
+struct font { const unsigned char *d; int w, h, top, half, ascent, bottom, point; };
+static const struct font fonts[3] = {
+	{ font6x6, 6, 6, 4, 3, 4, 1, 8 },
+	{ font8x8, 8, 8, 6, 4, 6, 1, 9 },
+	{ font8x16, 8, 16, 13, 8, 11, 2, 10 },
+};
+#define SYSFONT	(&fonts[2])
+
+/* effects: 1 bold 2 light 4 slanted 8 underlined */
+static void text_in(const struct font *f, int x, int y, const char *t, int n, int mode, int fg, int bg, int eff)
+{
+	static unsigned char b[(256 + 4) * 16];
+	int i, r, st, w = n * f->w, k;
 
 	if (n > 255)
-		n = 255;
-	if (n <= 0)
+		n = 255, w = n * f->w;
+	if (n <= 0 || !D.s || x >= D.x1 || y >= D.y1 || y + f->h <= D.y0 || x + w + 8 <= D.x0)
 		return;
-	st = (n + 1) & ~1;
-	for (i = 0; i < n; i++)
-		for (r = 0; r < GH; r++)
-			b[r * st + i] = font8x16[((unsigned char)t[i]) * GH + r];
-	bits(s, x, y, n * GW, GH, b, st, fg, bg);
+	st = ((w + 15 + 16) >> 4) * 2;
+	memset(b, 0, st * f->h);
+	for (r = 0; r < f->h; r++) {
+		unsigned char *q = b + r * st;
+
+		for (i = 0; i < n; i++) {
+			int v = f->d[((unsigned char)t[i]) * f->h + r], px = i * f->w;
+
+			q[px >> 3] |= v >> (px & 7);
+			if (px & 7)
+				q[(px >> 3) + 1] |= (v << (8 - (px & 7))) & 0xff;
+		}
+		if (eff & 8 && r == f->h - 1 - (f->h > 8))
+			for (i = 0; i < w; i++)
+				q[i >> 3] |= 0x80 >> (i & 7);
+		if (eff & 1)
+			for (i = st - 1; i >= 0; i--)
+				q[i] |= (q[i] >> 1) | (i ? (q[i - 1] & 1) << 7 : 0);
+		if (eff & 4)
+			for (k = (f->h - 1 - r) / 4; k > 0; k--)
+				for (i = st - 1; i >= 0; i--)
+					q[i] = (q[i] >> 1) | (i ? (q[i - 1] & 1) << 7 : 0);
+		if (eff & 2)
+			for (i = 0; i < st; i++)
+				q[i] &= r & 1 ? 0x55 : 0xaa;
+	}
+	bits(x, y, w + (eff & 4 ? f->h / 4 : 0) + (eff & 1), f->h, b, st, 0, 0, mode, fg, bg);
 }
 
-/* ---- form_alert -------------------------------------------------------------- */
-
-struct part { const char *s; int n; };
-
-/* "[a|b|c]..." into parts; returns what follows the ] */
-static const char *split(const char *p, struct part *v, int max, int *cnt)
+static void text(int x, int y, const char *t, int n, int c)
 {
-	*cnt = 0;
-	if (*p == '[')
-		p++;
-	while (*p) {
-		const char *q = p;
-
-		while (*q && *q != '|' && *q != ']')
-			q++;
-		if (*cnt < max) {
-			v[*cnt].s = p;
-			v[*cnt].n = q - p;
-			++*cnt;
-		}
-		if (!*q)
-			return q;
-		p = q + 1;
-		if (*q == ']')
-			break;
-	}
-	return p;
-}
-
-static void alert_button(struct surf *s, int x, int y, int w, struct part *p, int def, int in)
-{
-	box(s, x - 3, y - 3, w + 6, GH + 10, 0);
-	frame(s, x - (def ? 2 : 0), y - (def ? 2 : 0), w + (def ? 4 : 0), GH + 4 + (def ? 4 : 0), def ? 3 : 1, 1);
-	box(s, x + 1, y + 1, w - 2, GH + 2, in);
-	text(s, x + (w - p->n * GW) / 2, y + 2, p->s, p->n, in ? 0 : 1, in);
-}
-
-static int form_alert(int def, const char *a)
-{
-	struct part ic[1], ln[5], bt[3];
-	int ni, nl, nb, i, w, h, tw = 0, bw = 0, bx, by, icon = 0, tx, hot = -1, in = -1, r = 0;
-	struct surf s;
-	XEvent e;
-
-	a = split(a, ic, 1, &ni);
-	a = split(a, ln, 5, &nl);
-	split(a, bt, 3, &nb);
-	if (nb == 0) {
-		bt[0].s = "OK"; bt[0].n = 2; nb = 1;
-	}
-	if (ni && ic[0].n)
-		icon = ic[0].s[0] - '0';
-	for (i = 0; i < nl; i++)
-		if (ln[i].n * GW > tw)
-			tw = ln[i].n * GW;
-	for (i = 0; i < nb; i++)
-		if ((bt[i].n + 1) * GW > bw)
-			bw = (bt[i].n + 1) * GW;
-	tx = icon >= 1 && icon <= 3 ? 16 + 32 + 16 : 16;
-	w = tx + tw + 16;
-	if (w < nb * (bw + 16) + 16)
-		w = nb * (bw + 16) + 16;
-	h = 16 + (nl * GH > 32 ? nl * GH : 32) + 16;
-	by = h;
-	h += GH + 4 + 14;
-	bx = (w - (nb * bw + (nb - 1) * 16)) / 2;
-
-	surf_open(&s, (sw - w) / 2, (sh - h) / 2, w, h, prog_name);
-	if (tx > 16)
-		bits(&s, 16, 16, 32, 32, (const unsigned char *)alert_icon[icon - 1], 4, 1, 0);
-	for (i = 0; i < nl; i++)
-		text(&s, tx, 16 + i * GH, ln[i].s, ln[i].n, 1, 0);
-	for (i = 0; i < nb; i++)
-		alert_button(&s, bx + i * (bw + 16), by, bw, &bt[i], i + 1 == def, 0);
-	XMapRaised(dpy, s.win);
-	while (!r) {
-		int over = -1, was = in;
-
-		XNextEvent(dpy, &e);
-		if (e.xany.window != s.win)
-			continue;		/* the program is waiting for this one */
-		switch (e.type) {
-		case Expose:
-			surf_show(&s, e.xexpose.x, e.xexpose.y, e.xexpose.width, e.xexpose.height);
-			continue;
-		case KeyPress: {
-			KeySym k = XLookupKeysym(&e.xkey, 0);
-
-			if ((k == XK_Return || k == XK_KP_Enter) && def >= 1 && def <= nb)
-				r = def;
-			continue;
-		}
-		case ClientMessage:
-			/* closed by the window manager: as the default, or the
-			 * last, which is where Cancel is */
-			if ((Atom)e.xclient.data.l[0] == wm_delete)
-				r = def >= 1 && def <= nb ? def : nb;
-			continue;
-		case ButtonPress: case ButtonRelease: case MotionNotify: {
-			int mx = e.type == MotionNotify ? e.xmotion.x : e.xbutton.x;
-			int my = e.type == MotionNotify ? e.xmotion.y : e.xbutton.y;
-
-			if (my >= by && my < by + GH + 4)
-				for (i = 0; i < nb; i++)
-					if (mx >= bx + i * (bw + 16) && mx < bx + i * (bw + 16) + bw)
-						over = i;
-			if (e.type == ButtonPress && e.xbutton.button == 1)
-				hot = over;
-			in = hot >= 0 && over == hot ? hot : -1;
-			if (e.type == ButtonRelease && e.xbutton.button == 1) {
-				if (in >= 0)
-					r = in + 1;
-				hot = in = -1;
-			}
-			break;
-		}
-		default:
-			continue;
-		}
-		if (in != was)
-			for (i = 0; i < nb; i++)
-				if (i == in || i == was) {
-					alert_button(&s, bx + i * (bw + 16), by, bw, &bt[i], i + 1 == def, i == in);
-					surf_show(&s, bx + i * (bw + 16) - 3, by - 3, bw + 6, GH + 10);
-				}
-	}
-	surf_close(&s);
-	return r;
+	text_in(SYSFONT, x, y, t, n, TRANS, c, 0, 0);
 }
 
 /* ---- resources ---------------------------------------------------------------- */
@@ -462,154 +645,9 @@ static long rsrc_gaddr(int type, int i)
 	return 0;
 }
 
-/* ---- the AES -------------------------------------------------------------------- */
 
-static void aes(unsigned char *pb)
-{
-	short *ctl = (short *)L(pb), *glob = (short *)L(pb + 4), *in = (short *)L(pb + 8),
-	    *out = (short *)L(pb + 12);
-	long *ain = (long *)L(pb + 16), *aout = (long *)L(pb + 20);
-	int op = ctl[0];
-
-	rsc_global = glob;
-	if (verbose > 1)
-		say("AES %d", op);
-	switch (op) {
-	case 10:			/* appl_init: AES 3.2, one program, id 0 */
-		x_open();
-		glob[0] = 0x0320; glob[1] = 1; glob[2] = 0;
-		glob[10] = DefaultDepth(dpy, scr) >= 4 ? 4 : 1;	/* planes */
-		out[0] = 0;
-		return;
-	case 19:			/* appl_exit */
-		out[0] = 1;
-		return;
-	case 52:			/* form_alert */
-		x_open();
-		out[0] = form_alert(in[0], (char *)ain[0]);
-		return;
-	case 77:			/* graf_handle */
-		out[0] = 1; out[1] = GW; out[2] = GH; out[3] = out[4] = 19;
-		return;
-	case 78:			/* graf_mouse */
-		out[0] = 1;
-		return;
-	case 107:			/* wind_update */
-		out[0] = 1;
-		return;
-	case 110:			/* rsrc_load */
-		out[0] = rsrc_load((char *)ain[0]);
-		if (verbose)
-			say("rsrc_load %s: %s", (char *)ain[0], out[0] ? "ok" : "not found");
-		return;
-	case 111:			/* rsrc_free */
-		free(rsc);
-		rsc = 0;
-		out[0] = 1;
-		return;
-	case 112:			/* rsrc_gaddr */
-		aout[0] = rsrc_gaddr(in[0], in[1]);
-		out[0] = aout[0] != 0;
-		return;
-	case 114:			/* rsrc_obfix */
-		ob_fix((unsigned char *)ain[0] + 24 * in[0]);
-		out[0] = 1;
-		return;
-	case 120:			/* shel_read: our own path, no arguments */
-		strcpy((char *)ain[0], prog_path);
-		memcpy((char *)ain[1], bp + 0x80, 128);
-		if (((unsigned char *)ain[1])[0] == 127)
-			((char *)ain[1])[0] = strlen((char *)bp + 0x81);
-		out[0] = 1;
-		return;
-	case 125: {			/* shel_envrn: where to put it, "NAME=" */
-		char *e = (char *)L(bp + 0x2c), *n = (char *)ain[1];
-
-		L(ain[0]) = 0;
-		for (; *e; e += strlen(e) + 1)
-			if (strncmp(e, n, strlen(n)) == 0) {
-				L(ain[0]) = (long)e + strlen(n);
-				break;
-			}
-		out[0] = 1;
-		return;
-	}
-	}
-	if (verbose)
-		say("AES %d not supported", op);
-	if (ctl[2] > 0)
-		out[0] = 0;
-}
-
-/* ---- the VDI -------------------------------------------------------------------- */
-
-static void work_out(short *o, short *p)	/* v_opnvwk's answer */
-{
-	static const short dev[45] = {
-		0, 0, 0, 372, 372, 3, 7, 0, 6, 8, 1, 24, 12, 16, 10,
-		1, 2, 3, 4, 5, 6, 7, 8, 9, 10,			/* GDPs */
-		3, 0, 3, 3, 3, 0, 3, 0, 3, 2,			/* their attributes */
-		1, 1, 1, 0, 256, 2, 1, 1, 1, 2 };
-	static const short pts[12] = { 5, 4, 7, 13, 1, 0, 40, 0, 15, 11, 120, 88 };
-
-	memcpy(o, dev, sizeof dev);
-	o[0] = sw - 1; o[1] = sh - 1;
-	o[13] = 16;
-	o[39] = 0;				/* any number of colours to mix */
-	memcpy(p, pts, sizeof pts);
-}
-
-static void vdi(unsigned char *pb)
-{
-	short *c = (short *)L(pb), *in = (short *)L(pb + 4), *o = (short *)L(pb + 12), *po = (short *)L(pb + 16);
-	int op = c[0];
-
-	if (verbose > 1)
-		say("VDI %d", op);
-	c[2] = c[4] = 0;
-	switch (op) {
-	case 100:			/* v_opnvwk */
-		x_open();
-		work_out(o, po);
-		c[2] = 6; c[4] = 45;
-		c[6] = 2;
-		return;
-	case 101:			/* v_clsvwk */
-		return;
-	case 102:			/* vq_extnd */
-		x_open();
-		if (in[0] == 0)
-			work_out(o, po);
-		else {
-			memset(o, 0, 45 * 2);
-			memset(po, 0, 12 * 2);
-			o[0] = 4;		/* text and drawing on one screen */
-			o[1] = 1;
-			o[2] = 0x1f;		/* effects */
-			o[4] = 4;		/* planes */
-			o[5] = 1;		/* a colour table */
-			o[6] = 1000;
-			o[7] = 1;		/* contour fill */
-			o[8] = 1; o[9] = 4;
-			o[10] = 2; o[11] = 1; o[12] = 1; o[13] = 1;
-			o[14] = 256; o[15] = -1;
-			o[16] = 2; o[18] = 1;
-		}
-		c[2] = 6; c[4] = 45;
-		return;
-	case 21:			/* vst_font: the system font is all there is */
-		o[0] = 1;
-		c[4] = 1;
-		return;
-	case 107:			/* vst_point: it has one size */
-		o[0] = 10;
-		po[0] = 7; po[1] = 13; po[2] = GW; po[3] = GH;
-		c[2] = 2; c[4] = 1;
-		return;
-	}
-	if (verbose)
-		say("VDI %d.%d not supported", op, c[5]);
-}
+#include "gemaes.c"
+#include "gemvdi.c"
 
 static long gem_trap(long d0, long d1)
 {
