@@ -47,8 +47,11 @@ typing, the File menu. 32 AES calls, 26 VDI calls.
   WM_DELETE_WINDOW -> WM_CLOSED, a move -> WM_MOVED, a resize -> WM_SIZED, focus ->
   WM_TOPPED. GEM's scroll bars, arrows and info line are drawn by us, inside
   the X window and outside the work area.
-- **Menu bar.** An X window of its own along the top of the program's first
-  window's screen position; drop-downs are override-redirect windows.
+- **Menu bar.** At the top of each of the program's windows, inside it, as
+  in other X programs; in a small window of its own while none is open. (A
+  bar of its own along the screen, tried first, lay on top of the documents
+  as soon as there was a window manager.) Drop-downs are override-redirect
+  windows.
 - **Dialogs.** form_dial(FMD_START) opens a transient window the size it
   names; objc_draw into it goes there.
 - **Drawing.** Text in the system font with X's own text and bitmap calls

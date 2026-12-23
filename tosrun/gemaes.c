@@ -333,6 +333,7 @@ static Time click_at;
 static int click_x, click_y;
 static struct { int code; struct gwin *g; long next; } held;	/* an arrow held down */
 static unsigned char *menu;
+static int wheel;			/* turned in a dialog: up -1, down 1 */
 
 static long now_ms(void)
 {
@@ -540,11 +541,11 @@ static int key_code(XKeyEvent *e)
 	return sc << 8 | (b[0] & 0xff);
 }
 
-static void run_menu(void);
+static void run_menu(struct surf *);
 
 static void where(struct surf *s, int x, int y, unsigned int st)
 {
-	mx = s->x + x; my = s->y + y;
+	mx = s->x + x; my = s->y + y - s->top;
 	kst = (st & ShiftMask ? 2 : 0) | (st & ControlMask ? 4 : 0) | (st & Mod1Mask ? 8 : 0);
 }
 
@@ -557,7 +558,7 @@ static void handle(XEvent *e)
 		return;
 	switch (e->type) {
 	case Expose:
-		surf_show(s, e->xexpose.x, e->xexpose.y, e->xexpose.width, e->xexpose.height);
+		surf_show(s, e->xexpose.x, e->xexpose.y - s->top, e->xexpose.width, e->xexpose.height);
 		break;
 	case KeyPress:
 		where(s, e->xkey.x, e->xkey.y, e->xkey.state);
@@ -574,6 +575,8 @@ static void handle(XEvent *e)
 			if (s->kind == GWIN && (e->xbutton.button == 4 || e->xbutton.button == 5))
 				for (c = 0; c < 3; c++)
 					msg(24, s->g - wins, e->xbutton.button == 4 ? 2 : 3, 0, 0, 0);
+			if (s->kind == DIALOG)
+				wheel = e->xbutton.button == 4 ? -1 : e->xbutton.button == 5 ? 1 : 0;
 			break;
 		}
 		btn |= b;
@@ -583,7 +586,7 @@ static void handle(XEvent *e)
 			nclick = 1;
 		click_at = e->xbutton.time; click_x = mx; click_y = my;
 		if (b == 1 && s->kind == MENU) {
-			run_menu();
+			run_menu(s);
 			break;
 		}
 		if (b == 1 && s->kind == GWIN && press_gadget(s->g))
@@ -599,9 +602,9 @@ static void handle(XEvent *e)
 			msg(21, s->g - wins, 0, 0, 0, 0);
 		break;
 	case ConfigureNotify:
-		if (s->kind == GWIN && (e->xconfigure.width != s->w || e->xconfigure.height != s->h))
+		if (s->kind == GWIN && (e->xconfigure.width != s->w || e->xconfigure.height - s->top != s->h))
 			msg(27, s->g - wins, s->g->cur[0], s->g->cur[1], s->g->cur[2] + e->xconfigure.width - s->w,
-			    s->g->cur[3] + e->xconfigure.height - s->h);
+			    s->g->cur[3] + e->xconfigure.height - s->top - s->h);
 		break;
 	case ClientMessage:
 		if ((Atom)e->xclient.data.l[0] == wm_delete && s->kind == GWIN)
@@ -718,41 +721,52 @@ static int multi(int want, int clicks, int mask, int state, short *m1, short *m2
 
 static void draw_menu(void)
 {
-	struct surf *s = surf_kind(MENU);
+	struct surf *s;
 
-	if (!s || !menu)
+	for (s = surfs; s && menu; s = s->next)
+		if (s->kind == MENU) {
+			whole(s);
+			box(s->x, s->y, s->w, s->h, 0);
+			box(s->x, s->y + s->h - 1, s->w, 1, 1);
+			ob_draw(menu, M_ACTIVE(menu), OX(OB(menu, 0)) + OX(OB(menu, M_BAR(menu))),
+			    OY(OB(menu, 0)) + OY(OB(menu, M_BAR(menu))), 1);
+		}
+}
+
+/* a menu bar in every window; without one, in a window of its own */
+static void menu_place(void)
+{
+	struct surf *s, *n;
+	unsigned char *a, *l;
+	char name[64];
+	int w, i, any = 0;
+
+	for (s = surfs; s; s = n) {
+		n = s->next;
+		if (s->kind == MENU)
+			surf_free(s);
+	}
+	if (!menu)
 		return;
-	whole(s);
-	box(s->x, s->y, s->w, s->h, 0);
-	box(s->x, s->y + s->h - 1, s->w, 1, 1);
-	ob_draw(menu, M_ACTIVE(menu), OX(OB(menu, 0)) + OX(OB(menu, M_BAR(menu))),
-	    OY(OB(menu, 0)) + OY(OB(menu, M_BAR(menu))), 1);
+	for (i = 1; i <= NWIN; i++)
+		if (wins[i].open) {
+			surf_new(MENU, 0, 0, sw, MENU_H, "", &wins[i]);
+			any = 1;
+		}
+	if (!any) {
+		a = OB(menu, M_ACTIVE(menu));
+		l = OB(menu, TAIL(a));
+		w = OX(a) + OX(l) + OW(l) + 16;
+		sprintf(name, "%.40s", prog_name);
+		surf_new(MENU, 0, 0, w, MENU_H, name, (struct gwin *)0);
+	}
+	draw_menu();
 }
 
 static void menu_bar(unsigned char *t)
 {
-	struct surf *s = surf_kind(MENU);
-	unsigned char *a, *l;
-	char name[64];
-	int w;
-
 	menu = t;
-	if (!t) {
-		if (s)
-			surf_free(s);
-		return;
-	}
-	a = OB(t, M_ACTIVE(t));
-	l = OB(t, TAIL(a));
-	w = OX(a) + OX(l) + OW(l) + 16;
-	if (s && s->w != w) {
-		surf_free(s);
-		s = 0;
-	}
-	sprintf(name, "%.40s menu", prog_name);
-	if (!s)
-		s = surf_new(MENU, 0, 0, w, MENU_H, name, (struct gwin *)0);
-	draw_menu();
+	menu_place();
 }
 
 /* the drop-down of title number n (from 0) */
@@ -804,9 +818,9 @@ static struct surf *drop(int t, int n, struct surf *bar)
 
 /* the button is down on the bar: let the user choose. Holding it down and
  * letting go on an entry works, and so does a click, then another */
-static void run_menu(void)
+static void run_menu(struct surf *bar)
 {
-	struct surf *bar = surf_kind(MENU), *p = 0;
+	struct surf *p = 0;
 	int t = -1, n = 0, item = -1, done = 0, moved = 0, t0 = -1;
 	XEvent e;
 
@@ -1259,6 +1273,254 @@ static int form_alert(int def, const char *a)
 	return r & 0x7fff;
 }
 
+/* ---- the file selector ------------------------------------------------------------------- */
+
+#define FS_ROWS	12
+#define FS_W	(46 * GW)
+#define FS_LX	(2 * GW)		/* the list */
+#define FS_LY	(6 * GH)
+#define FS_LW	(28 * GW)
+#define FS_H	(FS_LY + FS_ROWS * GH + 2 * GH)
+#define FS_BX	(FS_LX + FS_LW + BAR + 3 * GW)	/* the buttons */
+#define FS_MAX	2000
+
+struct fsent { char *n; int dir; };
+static struct fsent *fsl;
+static int fsn;
+
+static int fs_cmp(const void *a, const void *b)
+{
+	const struct fsent *x = (const struct fsent *)a, *y = (const struct fsent *)b;
+
+	if (x->dir != y->dir)
+		return y->dir - x->dir;
+	return strcmp(x->n, y->n);
+}
+
+/* the folder dir (Unix), files that fit mask. A TOS program has room for
+ * 12 characters of a file name: longer ones are left out */
+static void fs_read(const char *dir, const char *mask)
+{
+	DIR *d;
+	struct dirent *e;
+	struct stat st;
+	char p[1300];
+
+	while (fsn > 0)
+		free(fsl[--fsn].n);
+	if (!fsl && !(fsl = (struct fsent *)malloc(FS_MAX * sizeof *fsl)))
+		return;
+	if (!(d = opendir(dir)))
+		return;
+	while ((e = readdir(d)) != 0 && fsn < FS_MAX) {
+		if (e->d_name[0] == '.' || strlen(dir) + strlen(e->d_name) > 1200)
+			continue;
+		sprintf(p, "%s/%s", dir, e->d_name);
+		if (stat(p, &st) != 0)
+			continue;
+		if (!S_ISDIR(st.st_mode) && (strlen(e->d_name) > 12 || !wild(mask, e->d_name)))
+			continue;
+		fsl[fsn].dir = S_ISDIR(st.st_mode) != 0;
+		fsl[fsn].n = (char *)malloc(strlen(e->d_name) + 1);
+		strcpy(fsl[fsn++].n, e->d_name);
+	}
+	closedir(d);
+	qsort(fsl, fsn, sizeof *fsl, fs_cmp);
+}
+
+static void fs_list(struct surf *s, int top, int sel)
+{
+	int i, x = s->x + FS_LX, y = s->y + FS_LY, h = FS_ROWS * GH, k, len;
+	char b[64];
+
+	frame(x - 1, y - 1, FS_LW + BAR + 2, h + 2, 1, 1);
+	box(x, y, FS_LW, h, 0);
+	for (i = 0; i < FS_ROWS && top + i < fsn; i++) {
+		sprintf(b, " %.25s%s", fsl[top + i].n, fsl[top + i].dir ? "/" : "");
+		text(x, y + i * GH, b, strlen(b), 1);
+		if (top + i == sel)
+			invert(x, y + i * GH, FS_LW, GH);
+	}
+	x += FS_LW;
+	gadget(x, y - 1, BAR + 1, BAR + 1, 1);
+	gadget(x, y + h - BAR, BAR + 1, BAR + 1, 2);
+	fill(x + 1, y + BAR, BAR - 1, h - 2 * BAR, 2, 4, 1, REPLACE);
+	h -= 2 * BAR;
+	len = fsn <= FS_ROWS ? h : h * FS_ROWS / fsn;
+	if (len < 12)
+		len = 12;
+	k = fsn > FS_ROWS ? (long)(h - len) * top / (fsn - FS_ROWS) : 0;
+	gadget(x, y + BAR + k, BAR + 1, len, 0);
+}
+
+static void fs_button(struct surf *s, int row, const char *t, int def)
+{
+	int x = s->x + FS_BX, y = s->y + FS_LY + row * GH, w = 10 * GW;
+
+	ob_border(x, y, w, GH + 4, def ? -3 : -1, 1);
+	box(x, y, w, GH + 4, 0);
+	text(x + (w - strlen(t) * GW) / 2, y + 2, t, strlen(t), 1);
+}
+
+static void fs_line(struct surf *s, int row, const char *lab, const char *t, int cur)
+{
+	int x = s->x + 9 * GW, y = s->y + row * GH + 4, n = strlen(t), w = FS_W - 11 * GW, m = w / GW - 1;
+
+	text(s->x + 2 * GW, y, lab, strlen(lab), 1);
+	frame(x - 3, y - 3, w + 6, GH + 6, 1, 1);
+	box(x - 2, y - 2, w + 4, GH + 4, 0);
+	if (n > m)			/* the end of a long one */
+		t += n - m, n = m;
+	text(x, y, t, n, 1);
+	if (cur)
+		box(x + n * GW, y - 1, 1, GH + 2, 1);
+}
+
+/* path: C:\DIR\*.EXT, changed; name: changed. 1 OK, 0 cancelled */
+static int fsel(char *path, char *name, const char *label)
+{
+	char dir[1100], mask[64], nm[16], line[1200], *q;
+	struct surf *s;
+	int i, sel = -1, top = 0, r = -1, redo = 1, ev, x, y;
+	short out[6];
+
+	for (q = path + strlen(path); q > path && q[-1] != '\\' && q[-1] != ':'; q--)
+		;
+	sprintf(mask, "%.60s", *q ? q : "*.*");
+	{
+		char c = *q;
+
+		*q = 0;
+		unix_name(path, dir, sizeof dir);
+		*q = c;
+	}
+	if (dir[0] != '/') {			/* from where we are */
+		char cwd[1000];
+
+		if (getcwd(cwd, sizeof cwd)) {
+			if (strcmp(dir, "."))
+				sprintf(line, "%s/%s", cwd, dir);
+			else
+				strcpy(line, cwd);
+			strcpy(dir, line);
+		}
+	}
+	while ((i = strlen(dir)) > 1 && dir[i - 1] == '/')
+		dir[i - 1] = 0;
+	sprintf(nm, "%.12s", name);
+	s = surf_new(DIALOG, (sw - FS_W) / 2, (sh - FS_H) / 2, FS_W, FS_H, label, (struct gwin *)0);
+	wheel = 0;
+	while (r < 0) {
+		whole(s);
+		if (redo == 1) {
+			fs_read(dir, mask);
+			top = 0;
+			sel = -1;
+		}
+		if (redo) {
+			box(s->x, s->y, s->w, s->h, 0);
+			fs_line(s, 1, "Folder", dir, 0);
+			fs_line(s, 3, "File", nm, 1);
+			fs_button(s, 0, "OK", 1);
+			fs_button(s, 2, "Cancel", 0);
+			fs_button(s, 5, "Up", 0);
+			fs_button(s, 7, "Home", 0);
+			fs_list(s, top, sel);
+			redo = 0;
+		}
+		ev = multi(MU_KEYBD | MU_BUTTON | MU_TIMER, 2, 1, 1, (short *)0, (short *)0, 200L, (short *)0, out);
+		whole(s);
+		if (wheel) {
+			top += 3 * wheel;
+			wheel = 0;
+			redo = 2;
+		}
+		if (ev & MU_KEYBD) {
+			int k = out[4] & 0xffff, c = k & 0xff;
+
+			i = strlen(nm);
+			if (k == 0x1c0d || k == 0x720d)
+				r = 1;
+			else if (k == 0x011b || k == 0x6100)
+				r = 0;
+			else if (k == 0x0e08) {
+				if (i)
+					nm[i - 1] = 0;
+			} else if (k == 0x4800 || k == 0x5000) {
+				sel += k == 0x4800 ? -1 : 1;
+				sel = sel < 0 ? 0 : sel >= fsn ? fsn - 1 : sel;
+				if (sel >= 0 && !fsl[sel].dir)
+					strcpy(nm, fsl[sel].n);
+				if (sel < top)
+					top = sel;
+				if (sel >= top + FS_ROWS)
+					top = sel - FS_ROWS + 1;
+			} else if (c > 32 && c != '/' && c != '\\' && i < 12)
+				nm[i] = c, nm[i + 1] = 0;
+			redo = 2;
+		}
+		if (ev & MU_BUTTON) {
+			x = out[0] - s->x; y = out[1] - s->y;
+			if (x >= FS_LX && x < FS_LX + FS_LW && y >= FS_LY && y < FS_LY + FS_ROWS * GH) {
+				i = top + (y - FS_LY) / GH;
+				if (i < fsn) {
+					sel = i;
+					redo = 2;
+					if (fsl[i].dir) {
+						if (strlen(dir) + strlen(fsl[i].n) < 110) {
+							if (strcmp(dir, "/"))
+								strcat(dir, "/");
+							strcat(dir, fsl[i].n);
+							redo = 1;
+						}
+					} else {
+						strcpy(nm, fsl[i].n);
+						if (out[5] > 1)
+							r = 1;
+					}
+				}
+			} else if (x >= FS_LX + FS_LW && x < FS_LX + FS_LW + BAR && y >= FS_LY && y < FS_LY + FS_ROWS * GH) {
+				y -= FS_LY;
+				i = FS_ROWS * GH;
+				top += y < BAR ? -1 : y >= i - BAR ? 1 : y < i / 2 ? -FS_ROWS : FS_ROWS;
+				redo = 2;
+			} else if (x >= FS_BX && x < FS_BX + 10 * GW && y >= FS_LY) {
+				i = (y - FS_LY) / GH;
+				if (i <= 1)
+					r = 1;
+				else if (i <= 3)
+					r = 0;
+				else if (i == 5 || i == 6) {
+					q = strrchr(dir, '/');
+					if (q == dir)
+						q++;
+					*q = 0;
+					redo = 1;
+				} else if ((i == 7 || i == 8) && getenv("HOME")) {
+					sprintf(dir, "%.100s", getenv("HOME"));
+					redo = 1;
+				}
+			}
+			while (btn & 1)
+				next_event(-1);
+		}
+		if (top > fsn - FS_ROWS)
+			top = fsn - FS_ROWS;
+		if (top < 0)
+			top = 0;
+	}
+	surf_free(s);
+	XFlush(dpy);
+	if (r) {
+		sprintf(path, "C:%s%s%s", dir, strcmp(dir, "/") ? "/" : "", mask);
+		for (q = path; *q; q++)
+			if (*q == '/')
+				*q = '\\';
+		strcpy(name, nm);
+	}
+	return r;
+}
+
 /* ---- windows ------------------------------------------------------------------------------ */
 
 static void win_title(struct gwin *g)
@@ -1303,6 +1565,7 @@ static int wind_open(int h, short *r)
 	g->open = 1;
 	win_title(g);
 	top_win = draw_win = h;
+	menu_place();
 	draw_gadgets(g);
 	win_redraw(g);
 	return 1;
@@ -1335,6 +1598,8 @@ static int wind_close(int h)
 	}
 	if (draw_win == h)
 		draw_win = top_win;
+	if (!top_win)
+		menu_place();
 	return 1;
 }
 
@@ -1359,7 +1624,7 @@ static void wind_size(struct gwin *g, short *r)
 	XCopyArea(dpy, s->pix, p, gc, 0, 0, w0, h0, 0, 0);
 	XFreePixmap(dpy, s->pix);
 	s->pix = p; s->w = a[2]; s->h = a[3];
-	XResizeWindow(dpy, s->win, s->w, s->h);
+	XResizeWindow(dpy, s->win, s->w, s->h + s->top);
 	draw_gadgets(g);
 	whole(s);
 	damage(s->x, s->y, s->x + s->w, s->y + s->h);
@@ -1706,6 +1971,10 @@ static void aes(unsigned char *pb)
 		break;
 	case 81:			/* scrp_write */
 		strncpy(scrap, (char *)ain[0], sizeof scrap - 1);
+		break;
+	case 90:			/* fsel_input */
+	case 91:			/* fsel_exinput: with a title */
+		out[1] = fsel((char *)ain[0], (char *)ain[1], op == 91 ? (char *)ain[2] : "Choose a file");
 		break;
 	case 100:			/* wind_create */
 		for (r = 1; r <= NWIN && wins[r].used; r++)

@@ -147,6 +147,67 @@ static void vtext(struct vws *v, int x, int y, short *s, int n)
 		text_in(f, x, y, b, n, v->mode, v->tcolor, 0, v->teff);
 }
 
+/* a filled polygon by the VDI's own rule, after EmuTOS's clc_flit: the left
+ * and right edges belong to it, the top line does not. X's rule differs, and
+ * programs invert an area and invert it back with polygons of other shapes.
+ * Lines alike go out as one box */
+#define MAXCUT	64
+
+static void vpoly(struct vws *v, short *p, int n)
+{
+	int x0 = 32000, y0 = 32000, x1 = -32000, y1 = -32000, i, k, y, nc, on = 0, oy = 0;
+	short cut[MAXCUT], old[MAXCUT], c;
+
+	if (n < 3)
+		return;
+	for (i = 0; i < n; i++) {
+		if (p[2 * i] < x0) x0 = p[2 * i];
+		if (p[2 * i] > x1) x1 = p[2 * i];
+		if (p[2 * i + 1] < y0) y0 = p[2 * i + 1];
+		if (p[2 * i + 1] > y1) y1 = p[2 * i + 1];
+	}
+	if (!aim(v, x0, y0, x1 - x0 + 1, y1 - y0 + 1))
+		return;
+	if (y1 >= D.y1) y1 = D.y1 - 1;
+	if (y0 < D.y0 - 1) y0 = D.y0 - 1;
+	for (y = y1; y >= y0; y--) {
+		nc = 0;
+		for (i = 0; y > y0 && i < n && nc < MAXCUT; i++) {
+			short *a = p + 2 * i, *b = i + 1 < n ? a + 2 : p;
+			int dy = b[1] - a[1], d1 = y - a[1], d2 = y - b[1], dx = (b[0] - a[0]) * 2;
+
+			if (dy == 0 || (d1 ^ d2) >= 0)
+				continue;
+			c = dx < 0 ? (((long)d2 * dx / dy + 1) >> 1) + b[0] : (((long)d1 * dx / dy + 1) >> 1) + a[0];
+			for (k = nc++; k > 0 && cut[k - 1] > c; k--)
+				cut[k] = cut[k - 1];
+			cut[k] = c;
+		}
+		nc &= ~1;
+		if (nc == on && memcmp(cut, old, nc * sizeof *cut) == 0)
+			continue;
+		for (i = 0; i < on; i += 2)		/* lines y+1 to oy */
+			fill(old[i], y + 1, old[i + 1] - old[i] + 1, oy - y, v->finter, v->fstyle, v->fcolor, v->mode);
+		memcpy(old, cut, nc * sizeof *cut);
+		on = nc;
+		oy = y;
+	}
+	if (v->fperim) {
+		struct vws w;
+
+		w = *v;
+		w.lcolor = v->fcolor; w.ltype = 1; w.lwidth = 1;
+		vline(&w, p, n);
+		if (p[0] != p[2 * n - 2] || p[1] != p[2 * n - 1]) {
+			short q[4];
+
+			memcpy(q, p + 2 * n - 2, 4);
+			memcpy(q + 2, p, 4);
+			vline(&w, q, 2);
+		}
+	}
+}
+
 /* arcs, circles, ellipses, rounded boxes; angles in tenths of a degree */
 static void vgdp(struct vws *v, int n, short *in, short *p)
 {
@@ -364,8 +425,16 @@ static void vdi(unsigned char *pb)
 	struct vws *v = &vws[h >= 1 && h <= NVWS ? h : 0];
 	const struct font *f;
 
-	if (verbose > 1)
-		say("VDI %d.%d", op, c[5]);
+	if (verbose > 1) {
+		char b[300], *q = b;
+
+		for (i = 0; i < c[3] && i < 12; i++)
+			q += sprintf(q, " %d", in[i]);
+		q += sprintf(q, " |");
+		for (i = 0; i < 2 * n && i < 12; i++)
+			q += sprintf(q, " %d", p[i]);
+		say("VDI %d.%d:%s", op, c[5], b);
+	}
 	x_open();
 	c[2] = c[4] = 0;
 	if (!v->font)
@@ -417,29 +486,9 @@ static void vdi(unsigned char *pb)
 	case 8:				/* v_gtext */
 		vtext(v, p[0], p[1], in, c[3]);
 		return;
-	case 9: {			/* v_fillarea */
-		XPoint xp[256];
-		int x0 = 32000, y0 = 32000, x1 = -32000, y1 = -32000;
-
-		if (n > 256)
-			n = 256;
-		for (i = 0; i < n; i++) {
-			if (p[2 * i] < x0) x0 = p[2 * i];
-			if (p[2 * i] > x1) x1 = p[2 * i];
-			if (p[2 * i + 1] < y0) y0 = p[2 * i + 1];
-			if (p[2 * i + 1] > y1) y1 = p[2 * i + 1];
-		}
-		if (n < 3 || !aim(v, x0, y0, x1 - x0 + 1, y1 - y0 + 1) || !damage(x0, y0, x1 + 1, y1 + 1))
-			return;
-		for (i = 0; i < n; i++)
-			xp[i].x = p[2 * i] - D.s->x, xp[i].y = p[2 * i + 1] - D.s->y;
-		ink(v->mode, v->finter ? v->fcolor : 0);
-		XFillPolygon(dpy, D.s->pix, gc, xp, n, Complex, CoordModeOrigin);
-		ink(v->mode, v->fcolor);
-		if (v->fperim)
-			XDrawLines(dpy, D.s->pix, gc, xp, n, CoordModeOrigin);
+	case 9:				/* v_fillarea */
+		vpoly(v, p, n);
 		return;
-	}
 	case 11:
 		vgdp(v, c[5], in, p);
 		return;

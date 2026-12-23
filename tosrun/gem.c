@@ -38,6 +38,7 @@ struct surf {
 	Window	win;
 	Pixmap	pix;
 	int	x, y, w, h;
+	int	top;			/* a GEM window: the menu bar above it */
 	int	dx0, dy0, dx1, dy1;	/* drawn, not shown yet (dx1 0: nothing) */
 	struct gwin *g;
 };
@@ -147,8 +148,10 @@ static void x_open(void)
 	XSetErrorHandler(x_error);
 	XSetIOErrorHandler(x_gone);
 	scr = DefaultScreen(dpy);
-	sw = DisplayWidth(dpy, scr);
-	sh = DisplayHeight(dpy, scr);
+	/* a window as large as the GEM screen has room for the window
+	 * manager's frame, and the menu bar in it */
+	sw = DisplayWidth(dpy, scr) - 16;
+	sh = DisplayHeight(dpy, scr) - 40;
 	gc = XCreateGC(dpy, RootWindow(dpy, scr), 0, (XGCValues *)0);
 	XSetGraphicsExposures(dpy, gc, False);
 	wm_protocols = XInternAtom(dpy, "WM_PROTOCOLS", False);
@@ -168,14 +171,18 @@ static struct surf *surf_new(int kind, int x, int y, int w, int h, const char *t
 	XWMHints wh;
 	XClassHint ch;
 	int rx = x, ry = y;
+	Window up = RootWindow(dpy, scr);
 
 	s->kind = kind; s->g = g;
 	s->x = x; s->y = y; s->w = w; s->h = h;
+	s->top = kind == GWIN ? MENU_H : 0;
+	if (kind == MENU && g)
+		up = g->s->win;			/* in a window */
 	wa.background_pixel = pen[0];
 	wa.border_pixel = pen[1];
 	wa.override_redirect = kind == POPUP;
 	wa.save_under = kind == POPUP;
-	s->win = XCreateWindow(dpy, RootWindow(dpy, scr), rx, ry, w, h, kind == POPUP ? 1 : 0,
+	s->win = XCreateWindow(dpy, up, rx, ry, w, h + s->top, kind == POPUP ? 1 : 0,
 	    CopyFromParent, InputOutput, CopyFromParent,
 	    CWBackPixel | CWBorderPixel | CWOverrideRedirect | CWSaveUnder, &wa);
 	s->pix = XCreatePixmap(dpy, s->win, w, h, DefaultDepth(dpy, scr));
@@ -185,13 +192,13 @@ static struct surf *surf_new(int kind, int x, int y, int w, int h, const char *t
 	XFillRectangle(dpy, s->pix, gc, 0, 0, w, h);
 	memset(&sz, 0, sizeof sz);
 	sz.flags = PSize | PPosition | PMinSize;
-	sz.x = rx; sz.y = ry; sz.width = w; sz.height = h;
+	sz.x = rx; sz.y = ry; sz.width = w; sz.height = h + s->top;
 	if (kind == GWIN && (g->kind & SIZER))
 		sz.min_width = 100, sz.min_height = 80;
 	else {
 		sz.flags |= PMaxSize;
 		sz.min_width = sz.max_width = w;
-		sz.min_height = sz.max_height = h;
+		sz.min_height = sz.max_height = h + s->top;
 	}
 	XSetWMNormalHints(dpy, s->win, &sz);
 	wh.flags = InputHint | StateHint;
@@ -218,8 +225,13 @@ static struct surf *surf_new(int kind, int x, int y, int w, int h, const char *t
 
 static void surf_free(struct surf *s)
 {
-	struct surf **p;
+	struct surf **p, *o;
 
+	for (o = surfs; s->kind == GWIN && o; o = o->next)
+		if (o->kind == MENU && o->g == s->g) {
+			surf_free(o);		/* its menu bar */
+			break;
+		}
 	for (p = &surfs; *p; p = &(*p)->next)
 		if (*p == s) {
 			*p = s->next;
@@ -254,7 +266,7 @@ static void surf_show(struct surf *s, int x, int y, int w, int h)
 {
 	XSetClipMask(dpy, gc, None);
 	XSetFunction(dpy, gc, GXcopy);
-	XCopyArea(dpy, s->pix, s->win, gc, x, y, w, h, x, y);
+	XCopyArea(dpy, s->pix, s->win, gc, x, y, w, h, x, y + s->top);
 }
 
 /* what was drawn since the last time, onto the screen */
