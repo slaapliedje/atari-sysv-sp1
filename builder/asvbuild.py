@@ -23,7 +23,7 @@ With a release bundle (bundle/ beside this script, made by mkbundle.py)
 nothing is compiled: a feature.json's "bundle" map points options at the
 bundle's prebuilt files, and Hatari comes from bundle/hatari/.
 """
-import argparse, json, os, re, shutil, signal, subprocess, sys, tempfile, time
+import argparse, gc, json, os, re, shutil, signal, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -291,7 +291,7 @@ def main():
             ev = secret_env(n, k)
             if os.environ.get(ev) and k not in opts.get(n, {}):
                 opts.setdefault(n, {})[k] = os.environ[ev]
-    card_out = None
+    card_out = final = None
     if a.card:
         if not os.path.isdir(a.out):
             sys.exit("--card: %s is not a folder (give the SD card or a folder)" % a.out)
@@ -300,12 +300,19 @@ def main():
         a.out = os.path.join(work, "HD0.bin")      # built here, copied to the card at the end
     else:
         work = a.work or a.out + ".work"
+        if os.path.exists(a.out) and os.path.samefile(a.base, a.out):
+            sys.exit("--out must not be the base image")
+        # built under another name, given its own at the very end: a build that
+        # stops half way leaves a bootable image without the original
+        # S75rpc (guestrun.py), which must not pass for a finished one
+        final = a.out
+        a.out += ".unfinished"
     os.makedirs(work, exist_ok=True)
     logf = open(os.path.join(work, "build.log"), "a")
     def log(*m):
         line = time.strftime("%H:%M:%S ") + " ".join(str(x) for x in m)
         print(line); logf.write(line + "\n"); logf.flush()
-    log("base", a.base, "->", card_out or a.out)
+    log("base", a.base, "->", card_out or final)
     if card_out:
         log("build folder (logs; removed when the build succeeds):", work)
     release = "source"          # which patcher: recorded in the image's /etc/asvfeatures
@@ -385,13 +392,15 @@ def main():
         print(time.strftime("%H:%M:%S ") + "done: the SD card files are in " + card_out)
         return
     for o in outputs:
-        stem, ext = os.path.splitext(a.out)
+        stem, ext = os.path.splitext(final)
         dst = stem + o["suffix"] + (ext or ".img")
         if os.path.exists(dst):
             os.remove(dst)
         shutil.move(o["path"], dst)
         log("%s: %s" % (o["what"], dst))
-    log("done:", a.out)
+    gc.collect()                # Windows cannot rename a file still mapped
+    os.replace(a.out, final)
+    log("done:", final)
 
 
 if __name__ == "__main__":
