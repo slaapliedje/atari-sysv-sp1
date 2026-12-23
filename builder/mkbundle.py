@@ -17,7 +17,7 @@ Not in the bundle: the TOS ROM, the base image, and AMIX 2.1's libraries
 (Commodore's: the amx step fetches AMIX's core package from pkg.amigaux.org
 and makes amx.tar on the user's computer).
 """
-import argparse, hashlib, importlib.util, json, os, shutil, struct, subprocess, sys, time, zipfile
+import argparse, hashlib, importlib.util, json, os, re, shutil, struct, subprocess, sys, time, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SP1 = os.path.dirname(HERE)
@@ -209,7 +209,9 @@ def main():
     shutil.copy(mx.find_ca(MANX_DIST), os.path.join(B, "manx", "bin", mx.CA))
     # ircii: asv-ircii's staged /opt/ircii (its files, not the versioned links)
     for rel, src in feature_module("ircii").tree(IRCII_DIST):
-        dst = os.path.join(B, "ircii", *rel.split("/"))
+        # ircII has a help page named ":", which Windows cannot unpack; the
+        # feature's host.py turns the name back
+        dst = os.path.join(B, "ircii", *rel.replace(":", "%3A").split("/"))
         os.makedirs(os.path.dirname(dst), exist_ok=True)
         shutil.copy(src, dst)
     # ssh: Dropbear's build
@@ -246,6 +248,16 @@ def main():
                     raise SystemExit("mkbundle: %s's %s: no bundle/%s/%s" % (f, opt, f, rel))
     # an option whose folder holds a program the feature insists on
     feature_module("ircii").tree(os.path.join(B, "ircii"))
+
+    # no name Windows cannot make: its Explorer stops unpacking at the first
+    for root, dirs, names in os.walk(top):
+        for n in dirs + names:
+            if re.search(r'[<>:"\\|?*\x00-\x1f]|[. ]$', n) or \
+               re.match(r'(?i)(con|prn|aux|nul|com\d|lpt\d)(\.|$)', n):
+                raise SystemExit("mkbundle: Windows cannot unpack a file named %r (in %s)" % (n, root))
+        low = [n.lower() for n in dirs + names]
+        if len(set(low)) != len(low):
+            raise SystemExit("mkbundle: names in %s differ in case only" % root)
 
     # the manifest: versions and checksums of everything prebuilt
     files = {}

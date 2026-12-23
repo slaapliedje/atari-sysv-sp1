@@ -22,7 +22,9 @@ def tree(dist):
             rel = os.path.relpath(p, dist).replace(os.sep, "/")
             if rel in SKIP or (rel.startswith("bin/irc-") and os.path.islink(os.path.join(dist, "bin", "irc"))):
                 continue
-            out.append((rel, os.path.realpath(p)))
+            # a release bundle spells the help page ":" as "%3A" (mkbundle.py):
+            # Windows cannot make a file of that name
+            out.append((rel.replace("%3A", ":"), os.path.realpath(p)))
     return out
 
 
