@@ -1,6 +1,7 @@
 {
   "title": "Boot from an ACSI or IDE disk",
   "version": 1,
+  "live": false,
   "changes": {
     "1": "First version: the loader, the root and swap from ACSI or IDE (sp1 bootdev); ASVBOOT.PRG starts an IDE disk."
   },
