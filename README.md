@@ -110,15 +110,19 @@ cross-builds bash 5.2 as a static AMIX program.
 
 ## Running it in Hatari
 
+**To run a patched image on your desktop, see [doc/hatari.md](doc/hatari.md)**:
+Windows, Linux and Mac, with the graphics card, network and mouse set up.
+
 A stock Hatari boots the kernel and stops after the banner. Nine emulator
 bugs (all in code that only a Unix exercises) are fixed in the Hatari
-fork this was developed with — branch `et4000` of
+fork this was developed with, branch `tt-dev` of
 <https://github.com/slaapliedje/hatari> (it also carries the ATW800/2 and
-DaynaPORT emulation). Fixes 1-5 are open upstream as hatari/hatari PRs
-#38-#40 and tonioni/WinUAE #499-#500; until they are merged, build that:
+DaynaPORT emulation); its
+[releases](https://github.com/slaapliedje/hatari/releases) have ready-made
+programs. To build it yourself:
 
 ```sh
-git clone -b et4000 https://github.com/slaapliedje/hatari.git
+git clone -b tt-dev https://github.com/slaapliedje/hatari.git
 cmake -S hatari -B hatari/build && cmake --build hatari/build -j
 HATARI=$PWD/hatari/build/src/hatari tools/hatari-asv.sh HD0.bin 256
 ```
