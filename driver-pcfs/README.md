@@ -205,8 +205,19 @@ Fit on the Lightning VME, the file copied from and to the hard disk):
 What is left of the write is the FATs and the folder entry, sent out at
 the end of every write(2) by design.
 
-tests/fuzz.c makes the same random reads, writes, appends and truncations
-on a FAT file and a UFS one and compares them all along (static build:
-rsync/asv-static-cc): 7800 operations on FAT32 (USB) and FAT16 with 1 KB
-clusters (SCSI), two programs at once, files compared again after a
-remount, both volumes clean in fsck.fat.
+## Free space (0.4)
+
+df needs the number of free clusters. A FAT32 volume keeps it (FSInfo),
+and pcfs takes it from there unless the volume was left in use. Without
+one the FAT is counted, once per mount: in 8 KB runs straight from the
+run's buffer, with a pause after each, so nothing else has to wait. A
+15 GB volume over SCSI in Hatari at TT speed: 33 s, other logins answered
+within 0.2 s. (0.3 went through the block cache entry by entry and froze
+a real TT for five minutes with a USB stick.) The stock df computes in 32
+bits and shows a volume over 4 GB too small; its "used" is right.
+
+tests/fuzz.c makes random reads, writes, appends and truncations on a file
+and compares them with memory (static build: rsync/asv-static-cc). It used
+to compare with a UFS file, but ASV's UFS shows old data when a file is
+made shorter and then longer again. Last run: 3600 operations on two FAT32
+volumes and a FAT16 one, free space equal to fsck.fat's count, all clean.

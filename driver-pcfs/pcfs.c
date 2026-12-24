@@ -65,7 +65,7 @@
 #include <sys/fstyp.h>
 #include <sys/time.h>
 
-#define	PCFS_VERSION	"pcfs 0.3"
+#define	PCFS_VERSION	"pcfs 0.4"
 
 /* mount data: mount -o part=N */
 struct pcfs_args {
@@ -563,6 +563,8 @@ pc_alloc(pm, prev, cp)
 	for (i = 0; i < pm->pm_nclust; i++, c++) {
 		if (c < 2 || c >= pm->pm_nclust + 2)
 			c = 2;
+		if ((i & 2047) == 2047)
+			delay(1);	/* a full volume: not all at once */
 		if (error = pc_fatget(pm, c, &v))
 			return error;
 		if (v == 0)
@@ -890,6 +892,18 @@ pc_readbpb(pm, gem)
 		pm->pm_nclust = maxent - 2;
 	pm->pm_free = -1;
 	pm->pm_rotor = 2;
+	if (pm->pm_fsinfo) {
+		/* b is still the FSInfo block: its count saves reading the
+		 * whole FAT (megabytes on a USB stick) for a df, and the
+		 * place to look for a free cluster the same for a write.
+		 * pc_mount() forgets the count of a volume left in use */
+		fl = le32(b + 488);
+		if (fl <= pm->pm_nclust)
+			pm->pm_free = fl;
+		fl = le32(b + 492);
+		if (fl >= 2 && fl < pm->pm_nclust + 2)
+			pm->pm_rotor = fl;
+	}
 out:
 	kmem_free(b, 512);
 	return error;
@@ -1846,6 +1860,7 @@ pc_mount(vfsp, mvp, uap, cr)
 		pm->pm_nomark = clean < 0;
 		pm->pm_wasdirty = clean == 0;
 		if (clean == 0) {
+			pm->pm_free = -1;
 			cmn_err(CE_CONT, "pcfs: the FAT volume on device %d,%d "
 			    "was not unmounted cleanly%s\n", getmajor(dev),
 			    getminor(dev), ro ? "" :
@@ -1880,22 +1895,57 @@ pc_mount(vfsp, mvp, uap, cr)
 	return 0;
 }
 
-/* count the free clusters, once */
+/* count the free clusters, once. A FAT16 or FAT32 is read in runs and
+ * counted in the run's own buffer (one entry at a time through the cache is
+ * minutes of processor time for a 16 GB stick), and everything else gets a
+ * turn after each run: a USB transfer keeps the processor to itself */
 static int
 pc_countfree(pm)
 	struct pcmnt *pm;
 {
-	u_long c, v;
+	u_long c, end, v, blk, nblk, k;
 	long n = 0;
 	int error;
 
 	if (pm->pm_free >= 0)
 		return 0;
-	for (c = 2; c < pm->pm_nclust + 2; c++) {
-		if (error = pc_fatget(pm, c, &v))
+	end = pm->pm_nclust + 2;
+	if (pm->pm_fat == 12) {
+		for (c = 2; c < end; c++) {
+			if (error = pc_fatget(pm, c, &v))
+				return error;
+			if (v == 0)
+				n++;
+		}
+		pm->pm_free = n;
+		return 0;
+	}
+	bflush(pm->pm_dev);		/* what the cache has, on the disk */
+	bdwait();
+	for (c = 0, blk = 0; c < end; blk += nblk) {
+		nblk = pm->pm_fatblks - blk;
+		if (nblk > PC_RUN)
+			nblk = PC_RUN;
+		if (nblk == 0)
+			return EIO;
+		if (error = pc_run(pm, (daddr_t)(pm->pm_pstart + pm->pm_fatblk + blk),
+		    nblk, B_READ))
 			return error;
-		if (v == 0)
-			n++;
+		if (pm->pm_fat == 32) {
+			u_long *lp = (u_long *)pm->pm_run->b_un.b_addr;
+
+			/* little endian: the top four bits are not the entry's */
+			for (k = nblk * 128; k != 0 && c < end; k--, c++)
+				if ((*lp++ & 0xFFFFFF0F) == 0 && c >= 2)
+					n++;
+		} else {
+			u_short *sp = (u_short *)pm->pm_run->b_un.b_addr;
+
+			for (k = nblk * 256; k != 0 && c < end; k--, c++)
+				if (*sp++ == 0 && c >= 2)
+					n++;
+		}
+		delay(1);
 	}
 	pm->pm_free = n;
 	return 0;
@@ -1917,6 +1967,8 @@ pc_unmount(vfsp, cr)
 	if (pm->pm_changed && pm->pm_fsinfo && pc_countfree(pm) == 0) {
 		put32(b, (u_long)pm->pm_free);
 		(void) pc_write(pm, pm->pm_fsinfo, 488, b, 4);
+		put32(b, (u_long)pm->pm_rotor);
+		(void) pc_write(pm, pm->pm_fsinfo, 492, b, 4);
 	}
 	pc_freenode(rp);
 	if (!pm->pm_ro) {
@@ -1962,8 +2014,9 @@ pc_statvfs(vfsp, sp)
 	sp->f_bsize = pm->pm_clsize;
 	sp->f_frsize = pm->pm_clsize;
 	sp->f_blocks = pm->pm_nclust;
-	sp->f_bfree = pm->pm_free;
-	sp->f_bavail = pm->pm_free;
+	/* the count may come from another system: never more than there are */
+	sp->f_bfree = (u_long)pm->pm_free > pm->pm_nclust ? pm->pm_nclust : pm->pm_free;
+	sp->f_bavail = sp->f_bfree;
 	sp->f_files = -1;
 	sp->f_ffree = -1;
 	sp->f_favail = -1;
