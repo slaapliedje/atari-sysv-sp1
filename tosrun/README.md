@@ -33,6 +33,15 @@ the call from the program's stack, does it with Unix calls and returns
 the result in d0. One signal per call is cheap enough for console and
 file programs. No kernel module is needed.
 
+tosgem has a shorter way for GEM. A blinking text cursor alone makes about
+sixty AES and VDI calls a second, and as signals those took 20% of a TT.
+Bindings are `trap #2; rts`, four bytes, which `load()` replaces by `jmp
+$1F00.w`: from there, in the page mapped at address 0, it goes on to
+`gem_gate`, which calls the AES or VDI on a stack of its own. `trap #2` in
+any other shape still works, through the signal. AtariWorks in Hatari at TT
+speed: 7% idle, and 5 s of CPU time instead of 13 to type a line of 65
+letters.
+
 ## What a program gets
 
 - **Console:** the terminal (Cconin, Cconout, Cconws, Cconrs, Crawio,

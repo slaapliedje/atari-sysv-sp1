@@ -386,6 +386,62 @@ static long tos_malloc(long n)
 
 /* ---- loading ------------------------------------------------------------- */
 
+#ifdef GEM
+/*
+ * The short way into the AES and VDI. A trap reaches us as a signal, and
+ * a signal costs far more than most GEM calls; a blinking cursor alone makes
+ * sixty calls a second. Bindings are "trap #2; rts", four bytes, and so is
+ * "jmp GATE.w": load() puts that in their place, and the jump in page 0
+ * goes to gem_gate. Any other trap #2 still comes as a signal.
+ *
+ * gem_gate keeps all registers but d0, as the trap does, and moves to a
+ * stack of its own (the program's may be small), unless it is on it already:
+ * a GEM call can run the program's own drawing code, which calls GEM again.
+ */
+#define GATE	0x1f00			/* in page 0, above TOS's variables */
+static int gate_on;
+char *gate_lo, *gate_hi;
+static long gem_trap(long d0, long d1);
+extern void gem_gate(void);
+
+long gem_gate_c(long d0, long d1)
+{
+	return gem_trap(d0, d1);
+}
+
+__asm__("	.text\n	.globl gem_gate\ngem_gate:\n\
+	movem.l %d1-%d7/%a0-%a6,-(%sp)\n\
+	fmovem.x %fp0-%fp1,-(%sp)\n\
+	move.l %sp,%a2\n\
+	move.l gate_lo,%d2\n\
+	cmp.l %sp,%d2\n\
+	bcc.b 1f\n\
+	move.l gate_hi,%d2\n\
+	cmp.l %sp,%d2\n\
+	bcc.b 2f\n\
+1:	move.l gate_hi,%sp\n\
+2:	move.l %d1,-(%sp)\n\
+	move.l %d0,-(%sp)\n\
+	jsr gem_gate_c\n\
+	move.l %a2,%sp\n\
+	fmovem.x (%sp)+,%fp0-%fp1\n\
+	movem.l (%sp)+,%d1-%d7/%a0-%a6\n\
+	rts\n");
+
+static void gate_patch(unsigned char *t, long len)
+{
+	long i, n = 0;
+
+	for (i = 0; i + 4 <= len; i += 2)
+		if (L(t + i) == 0x4e424e75) {		/* trap #2; rts */
+			L(t + i) = 0x4ef80000 | GATE;	/* jmp GATE.w */
+			n++;
+		}
+	if (verbose)
+		say("%ld GEM bindings go straight to tosgem", n);
+}
+#endif
+
 /* a program file into memory of its own, relocated, with a basepage and
  * room bytes for its heap and stack; 0 (said why) when it will not go */
 static unsigned char *load(FILE *f, const char *name, long room)
@@ -433,6 +489,10 @@ static unsigned char *load(FILE *f, const char *name, long room)
 			free(rel);
 		}
 	}
+#ifdef GEM
+	if (gate_on)			/* before a word of it has run */
+		gate_patch(text, tlen);
+#endif
 	memset(text + tlen + dlen, 0, blen);
 
 	/* the basepage */
@@ -848,7 +908,7 @@ static void low_memory(void)
 #endif
 	if (fd < 0)
 		return;
-	p = mmap((caddr_t)0, 8192, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_FIXED, fd, 0);
+	p = mmap((caddr_t)0, 8192, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_FIXED, fd, 0);
 	close(fd);
 	if (p != (void *)0) {
 		if (verbose)
@@ -863,6 +923,14 @@ static void low_memory(void)
 		L(zero + 0x4f2) = (long)os;	/* _sysbase */
 		W(zero + 0x446) = 2;		/* _bootdev: C */
 		L(zero + 0x4c2) = 4;		/* _drvbits */
+#ifdef GEM
+		if ((gate_lo = malloc(262144))) {
+			gate_hi = gate_lo + 262144 - 16;
+			W(zero + GATE) = 0x4ef9;	/* jmp gem_gate */
+			L(zero + GATE + 2) = (long)gem_gate;
+			gate_on = 1;
+		}
+#endif
 	}
 }
 
@@ -958,6 +1026,7 @@ int main(int argc, char **argv)
 		perror(argv[optind]);
 		return 1;
 	}
+	low_memory();			/* before load(): the way to the AES starts there */
 	if (!(bp = load(f, argv[optind], kb * 1024L)))
 		return 1;
 	fclose(f);
@@ -1002,7 +1071,6 @@ int main(int argc, char **argv)
 		fdmap[i] = i < 6 ? (i < 3 ? i : (i == 3 ? -1 : 1)) : -1;
 	fdmap[0] = 0; fdmap[1] = 1; fdmap[2] = 1;	/* con, con, aux */
 
-	low_memory();
 #ifdef GEM
 	gem_init(argv[optind]);
 #endif
