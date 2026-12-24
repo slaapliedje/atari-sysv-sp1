@@ -226,18 +226,56 @@ def write_card_ini(path, card, ssid, password, log):
     log("card:", os.path.basename(path), "already there; WiFi network set, its other settings kept")
 
 
-def finish_card(a, built, order, log):
+ADAPTER_KINDS = {"hd": "hard disk", "cd": "CD-ROM", "fd": "floppy", "mo": "MO disk",
+                 "re": "removable disk", "tp": "tape", "zp": "ZIP disk", "pr": "printer",
+                 "ne": "network device", "am": "network device", "sn": "network device"}
+ADAPTER_SKIPS = re.compile(r"(?i)\.(tar|tgz|gz|bz2|tbz2|xz|zst|z|zip|zipx|rar|lzh|lha|lzo|lz4|arj|dmg|hqx|"
+                           r"cpt|7z|s7z|cue|rom_loaded)$")
+
+
+def adapter_claim(name):
+    """what a ZuluSCSI or BlueSCSI makes of a file in its card's top folder,
+    going by the name alone: (kind, SCSI ID), the ID None if it gives the file
+    the first free one; None if it leaves the file alone. Older firmware does
+    not skip .txt files: README.txt is a removable disk (RE)"""
+    kind = ADAPTER_KINDS.get(name[:2].lower())
+    if not kind or ADAPTER_SKIPS.search(name):
+        return None
+    return kind, int(name[2]) if name[2:3] in tuple("01234567") else None
+
+
+def warn_names(names, log):
+    """an image file's name, for whoever copies it to an adapter's card as it is"""
+    seen = {}
+    for n in names:
+        c = adapter_claim(n)
+        if c and c[0] != "hard disk":
+            log("NOTE: on a ZuluSCSI's or BlueSCSI's card the name %s means a %s, not a hard disk: "
+                "call it HD0 there (for example HD0.bin)" % (n, c[0]))
+        elif c and c[1] is not None:
+            if c[1] in seen:
+                log("NOTE: on a ZuluSCSI's or BlueSCSI's card %s and %s both claim SCSI ID %d: "
+                    "give one another number there (HD1...)" % (seen[c[1]], n, c[1]))
+            seen.setdefault(c[1], n)
+
+
+def finish_card(a, built, order, log, outputs=()):
     """put the built image and the adapter's files on the card"""
     d = a.out
-    others = [n for n in os.listdir(d) if re.match(r"(?i)hd0", n) and n != "HD0.bin"]
-    if others:
-        log("card: WARNING: %s also claim SCSI ID 0; the adapter may use one of them in "
-            "place of HD0.bin. Remove or rename them." % ", ".join(sorted(others)))
-    # any name in NE is a network device to the adapter, whatever the file is
-    nets = [n for n in os.listdir(d) if re.match(r"(?i)ne", n) and n.lower() != "ne4.img"]
-    if nets:
-        log("card: WARNING: the adapter takes %s for a network device, because of the NE at the "
-            "start of the name; it may hide a disk. Remove or rename." % ", ".join(sorted(nets)))
+    ours = {"HD0.bin": 0}
+    if "net" in order:
+        ours["NE4.img"] = 4
+    for o in outputs:
+        ours[o["card"]] = adapter_claim(o["card"])[1]
+    for n in sorted(os.listdir(d)):
+        c = adapter_claim(n)
+        if n in ours or not c or not os.path.isfile(os.path.join(d, n)):
+            continue
+        kind, scsi_id = c
+        if scsi_id is None or scsi_id in ours.values() or (kind == "network device" and scsi_id != 4):
+            log("card: WARNING: the adapter takes %s for a %s at %s, because of how its name starts; "
+                "it can hide a disk or the network. Remove or rename it." % (
+                    n, kind, "the first free SCSI ID" if scsi_id is None else "SCSI ID %d" % scsi_id))
     log("card: copying the image to", os.path.join(d, "HD0.bin"), "(a minute or more on an SD card)")
     shutil.copyfile(built, os.path.join(d, "HD0.bin"))
     if "net" in order:
@@ -381,7 +419,7 @@ def main():
     outputs = [o for r in extras for o in r.get("outputs", [])]
     if card_out:
         built, a.out = a.out, card_out
-        finish_card(a, built, order, log)
+        finish_card(a, built, order, log, outputs)
         for o in outputs:
             dst = os.path.join(card_out, o["card"])
             log("card: copying %s to %s (%d MB: this can take a long time on an SD card)" % (
@@ -396,15 +434,18 @@ def main():
             shutil.rmtree(work, ignore_errors=True)
         print(time.strftime("%H:%M:%S ") + "done: the SD card files are in " + card_out)
         return
+    written = [final]
     for o in outputs:
         stem, ext = os.path.splitext(final)
         dst = stem + o["suffix"] + (ext or ".img")
         if os.path.exists(dst):
             os.remove(dst)
         shutil.move(o["path"], dst)
+        written.append(dst)
         log("%s: %s" % (o["what"], dst))
     gc.collect()                # Windows cannot rename a file still mapped
     os.replace(a.out, final)
+    warn_names([os.path.basename(p) for p in written], log)
     log("done:", final)
 
 
