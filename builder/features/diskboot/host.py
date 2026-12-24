@@ -20,6 +20,9 @@ def run(img, work, log, build="~/dev/asv/sp1/bootdev"):
     spec = importlib.util.spec_from_file_location("patch_loader", os.path.join(src, "patch-loader.py"))
     m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
     m.patch(img.path, src, log)
-    prg = os.path.splitext(img.path)[0] + "-ASVBOOT.PRG"
+    # ASVBOOT first: an SD adapter goes by a name's first letters, and took
+    # NEW-ASVBOOT.PRG for a network device (NE) at SCSI ID 0
+    d, name = os.path.split(img.path)
+    prg = os.path.join(d, "ASVBOOT-%s.PRG" % os.path.splitext(name)[0])
     shutil.copy(os.path.join(src, "ASVBOOT.PRG"), prg)
     log("diskboot: %s (for an IDE boot: a TOS AUTO folder or the desktop)" % prg)

@@ -233,6 +233,11 @@ def finish_card(a, built, order, log):
     if others:
         log("card: WARNING: %s also claim SCSI ID 0; the adapter may use one of them in "
             "place of HD0.bin. Remove or rename them." % ", ".join(sorted(others)))
+    # any name in NE is a network device to the adapter, whatever the file is
+    nets = [n for n in os.listdir(d) if re.match(r"(?i)ne", n) and n.lower() != "ne4.img"]
+    if nets:
+        log("card: WARNING: the adapter takes %s for a network device, because of the NE at the "
+            "start of the name; it may hide a disk. Remove or rename." % ", ".join(sorted(nets)))
     log("card: copying the image to", os.path.join(d, "HD0.bin"), "(a minute or more on an SD card)")
     shutil.copyfile(built, os.path.join(d, "HD0.bin"))
     if "net" in order:
