@@ -36,10 +36,7 @@ VANILLA = os.path.expanduser("~/dev/asv/dl/vanilla-2026-12/asv-vanilla-runtime.i
 SP1_FILES = ["LICENSE", "tools/ufs.py", "release/bfs.py", "release/rwhod.init", "release/xdm.sh",
              "release/console.sh", "kernel/patch-ttram.py", "kernel/patch-tune.py", "dhcpc/dhcpc.init", "dhcpc/install.sh", "tools/ttntp/usa.zic", "tools/ttntp/S99ttntp",
              "amix/apkg-pkgadd", "amix/apkg-pkgrm", "amix/apkg-setup.sh", "amix/amixify.c",
-             "xserver-r6/jwm/system.jwmrc", "amix/amxtar.py", "amix/amixify.py", "xirc/xirc"] + \
-            ["xserver-r6/xdm/" + f for f in ("Xstartup", "Xservers", "xdm-config", "Xsetup_0", "Xsession", "wms",
-                                              "setwm.sh", "atwkbd.sh", "system.twmrc", "Mwm.colour", "mwm.sh",
-                                              "mwmcolour.sh", "mwminstall.sh")]
+             "xserver-r6/jwm/system.jwmrc", "amix/amxtar.py", "amix/amixify.py", "xirc/xirc"]
 BUILDER_FILES = ["asvbuild.py", "asvgui.py", "asvinspect.py", "asvlib.py", "asvlive.py", "asvremote.py", "asvrun.py", "guestrun.py", "launch.py", "README.md"]
 X11_FILES = ("Xatw", "Xnova", "wmchooser", "atwconf", "ttpanel", "jwm", "usbconf", "xmatrix", "ttlogout")
 # old test copies in the release xtrees.cpio, left out of the bundle's (the
@@ -70,6 +67,14 @@ def feature_module(name):
     spec = importlib.util.spec_from_file_location("feat_" + name, os.path.join(HERE, "features", name, "host.py"))
     m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
     return m
+
+
+def hatari_tag(path):
+    """the fork's release the Hatari archive is from, by its name"""
+    m = re.search(r"asv-\d{4}-\d\d-\d\d", os.path.basename(path.rstrip("/")))
+    if not m:
+        raise SystemExit("mkbundle: which release is %s? (asv-YYYY-MM-DD in its name)" % path)
+    return m.group(0)
 
 
 def git_rev(path):
@@ -154,7 +159,7 @@ def main():
     shutil.copytree(os.path.join(HERE, "guest"), os.path.join(bld, "guest"))
     shutil.copytree(os.path.join(HERE, "features"), os.path.join(bld, "features"),
                     ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-    for f in SP1_FILES:
+    for f in SP1_FILES + ["xserver-r6/xdm/" + f for f in feature_module("x11").XDM_FILES]:
         d = os.path.join(top, f); os.makedirs(os.path.dirname(d), exist_ok=True); shutil.copy2(os.path.join(SP1, f), d)
 
     # drivers: built once (any kernel gives the same payload)
@@ -241,7 +246,7 @@ def main():
     if a.hatari:
         open(os.path.join(L, "hatari.txt"), "w").write(
             "Hatari is GPL version 2 (gpl.txt). The bundle's is sp1's fork, source at\n"
-            "https://github.com/slaapliedje/hatari (branch tt-dev), commit %s.\n" % git_rev(os.path.expanduser("~/dev/hatari-tt")))
+            "https://github.com/slaapliedje/hatari (release %s).\n" % hatari_tag(a.hatari))
         shutil.copy(os.path.expanduser("~/dev/hatari-tt/gpl.txt"), os.path.join(L, "gpl.txt"))
 
     # every path a feature.json's "bundle" names is there (a path relative
@@ -273,7 +278,7 @@ def main():
             files[os.path.relpath(p, B).replace(os.sep, "/")] = hashlib.sha256(open(p, "rb").read()).hexdigest()
     m = {"name": a.name, "platform": a.platform, "made": time.strftime("%Y-%m-%d %H:%M"),
          "sp1": git_rev(SP1), "dropbear": git_rev(DROPBEAR), "asv-games": git_rev(GAMES), "hatari": (os.path.basename(a.hatari) if os.path.isfile(a.hatari)   # a release archive says which
-                    else git_rev(os.path.expanduser("~/dev/hatari-tt"))) if a.hatari else None,
+                    else hatari_tag(a.hatari)) if a.hatari else None,
          "drivers_kernel": os.path.basename(a.kernel), "files": dict(sorted(files.items()))}
     json.dump(m, open(os.path.join(B, "MANIFEST.json"), "w"), indent=1)
     shutil.copy(os.path.join(HERE, "BUNDLE-README.txt"), os.path.join(top, "README.txt"))

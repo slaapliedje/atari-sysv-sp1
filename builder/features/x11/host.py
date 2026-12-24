@@ -10,6 +10,10 @@ SP1 = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.ab
 MODES = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "feature.json")))["choices"]["mode"]
 
 
+# from sp1/xserver-r6/xdm; mkbundle.py packs these
+XDM_FILES = ("Xstartup", "Xreset", "Xservers", "xdm-config", "Xsetup_0", "Xsession", "wms", "setwm.sh", "atwkbd.sh",
+             "system.twmrc", "Mwm.colour", "mwm.sh", "mwmcolour.sh", "mwminstall.sh")
+
 # old place -> new, the longer names first
 MOVED = (("/usr/local/lib/sp1/xdm", "/etc/opt/sp1/boot/xdm"),
          ("/usr/local/lib/sp1/console", "/etc/opt/sp1/boot/console"),
@@ -50,8 +54,7 @@ def run(img, work, log, rel="~/dev/asv-release", default_wm="olvwm-panel", mwm_c
         saver = "blank"
     open(os.path.join(pay, "saver"), "w").write(saver + "\n")
     xdm = os.path.join(SP1, "xserver-r6", "xdm")
-    for f in ("Xstartup", "Xreset", "Xservers", "xdm-config", "Xsetup_0", "Xsession", "wms", "setwm.sh", "atwkbd.sh", "system.twmrc",
-              "Mwm.colour", "mwm.sh", "mwmcolour.sh", "mwminstall.sh"):
+    for f in XDM_FILES:
         shutil.copy(os.path.join(xdm, f), pay)
     shutil.copy(os.path.join(SP1, "xserver-r6", "jwm", "system.jwmrc"), pay)
     for f in ("xdm.sh", "console.sh"):

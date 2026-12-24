@@ -21,7 +21,7 @@
     "fonts": "Speedo fonts"
   },
   "bundle": {
-    "tosrun": "tosrun",
-    "fonts": "tosrun/Speedo"
+    "tosrun": ".",
+    "fonts": "Speedo"
   }
 }
