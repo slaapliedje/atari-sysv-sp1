@@ -533,7 +533,7 @@ main(int argc, char **argv)
 	struct lease l;
 	struct utsname un;
 	const char *dev = (const char *)0;
-	int write = 0, secs = 30, i, t = -1, wait;
+	int write = 0, secs = 30, i, t = -1, wait, left;
 	time_t t0, end;
 
 	for (i = 1; i < argc; i++) {
@@ -578,8 +578,11 @@ main(int argc, char **argv)
 	xid[0] = i >> 24, xid[1] = i >> 16, xid[2] = i >> 8, xid[3] = i;
 	end = t0 + secs;
 	for (wait = 2; time((time_t *)0) < end; wait = wait < 8 ? wait * 2 : 8) {
+		left = end - time((time_t *)0);		/* never past -t */
+		if (left < 1)
+			left = 1;
 		memset(&l, 0, sizeof l);
-		t = exchange(DHCP_DISCOVER, DHCP_OFFER, &l, wait * 1000);
+		t = exchange(DHCP_DISCOVER, DHCP_OFFER, &l, (wait < left ? wait : left) * 1000);
 		if (t != DHCP_OFFER)
 			continue;
 		if (verbose)

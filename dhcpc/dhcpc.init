@@ -31,7 +31,18 @@ case "$1" in
 		rm -f /etc/inet/dhcp.sh
 		C=/etc/opt/sp1/boot/dhcpc
 		[ -x $C ] || C=/usr/local/bin/dhcpc
-		if $C -w -t 40 $DEV; then
+		# A wired card's server answers within a second or two, or not
+		# at all, and the start waits meanwhile; the WiFi of an MD/Net
+		# cartridge may still be coming up.  /etc/inet/dhcpc.wait may
+		# hold another number of seconds.
+		case $DEV in */md0) T=40 ;; *) T=12 ;; esac
+		W=`cat /etc/inet/dhcpc.wait 2>/dev/null`
+		[ -n "$W" ] && T=$W
+		if [ -f /etc/inet/dhcp.none ]; then
+			# netcard has just asked every card: not once more
+			rm -f /etc/inet/dhcp.none
+			echo "dhcpc: no DHCP server answered: the static address stays"
+		elif $C -w -t $T $DEV; then
 			:
 		else
 			echo "dhcpc: no lease on $DEV: the static address stays"

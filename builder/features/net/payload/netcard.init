@@ -65,7 +65,7 @@ lease() {
 	[ -x $C ] || C=/usr/local/bin/dhcpc
 	[ -x $C ] || return 0
 	en0for $1
-	set -- `$C -n -t 15 /dev/\`ifof $1\` 2>/dev/null`
+	set -- `$C -n -t $W /dev/\`ifof $1\` 2>/dev/null`
 	la_a= la_m=
 	while [ $# -ge 2 ]
 	do
@@ -99,13 +99,21 @@ do
 done
 
 # the main card: in DHCP mode the first with a lease, else the first there
-main=
-if [ -f $D/dhcpc.mode ]
+main= asked=
+rm -f $D/dhcp.none
+W=`cat $D/dhcpc.wait 2>/dev/null`; [ -n "$W" ] || W=12
+# with one card there is nothing to choose, and S68dhcpc asks for its lease
+set -- $cards
+if [ -f $D/dhcpc.mode -a $# -gt 1 ]
 then
 	for c in $cards
 	do
 		[ -n "`lease $c`" ] && { main=$c; break; }
+		asked="$asked $c"
 	done
+	# nobody answered: S68dhcpc need not wait again (the WiFi of a
+	# SidecarTridge may only be slow: that it does ask again)
+	[ -z "$main" -a "$1" != md ] && : > $D/dhcp.none
 fi
 if [ -z "$main" ]
 then
@@ -129,7 +137,8 @@ else
 	for c in $cards
 	do
 		[ $c = $main ] && continue
-		l=`lease $c`
+		# the cards before the main one have just not answered
+		case " $asked " in *" $c "*) l= ;; *) l=`lease $c` ;; esac
 		if [ -n "$l" ]
 		then
 			set -- $l

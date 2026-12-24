@@ -24,8 +24,9 @@ Install (as root, on the TT, from this directory):
 This puts `dhcpc` in `/usr/local/bin`, the rc script in `/etc/init.d/dhcpc`
 with links `S68dhcpc` (asks, writes the files) and `S71dhcpc` (runs
 `dhcp.sh` after `rc.inet`), and the device name in `/etc/inet/dhcpc.dev`.
-Without that file the boot is as before.  With no answer in 40 s the
-static address in `hosts.net` stays.
+Without that file the boot is as before.  With no answer in 12 s (40 s for
+the WiFi of an MD/Net cartridge) the static address in `hosts.net` stays;
+`/etc/inet/dhcpc.wait` may hold another number of seconds.
 
 The client sends the node name (option 12), so the router's DHCP table
 shows it.  Leases are not renewed: home routers hand the same address
