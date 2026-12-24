@@ -1,22 +1,27 @@
 {
-  "title": "TOS programs on Unix (tosrun)",
-  "version": 1,
+  "title": "TOS and GEM programs on Unix (tosrun)",
+  "version": 2,
   "changes": {
-    "1": "First version (patcher 1.6): text-mode TOS programs."
+    "1": "First version (patcher 1.6): text-mode TOS programs.",
+    "2": "GEM programs: their windows, menus and dialogs are X windows, with scalable fonts as SpeedoGDOS gives them. AtariWorks (not included) is the program it was made with."
   },
-  "description": "tosrun runs an Atari TOS program (.TOS, .TTP, .PRG) as an ordinary Unix process: tosrun PROGRAM.TTP arguments. The 68030 runs the program's own code; tosrun loads and relocates it and carries out its GEMDOS, BIOS and XBIOS calls with Unix ones: the console is the terminal, files are Unix files (C:\\DIR\\FILE.TXT is dir/FILE.TXT, an existing name found in any case), the arguments arrive whole (the ARGV convention). Programs built with mintlib (gcc) run, with stdio, floating point, time and directories. The first step towards running GEM programs from Unix, in the spirit of Apple's A/UX: programs that use GEM windows (AES/VDI), go to supervisor mode or touch the hardware stop with a message saying so. -m sets the memory beyond the program's size (default 1024 KB), -v -vv trace its calls. Installed in /opt/sp1/bin.",
+  "description": "tosrun runs an Atari TOS program as an ordinary Unix process: tosrun PROGRAM.TTP arguments. The 68030 runs the program's own code; tosrun loads it and carries out its GEMDOS, BIOS and XBIOS calls with Unix ones: the console is the terminal, files are Unix files (C:\\DIR\\FILE.TXT is /DIR/FILE.TXT, an existing name found in any case). Programs built with mintlib (gcc) run. With X11R6.3 (the x11 feature), GEM programs run too, in the spirit of Apple's A/UX: tosrun WORKS.PRG in an X session, each GEM window an X window of its own beside the Unix programs' windows, and the fonts a program with GDOS sees are X's (Bitstream Courier and Charter outlines are installed with it). Made and tested with AtariWorks 1.207, which is not included: bring your own copy; other GEM programs are untested, and printing is not there yet. Programs that touch the hardware stop with a message. -m sets the memory beyond the program's size in KB, -v and -vv trace its calls. Installed in /opt/sp1/bin.",
   "host": "host.py",
   "guest": "install.sh",
   "options": {
-    "tosrun": "~/dev/asv/sp1/tosrun/tosrun"
+    "tosrun": "~/dev/asv/sp1/tosrun",
+    "fonts": "~/dev/asv/sp1/xserver-r6/work/xc/fonts/scaled/Speedo"
   },
   "advanced": [
-    "tosrun"
+    "tosrun",
+    "fonts"
   ],
   "labels": {
-    "tosrun": "tosrun build"
+    "tosrun": "tosrun build",
+    "fonts": "Speedo fonts"
   },
   "bundle": {
-    "tosrun": "tosrun"
+    "tosrun": "tosrun",
+    "fonts": "tosrun/Speedo"
   }
 }

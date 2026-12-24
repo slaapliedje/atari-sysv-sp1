@@ -705,20 +705,12 @@ static long gem_trap(long d0, long d1)
 	return d0;
 }
 
-static void gem_init(const char *prog)
+static void gem_init(const char *prog)		/* as tos_path() gives it */
 {
-	char cwd[1024], *p;
+	char *p;
 	int i;
 
-	cwd[0] = 0;
-	if (prog[0] != '/' && getcwd(cwd, sizeof cwd - 1))
-		strcat(cwd, "/");
-	while (prog[0] == '.' && prog[1] == '/')
-		prog += 2;
-	sprintf(prog_path, "C:%.*s%.*s", 800, cwd, 250, prog);
-	for (p = prog_path; *p; p++)
-		if (*p == '/')
-			*p = '\\';
+	sprintf(prog_path, "%.1000s", prog);
 	p = strrchr(prog_path, '\\');
 	prog_name = strdup(p ? p + 1 : prog_path);
 	for (i = 0; prog_name[i]; i++)

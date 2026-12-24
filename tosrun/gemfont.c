@@ -64,6 +64,33 @@ static const unsigned char st_latin[128] = {	/* the ST's upper half in Latin-1 *
 };
 #define LATIN(c)	((c) & 0x80 ? st_latin[(c) & 0x7f] : (c) & 0xff)
 
+/* The outlines come with tosgem, not with the server: put them on its font
+ * path, which it forgets when its last client leaves. Only a server on this
+ * machine can read them. */
+#define OUTLINES	"/opt/sp1/lib/fonts/Speedo"
+static void outline_path(void)
+{
+	static int done;
+	char *d = DisplayString(dpy), **l, **m;
+	int n, i;
+
+	if (done++ || (d[0] != ':' && strncmp(d, "unix:", 5)) || access(OUTLINES "/fonts.dir", R_OK))
+		return;
+	if (!(l = XGetFontPath(dpy, &n)))
+		return;
+	for (i = 0; i < n && !strstr(l[i], "Speedo"); i++)
+		;
+	if (i == n && (m = (char **)malloc((n + 1) * sizeof *m))) {
+		for (i = 0; i < n; i++)
+			m[i] = l[i];
+		m[n] = OUTLINES;
+		XSetFontPath(dpy, m, n + 1);
+		XSync(dpy, False);
+		free(m);
+	}
+	XFreeFontPath(l);
+}
+
 static void ask_server(int f)
 {
 	char pat[160];
@@ -73,6 +100,7 @@ static void ask_server(int f)
 	if (have[f].asked)
 		return;
 	have[f].asked = 1;
+	outline_path();
 	sprintf(pat, "-%s-%s-%s-normal--*-*-*-*-*-*-iso8859-1", faces[f].fam, faces[f].wt, faces[f].sl);
 	l = XListFonts(dpy, pat, 100, &n);
 	for (i = 0; l && i < n; i++) {
@@ -97,16 +125,6 @@ static void ask_server(int f)
 		if (l)
 			XFreeFontNames(l);
 	}
-}
-
-/* the face with the effects asked for: slanted and bold are faces here */
-static int real_face(struct vws *v)
-{
-	int f = v->face - 1;
-
-	if (v->teff & 4) f |= 1;
-	if (v->teff & 1) f |= 2;
-	return f;
 }
 
 static XFontStruct *open_font(int f, int px)
@@ -153,7 +171,7 @@ static XFontStruct *vfont(struct vws *v)
 	int px = (v->pt * gdpi + 36) / 72;
 
 	if (!v->xf) {
-		v->xf = open_font(real_face(v), px < 4 ? 4 : px);
+		v->xf = open_font(v->face - 1, px < 4 ? 4 : px);
 		if (!v->xf)
 			v->face = 0;
 	}
@@ -178,6 +196,41 @@ static int swidth(XFontStruct *x, short *s, int n)
 	for (i = 0; i < n; i++)
 		w += cwidth(x, s[i]);
 	return w;
+}
+
+/* n characters from x on, in a style. Effects leave the widths alone, as GDOS's
+ * do: programs measure a letter once and use that for bold and italic too
+ * (AtariWorks does; a real bold font's wider letters were cut off). So bold is
+ * the letter thickened, and italic the italic face's letters, each at the
+ * upright one's place */
+static void styled(struct vws *v, int x, int y, short *s, char *b, int n)
+{
+	XFontStruct *f = vfont(v), *it = f;
+	XTextItem t[256];
+	int i, k, m = 1, over = 0;
+
+	if (v->teff & 4) {
+		k = (v->pt * gdpi + 36) / 72;
+		if (!(it = open_font((v->face - 1) | 1, k < 4 ? 4 : k)))
+			it = f;
+	}
+	if ((v->teff & 1) && v->mode != XOR)
+		m += 1 + f->ascent / 24;
+	for (i = 0; i < n && it != f; i++) {
+		int room = cwidth(f, s[i]), w = cwidth(it, s[i]), in = (room - w) / 2;
+
+		t[i].chars = b + i;
+		t[i].nchars = 1;
+		t[i].delta = over + in;
+		t[i].font = None;
+		over = room - w - in;
+	}
+	XSetFont(dpy, gc, it->fid);
+	for (k = 0; k < m; k++)
+		if (it != f)
+			XDrawText(dpy, D.s->pix, gc, x + k, y, t, n);
+		else
+			XDrawString(dpy, D.s->pix, gc, x + k, y, b, n);
 }
 
 /* text in an X font. off: an x,y for every character from the start, or 0;
@@ -216,20 +269,19 @@ static void ftext(struct vws *v, int x, int y, short *s, int n, short *off, int 
 	else if (v->mode == ERASE)
 		box(x, y - asc, w, h, fg), fg = 0;
 	ink(v->mode == XOR ? XOR : TRANS, fg);
-	XSetFont(dpy, gc, f->fid);
 	x -= D.s->x; y -= D.s->y;
 	if (off) {
 		for (i = 0; i < n; i++)
-			XDrawString(dpy, D.s->pix, gc, x + off[2 * i], y + off[2 * i + 1], b + i, 1);
+			styled(v, x + off[2 * i], y + off[2 * i + 1], s + i, b + i, 1);
 	} else if (!extra)
-		XDrawString(dpy, D.s->pix, gc, x, y, b, n);
+		styled(v, x, y, s, b, n);
 	else {
 		int px = x, a = 0, given = 0;
 
 		for (i = 0; i < n; i++)
 			if (i == n - 1 || !words || b[i] == ' ') {
 				k = i + 1 - a;
-				XDrawString(dpy, D.s->pix, gc, px, y, b + a, k);
+				styled(v, px, y, s + a, b + a, k);
 				px += swidth(f, s + a, k);
 				if (i < n - 1) {
 					g++;
@@ -295,9 +347,6 @@ static int font_call(struct vws *v, short *c, short *in, short *p, short *o, sho
 		po[0] = 0;
 		c[2] = 1;
 		return 1;
-	case 106:				/* vst_effects: may be another face */
-		v->xf = 0;
-		return 0;
 	}
 	if (!v->face)
 		return 0;

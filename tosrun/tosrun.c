@@ -4,7 +4,8 @@
  *
  *	tosrun [-m KB] [-v] PROGRAM [ARGUMENTS...]
  *
- * -m: memory for the program beyond its own size (default 1024 KB)
+ * -m: memory for the program beyond its own size (default 1024 KB,
+ *     2048 in tosgem)
  *
  * The TT's 68030 runs the program's code directly. tosrun loads and
  * relocates it into its own memory, builds the GEMDOS basepage, and
@@ -45,6 +46,12 @@
 #include <string.h>
 #include <time.h>
 #include <unistd.h>
+
+#ifdef GEM
+#define ROOM	2048		/* KB beyond the program's own size */
+#else
+#define ROOM	1024
+#endif
 
 extern char *optarg;
 extern int optind;
@@ -1000,10 +1007,68 @@ static void usage(void)
 	exit(2);
 }
 
+#ifdef GEM
+/* A path as TOS writes it, C:\\DIR\\FILE, whole whatever directory is current */
+static char *tos_path(const char *u)
+{
+	char cwd[1024], *r, *p;
+
+	cwd[0] = 0;
+	if (u[0] != '/' && getcwd(cwd, sizeof cwd - 1) && strcmp(cwd, "/"))
+		strcat(cwd, "/");
+	else if (u[0] != '/')
+		strcpy(cwd, "/");
+	while (u[0] == '.' && u[1] == '/')
+		u += 2;
+	if (!(r = malloc(strlen(cwd) + strlen(u) + 3)))
+		return (char *)u;
+	sprintf(r, "C:%s%s", cwd, u);
+	for (p = r; *p; p++)
+		if (*p == '/')
+			*p = '\\';
+	return r;
+}
+#else
+/* A GEM program is tosgem's: by its name, as on the desktop, or by a trap #2
+ * in its text. Returns only if this is no GEM program, or if tosgem or the
+ * X library it needs is not there. */
+#define TOSGEM	"/opt/sp1/bin/tosgem"
+static void try_gem(FILE *f, char **argv, const char *name)
+{
+	unsigned char hdr[28], b[8192];
+	const char *e = strrchr(name, '.');
+	long left, n, i;
+	char x[4];
+	int gem = 0;
+
+	x[0] = 0;
+	if (e && strlen(e) == 4)
+		for (i = 0; i < 4; i++)		/* the end's 0 too */
+			x[i] = tolower((unsigned char)e[i + 1]);
+	if (!strcmp(x, "prg") || !strcmp(x, "app") || !strcmp(x, "gtp"))
+		gem = 1;
+	else if (fread(hdr, 1, 28, f) == 28 && W(hdr) == 0x601a)
+		for (left = L(hdr + 2); !gem && left > 0; left -= n) {
+			if ((n = fread(b, 1, left < (long)sizeof b ? left : (long)sizeof b, f)) <= 0)
+				break;
+			for (i = 0; i + 1 < n; i += 2)
+				if (b[i] == 0x4e && b[i + 1] == 0x42) {
+					gem = 1;
+					break;
+				}
+		}
+	rewind(f);
+	if (gem && access(TOSGEM, X_OK) == 0 && access("/usr/x11r6/lib/libX11.so.6.1", R_OK) == 0) {
+		fcntl(fileno(f), F_SETFD, FD_CLOEXEC);
+		execv(TOSGEM, argv);
+	}
+}
+#endif
+
 int main(int argc, char **argv)
 {
 	unsigned char *tpa, *text;
-	long tlen, dlen, blen, kb = 1024;
+	long tlen, dlen, blen, kb = ROOM;
 	FILE *f;
 	struct sigaction sa;
 	stack_t ss;
@@ -1026,6 +1091,27 @@ int main(int argc, char **argv)
 		perror(argv[optind]);
 		return 1;
 	}
+#ifdef GEM
+	/* files among the arguments by their whole names, then to the program's
+	   own directory, where the desktop starts it and its files are */
+	for (i = optind + 1; i < argc; i++)
+		if (access(argv[i], F_OK) == 0)
+			argv[i] = tos_path(argv[i]);
+	{
+		char *full = tos_path(argv[optind]), *s = strrchr(argv[optind], '/');
+
+		if (s) {
+			char *dir = strdup(argv[optind]);
+
+			dir[s == argv[optind] ? 1 : s - argv[optind]] = 0;
+			chdir(dir);
+			free(dir);
+		}
+		argv[optind] = full;
+	}
+#else
+	try_gem(f, argv, argv[optind]);
+#endif
 	low_memory();			/* before load(): the way to the AES starts there */
 	if (!(bp = load(f, argv[optind], kb * 1024L)))
 		return 1;
@@ -1042,7 +1128,7 @@ int main(int argc, char **argv)
 		   what fits for programs that read only that */
 		static char env[16384];
 		char *e = env, *end = env + sizeof env - 2, *cmd = (char *)bp + 0x81;
-		int len = 0;
+		int len = 0, whole = 1;
 
 		e += sprintf(e, "PATH=C:\\bin,C:\\usr\\bin") + 1;
 		e += sprintf(e, "TERM=%s", getenv("TERM") ? getenv("TERM") : "vt52") + 1;
@@ -1055,8 +1141,10 @@ int main(int argc, char **argv)
 		}
 		for (i = optind + 1; i < argc; i++) {
 			int k = strlen(argv[i]);
-			if (len + k + 1 > 125)
+			if (len + k + 1 > 125) {
+				whole = 0;
 				break;
+			}
 			if (len)
 				cmd[len++] = ' ';
 			memcpy(cmd + len, argv[i], k);
@@ -1064,6 +1152,14 @@ int main(int argc, char **argv)
 		}
 		cmd[len] = 0;
 		bp[0x80] = argc - optind > 1 ? 127 : 0;
+#ifdef GEM
+		/* most GEM programs know nothing of ARGV and take the length as
+		   it stands: the true one, unless an argument would be broken */
+		for (i = optind + 1; i < argc && !strchr(argv[i], ' '); i++)
+			;
+		if (i == argc && argc - optind > 1 && len > 0 && whole)
+			bp[0x80] = len;
+#endif
 		*e = 0;
 		L(bp + 0x2c) = (long)env;
 	}

@@ -186,9 +186,15 @@ def main():
     # clock: ttntp, static like rsync (sp1/tools/ttntp/README.md)
     os.makedirs(os.path.join(B, "clock"))
     shutil.copy(os.path.join(SP1, "tools", "ttntp", "ttntp"), os.path.join(B, "clock", "ttntp"))
-    # tosrun: sp1/tosrun/build.sh's TOS program runner
-    os.makedirs(os.path.join(B, "tosrun"))
-    shutil.copy(os.path.join(SP1, "tosrun", "tosrun"), os.path.join(B, "tosrun", "tosrun"))
+    # tosrun: sp1/tosrun/build.sh gem's TOS and GEM program runners, and the
+    # Bitstream outlines of the X11R6.3 sources with their notice
+    tr = feature_module("tosrun")
+    os.makedirs(os.path.join(B, "tosrun", "Speedo"))
+    for f in tr.PROGS:
+        shutil.copy(os.path.join(SP1, "tosrun", f), os.path.join(B, "tosrun", f))
+    spd = os.path.join(SP1, "xserver-r6", "work", "xc", "fonts", "scaled", "Speedo")
+    for f in tr.font_files(spd):
+        shutil.copy(os.path.join(spd, f), os.path.join(B, "tosrun", "Speedo", f))
     # tmod: sp1/tmod/build.sh's static MOD player
     os.makedirs(os.path.join(B, "tmod"))
     shutil.copy(os.path.join(SP1, "tmod", "tmod"), os.path.join(B, "tmod", "tmod"))
