@@ -37,4 +37,8 @@ for f in /usr/dt/bin/dtterm /opt/amix/X11R6/bin/xterm; do
 	if grep /var/adm/utmp $f > /dev/null; then echo "cde: $f still writes /var/adm/utmp"; exit 1; fi
 done
 df /opt 2>/dev/null | tail -1
+# the package's cde-rpc script (the ToolTalk database and calendar servers,
+# both off by default) needs AMIX's own rc.subr, which is not here: it only
+# said "not started" at every boot, as if CDE were broken
+[ -f /usr/lib/amix/rc.subr ] || rm -f /etc/rc2.d/S78cde-rpc /etc/rc0.d/K38cde-rpc /etc/rc1.d/K38cde-rpc
 exit 0
