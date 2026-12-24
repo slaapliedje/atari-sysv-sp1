@@ -558,6 +558,11 @@ static void handle(XEvent *e)
 		return;
 	switch (e->type) {
 	case Expose:
+		/* a new window or dialog has the keyboard at once, as on the
+		   ST; OpenLook's window manager waits for a click */
+		if (s->fresh && (s->kind == GWIN || s->kind == DIALOG))
+			XSetInputFocus(dpy, s->win, RevertToPointerRoot, CurrentTime);
+		s->fresh = 0;
 		surf_show(s, e->xexpose.x, e->xexpose.y - s->top, e->xexpose.width, e->xexpose.height);
 		break;
 	case KeyPress:

@@ -35,6 +35,7 @@ enum { DIALOG, GWIN, MENU, POPUP };
 struct surf {
 	struct surf *next;
 	int	kind, mapped;
+	int	fresh;			/* mapped, not yet given the keyboard */
 	Window	win;
 	Pixmap	pix;
 	int	x, y, w, h;
@@ -301,7 +302,7 @@ static void flush1(struct surf *s)
 	if (!s->mapped) {
 		if (s->dx1 == 0)
 			return;			/* shown with its first contents */
-		s->mapped = 1;
+		s->mapped = s->fresh = 1;
 		XMapRaised(dpy, s->win);
 	} else if (s->dx1)
 		surf_show(s, s->dx0, s->dy0, s->dx1 - s->dx0, s->dy1 - s->dy0);

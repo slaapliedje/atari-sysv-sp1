@@ -12,5 +12,5 @@ cp $P/Speedo/* $F || exit 1
 # fonts.scale is already what mkfontdir would make of this directory
 cp $F/fonts.scale $F/fonts.dir || exit 1
 chmod 755 /opt/sp1/lib /opt/sp1/lib/fonts $F && chmod 644 $F/* || exit 1
-[ -f /usr/x11r6/lib/libX11.so.6.1 ] || echo "tosrun: no X11R6.3 here yet: text programs only until x11 is installed"
+[ -f /usr/x11r6/lib/libX11.so.6.1 ] || echo "tosrun: GEM programs need X11R6.3 (the x11 feature), which is not here yet"
 echo "tosrun and tosgem installed"
