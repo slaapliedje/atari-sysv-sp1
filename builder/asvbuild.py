@@ -3,7 +3,7 @@
 the features you pick (the sp1 patcher).
 
     asvbuild.py --list
-    asvbuild.py --base BASE.img --out NEW.img --features kernel-ttram[,...]
+    asvbuild.py --base BASE.img --out HD0.img --features kernel-ttram[,...]
                 [--set kernel-ttram.ttram_mb=128] [--work DIR]
     asvbuild.py --base BASE.img --card zuluscsi --out /media/SDCARD \
                 --wifi-ssid NAME --features ...
