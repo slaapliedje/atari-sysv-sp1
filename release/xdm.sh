@@ -17,23 +17,22 @@ rm -f /etc/sp1/going-down
 chmod o-w /usr/x11r6/lib/X11/xdm/xdm-init.out /usr/lib/X11/xdm/xdm-init.out 2>/dev/null
 ulimit -d 131072
 ulimit -v 131072
-# Xservers names the display by host (these X libraries have only TCP):
-# keep that the node's current name, which the patcher's net feature or
-# the owner may have changed from the stock "noname" (xdm otherwise
-# cannot open the display and restarts the server for ever)
-n=`uname -n`; xs=/usr/x11r6/lib/X11/xdm/Xservers
+# These X libraries have only TCP, so the display goes by a host name. It
+# is localhost: by the machine's own name every program lost the X server
+# at once when the network address changed. An Xservers from before
+# (NAME:0 local) is changed here; the owner's edits of the rest are kept.
 # (/sbin/sh has no "!": hence the empty then)
-if [ ! -f $xs ] || grep "^$n:0 local" $xs > /dev/null; then
+xs=/usr/x11r6/lib/X11/xdm/Xservers
+if [ ! -f $xs ] || grep "^localhost:0 local" $xs > /dev/null; then
 	:
 elif grep '^[^#]*:0 local' $xs > /dev/null; then
-	sed "s/^[^#: ]*:0 local/$n:0 local/" $xs > $xs.new && cp $xs.new $xs
+	sed "s/^[^#: ]*:0 local/localhost:0 local/" $xs > $xs.new && cp $xs.new $xs
 	rm -f $xs.new
 fi
 if [ "`cat /etc/sp1/atw800 2>/dev/null`" = yes -a -x /usr/x11r6/bin/xdm ]; then
 	exec /usr/x11r6/bin/xdm -nodaemon -config /usr/x11r6/lib/X11/xdm/xdm-config > /usr/x11r6/lib/X11/xdm/xdm-init.out 2>&1 < /dev/null
 fi
 # the Nova: the same set-up with Xnova in place of Xservers' Xatw line
-# (by host name, as there: these X libraries have only TCP)
 if [ "`cat /etc/sp1/nova 2>/dev/null`" = yes -a -x /usr/x11r6/bin/xdm -a -x /usr/x11r6/bin/Xnova ]; then
 	# the mode is Xservers' (the patcher's choice, or the owner's edit),
 	# where it is one Xnova has
@@ -43,7 +42,7 @@ if [ "`cat /etc/sp1/nova 2>/dev/null`" = yes -a -x /usr/x11r6/bin/xdm -a -x /usr
 	*)	m=1024x768 ;;
 	esac
 	exec /usr/x11r6/bin/xdm -nodaemon -config /usr/x11r6/lib/X11/xdm/xdm-config \
-		-server "`uname -n`:0 local /usr/x11r6/bin/Xnova :0 -mode $m" \
+		-server "localhost:0 local /usr/x11r6/bin/Xnova :0 -mode $m" \
 		> /usr/x11r6/lib/X11/xdm/xdm-init.out 2>&1 < /dev/null
 fi
 exec /usr/bin/X11/xdm -nodaemon > /usr/lib/X11/xdm/xdm-init.out 2>&1 < /dev/null

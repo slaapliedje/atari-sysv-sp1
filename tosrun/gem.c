@@ -13,6 +13,7 @@
 #include <X11/keysym.h>
 #include <sys/time.h>
 #include <sys/select.h>
+#include <sys/utsname.h>
 #include "gemdata.h"
 
 #define GW	8			/* the system font's cell */

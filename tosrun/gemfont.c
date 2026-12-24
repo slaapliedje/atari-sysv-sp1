@@ -64,6 +64,19 @@ static const unsigned char st_latin[128] = {	/* the ST's upper half in Latin-1 *
 };
 #define LATIN(c)	((c) & 0x80 ? st_latin[(c) & 0x7f] : (c) & 0xff)
 
+/* a display of this very machine, whose server can read our files: xdm
+ * names it localhost:0 (NAME:0 in images before 1.7) */
+static int own_display(const char *d)
+{
+	struct utsname u;
+	int n = strcspn(d, ":");
+
+	if (n == 0 || (n == 4 && !strncmp(d, "unix", 4)) || (n == 9 && !strncmp(d, "localhost", 9)) ||
+	    (n == 9 && !strncmp(d, "127.0.0.1", 9)))
+		return 1;
+	return uname(&u) >= 0 && (int)strlen(u.nodename) == n && !strncmp(d, u.nodename, n);
+}
+
 /* The outlines come with tosgem, not with the server: put them on its font
  * path, which it forgets when its last client leaves. Only a server on this
  * machine can read them. */
@@ -74,7 +87,7 @@ static void outline_path(void)
 	char *d = DisplayString(dpy), **l, **m;
 	int n, i;
 
-	if (done++ || (d[0] != ':' && strncmp(d, "unix:", 5)) || access(OUTLINES "/fonts.dir", R_OK))
+	if (done++ || !own_display(d) || access(OUTLINES "/fonts.dir", R_OK))
 		return;
 	if (!(l = XGetFontPath(dpy, &n)))
 		return;

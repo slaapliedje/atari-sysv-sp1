@@ -251,7 +251,7 @@ def warn_names(names, log):
         c = adapter_claim(n)
         if c and c[0] != "hard disk":
             log("NOTE: on a ZuluSCSI's or BlueSCSI's card the name %s means a %s, not a hard disk: "
-                "call it HD0 there (for example HD0.bin)" % (n, c[0]))
+                "call it HD%d.bin there" % (n, c[0], names.index(n)))
         elif c and c[1] is not None:
             if c[1] in seen:
                 log("NOTE: on a ZuluSCSI's or BlueSCSI's card %s and %s both claim SCSI ID %d: "

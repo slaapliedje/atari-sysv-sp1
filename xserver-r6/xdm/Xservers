@@ -1,9 +1,9 @@
 # The display must be named by host (TCP): these X libraries have no
-# local transport. "noname" is Atari System V's default node name; the
-# boot (/usr/local/lib/sp1/xdm) puts the node's own name (uname -n) here.
+# local transport. localhost, not the machine's name: the X session then
+# does not notice when the network address changes.
 # 1024x768 in 256 colours fits every card.  24-bit colour (add -depth 32)
 # needs the card's full 4 MB, jumpers A0 and A1 closed: on a card set up
 # for 2 MB the server stops ("needs more than the card's 2 MB") and xdm
 # with it.  Xatw -listmodes lists the modes; atwconf (as root) changes
 # -mode and -depth here and restarts X.
-noname:0 local /usr/x11r6/bin/Xatw :0 -mode 1024x768 -vt 1
+localhost:0 local /usr/x11r6/bin/Xatw :0 -mode 1024x768 -vt 1

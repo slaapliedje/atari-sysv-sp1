@@ -73,6 +73,24 @@ def scan(path):
     return sorted(out, key=lambda t: t[1])
 
 
+def child_env(**more):
+    """the environment for a program that is not the patcher: without the
+    frozen patcher's own library folder, which PyInstaller puts first in
+    LD_LIBRARY_PATH (Hatari got the patcher's X libraries with it, and hung
+    at System V's boot loader), and without its Qt and Python settings"""
+    env = dict(os.environ)
+    if getattr(sys, "frozen", False):
+        for k in ("LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH", "LIBPATH"):
+            env.pop(k, None)
+            if k + "_ORIG" in env:
+                env[k] = env.pop(k + "_ORIG")
+        for k in list(env):
+            if k.startswith(("_PYI_", "_MEI", "PYSIDE6_")) or k in ("QT_PLUGIN_PATH", "QML2_IMPORT_PATH"):
+                del env[k]
+    env.update(more)
+    return env
+
+
 class Root:
     """the root UFS: whole-file reads and same-size in-place writes"""
     def __init__(self, path, base):

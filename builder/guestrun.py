@@ -11,6 +11,8 @@ afterwards whatever happened.
 """
 import io, os, shutil, subprocess, sys, tarfile, time
 
+import asvlib
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 HOOK = os.path.join(HERE, "guest", "hook.sh")
 RUN = os.path.join(HERE, "guest", "run.sh")
@@ -80,7 +82,7 @@ class Hatari:
         self.work = work; self.log_ = log
         os.makedirs(os.path.join(work, "home"), exist_ok=True)
         self.out = open(os.path.join(work, "hatari.log"), "w")
-        env = dict(os.environ, HOME=os.path.join(work, "home"), SDL_AUDIODRIVER="dummy")
+        env = asvlib.child_env(HOME=os.path.join(work, "home"), SDL_AUDIODRIVER="dummy")
         cmd = [hatari, "--machine", "tt", "--tos", tos,
                "--cpuclock", "32", "--mmu", "on", "--addr24", "off", "--fpu", "68882",
                "--cpu-exact", "off", "--compatible", "off", "--data-cache", "off",

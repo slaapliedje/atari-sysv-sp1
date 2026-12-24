@@ -5,7 +5,7 @@
 #   (the TT's own screen only: Xsetup_0 starts them for no other)
 n=`uname -n`
 case "$DISPLAY" in
-:0|:0.*|$n:0|$n:0.*)
+:0|:0.*|localhost:0|localhost:0.*|$n:0|$n:0.*)
 	for f in /usr/x11r6/lib/X11/xdm/xfuji.pid /usr/x11r6/lib/X11/xdm/wmchooser.pid; do
 		test -f $f && kill `cat $f` 2>/dev/null
 		rm -f $f

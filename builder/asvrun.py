@@ -17,7 +17,7 @@ import argparse, os, re, shutil, socket, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import asvbuild, asvinspect             # noqa: E402
+import asvbuild, asvinspect, asvlib     # noqa: E402
 
 ROM_NAMES = ("tos306us.img", "tos306uk.img", "tos306de.img", "tos306fr.img", "tos306.img")
 
@@ -195,7 +195,7 @@ def main():
     # the user's other Hatari
     home = image + ".hatari"
     os.makedirs(home, exist_ok=True)
-    env = dict(os.environ, HOME=home)
+    env = asvlib.child_env(HOME=home)
     if sys.platform.startswith("linux") and "XAUTHORITY" not in env:
         x = os.path.join(os.path.expanduser("~"), ".Xauthority")
         if os.path.isfile(x):

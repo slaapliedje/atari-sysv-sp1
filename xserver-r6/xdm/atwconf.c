@@ -13,8 +13,8 @@
  *   atwconf -back              the mode before the last change, and
  *                              restart X
  *   atwconf -confirm           for Xsetup_0: after a change, keep the new
- *                              mode or go back - by itself after 20
- *                              seconds, for a monitor that shows nothing
+ *                              mode or go back - by itself after a
+ *                              minute, for a monitor that shows nothing
  *                              in the new mode
  *
  * The card's memory comes from the running Xatw (_ATW_FRAMEBUFFER on the
@@ -54,7 +54,8 @@ extern int select(int, fd_set *, fd_set *, fd_set *, struct timeval *);
 #define PENDING		XDMDIR "/atwconf.pending"
 #define XDMPID		XDMDIR "/xdm-pid"
 #define XDMERRORS	XDMDIR "/xdm-errors"
-#define CONFIRM_SECS	20
+/* long enough for a monitor to find the new mode and its owner to look */
+#define CONFIRM_SECS	60
 
 #define MAXMODE		16
 #define MAXFILE		8192
@@ -617,8 +618,8 @@ static void draw_dlg(void)
 	}
 	if (confirming)
 		para(C_TEXT, PAD, msg_y, DLG_W - 2 * PAD,
-		     "X restarts now: every program on this screen is closed, and you "
-		     "log in again. If the new mode shows nothing, wait 20 seconds.", 1);
+		     "X restarts: every program here is closed. In the new mode, click "
+		     "Keep: without that this mode comes back after a minute.", 1);
 	else if (message[0])
 		para(C_TEXT, PAD, msg_y, DLG_W - 2 * PAD, message, 1);
 	if (confirming) {

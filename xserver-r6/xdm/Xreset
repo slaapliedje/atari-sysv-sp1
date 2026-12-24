@@ -8,7 +8,7 @@ what=`sed -n 1p "$f" 2>/dev/null`
 rm -f "$f"
 n=`uname -n`
 case "$DISPLAY" in
-:0|:0.*|$n:0|$n:0.*)	;;
+:0|:0.*|localhost:0|localhost:0.*|$n:0|$n:0.*)	;;
 *)	exit 0 ;;
 esac
 case "$what" in
