@@ -661,17 +661,16 @@ static int in_rect(short *m)
 static int multi(int want, int clicks, int mask, int state, short *m1, short *m2, long ms, short *buf, short *out)
 {
 	long end = now_ms() + ms, t, left;
-	int got = 0;
+	int got = 0, b = btn;
 
 	for (;;) {
-		/* everything that is there already, then see */
-		while (XPending(dpy) && !mqn && !kqn) {
-			int b = btn;
-
+		/* everything that is there already, then see; but no further
+		 * than a change of the button: on a busy machine a click's
+		 * press and release are both waiting, and the program has to
+		 * see the first before the second is taken in */
+		while (btn == b && XPending(dpy) && !mqn && !kqn)
 			next_event(0);
-			if (btn != b)
-				break;
-		}
+		b = btn;
 		if ((want & MU_MESAG) && mqn) {
 			memcpy(buf, mq[0], 16);
 			memmove(mq[0], mq[1], --mqn * 16);
@@ -1961,7 +1960,9 @@ static void aes(unsigned char *pb)
 	case 78:			/* graf_mouse */
 		graf_mouse(in[0]);
 		break;
-	case 79:			/* graf_mkstate */
+	case 79: {			/* graf_mkstate */
+		int b = btn;
+
 		while (XPending(dpy)) {
 			XEvent e;
 
@@ -1969,10 +1970,13 @@ static void aes(unsigned char *pb)
 			if (e.type == KeyPress && kqn >= 60)
 				break;
 			next_event(0);
+			if (btn != b)
+				break;		/* seen before the next change */
 		}
 		surf_flush();
 		out[1] = mx; out[2] = my; out[3] = btn; out[4] = kst;
 		break;
+	}
 	case 80:			/* scrp_read */
 		strcpy((char *)ain[0], scrap);
 		break;
