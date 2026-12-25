@@ -62,6 +62,65 @@ mknod /dev/dp0 c 63 41 && chmod 644 /dev/dp0 || exit 1
 mknod /dev/en0 c 63 5 && chmod 644 /dev/en0 || exit 1
 mknod /dev/nu0 c 63 45 && chmod 600 /dev/nu0 || exit 1
 mknod /dev/md0 c 63 47 && chmod 600 /dev/md0 || exit 1
+# A card in the VME slot and the stock Riebl (Lance) driver.  The memory of
+# an ATW800/2 or a Nova answers at the Riebl's address, 0xFEC10000, and the
+# stock driver then hangs the boot, so the image ships the loader's probe
+# for it parked at 0x00D0FFF0, where a TT has nothing (past the most
+# ST-RAM, 10 MB, and below the ROM).  /etc/init.d/vmecard looks at every
+# boot: with a graphics card it stays parked, with none it goes back, so a
+# Riebl is found from the next boot on.  (Until patcher 1.8 this was part
+# of x11, and an image without X hung with such a card.)
+mkdir -p /etc/opt/sp1/boot
+cp vmeok /etc/opt/sp1/boot/vmeok && chmod 755 /etc/opt/sp1/boot/vmeok || exit 1
+cat > /etc/init.d/vmecard <<'EOT'
+#!/sbin/sh
+# rc2 runs every S script again at each change between run levels 2, 3
+# and 4 (init 3, init 4).  From /etc/rc2.d this one acts only at boot
+# (the state before, last in "who -r", is S or 1); by hand it always runs.
+case "$0" in */rc2.d/*) case "`/sbin/who -r`" in *S|*1|*"S "|*"1 ") ;; *) exit 0 ;; esac ;; esac
+# /etc/init.d/vmecard - is a graphics card in the VME slot? (asvbuild
+# drivers).  An ATW800/2 where the tlk module loads (its CPLD answers) or
+# its memory answers; a Nova or CrazyDots where its VGA register 3C3
+# answers (Mach32/Mach64 at FE900000, ET4000 at FEDC0000, CrazyDots at
+# FEBF0000).  Not while asvbuild is still building the image: that runs
+# in an emulator without the cards.
+case "$1" in
+start)
+	card=no
+	[ -f /etc/conf/mod.d/tlk -a -x /sbin/modadmin ] && { /sbin/modadmin -Q tlk || /sbin/modadmin -l tlk; } > /dev/null 2>&1 && card=yes
+	V=/etc/opt/sp1/boot/vmeok
+	if [ $card = no -a -x $V ]; then
+		for a in FE9003C3 FEDC03C3 FEBF03C3
+		do	$V $a 2> /dev/null && { card=yes; break; }
+		done
+	fi
+	echo $card > /etc/opt/sp1/vmecard
+	if [ $card = yes ]; then
+		[ -f /stand/edt_data.atw ] && { cmp -s /stand/edt_data.atw /stand/edt_data || cp /stand/edt_data.atw /stand/edt_data; }
+	elif [ -f /stand/edt_data.la ] && grep "asvbuild's hook" /etc/rc2.d/S75rpc > /dev/null 2>&1; then
+		:
+	elif [ -f /stand/edt_data.la ]; then
+		cmp -s /stand/edt_data.la /stand/edt_data || {
+			cp /stand/edt_data.la /stand/edt_data
+			echo "no graphics card in the VME slot: a Riebl Ethernet card is looked for from the next boot on" > /dev/console; }
+	fi
+	;;
+esac
+exit 0
+EOT
+chmod 744 /etc/init.d/vmecard
+rm -f /etc/rc2.d/S05vmecard; ln /etc/init.d/vmecard /etc/rc2.d/S05vmecard || exit 1
+# the two device tables it chooses from, and the parked one in place: the
+# first boot on a TT with such a card must not probe for a Riebl
+if grep 0xfec0fff0 /stand/edt_data > /dev/null; then
+	cp /stand/edt_data /stand/edt_data.la || exit 1
+	sed 's/0xfec0fff0/0x00d0fff0/; s/0xfec10000/0x00d10000/' /stand/edt_data.la > /stand/edt_data.atw
+	grep 0x00d0fff0 /stand/edt_data.atw > /dev/null || { echo "edt_data: the Riebl probe row was not moved"; exit 1; }
+	cp /stand/edt_data.atw /stand/edt_data || exit 1
+	grep '^LA' /stand/edt_data
+elif [ ! -f /stand/edt_data.la ]; then
+	echo "edt_data: no Riebl probe row at 0xfec0fff0, left alone"
+fi
 # the drivers' status tools, in /opt/sp1/bin (an older patcher: /usr/local/bin)
 B=/opt/sp1/bin
 rm -f /usr/local/bin/mdstat /usr/local/bin/idestat /usr/local/bin/acsistat

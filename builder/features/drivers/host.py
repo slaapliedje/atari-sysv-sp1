@@ -95,7 +95,8 @@ def build(kernel, work, pay, log):
     env = dict(os.environ)
     env.setdefault("ASV_CROSS", os.path.expanduser("~/opt/asv-cross"))
     env.setdefault("ASV_SYSROOT", os.path.join(env["ASV_CROSS"], "m68k-cbm-sysv4", "sysroot"))
-    for tool, d in (("mdstat", "driver-md"), ("idestat", "driver-ide"), ("acsistat", "driver-acsi")):
+    for tool, d in (("mdstat", "driver-md"), ("idestat", "driver-ide"), ("acsistat", "driver-acsi"),
+                    ("vmeok", os.path.join("tools", "vmeok"))):
         src = os.path.join(SP1, d)
         r = subprocess.run([os.path.join(SP1, "rsync", "asv-static-cc"), "-O", "-I" + src, "-o",
                             os.path.join(pay, tool), os.path.join(src, tool + ".c")],

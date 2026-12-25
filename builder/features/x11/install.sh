@@ -156,38 +156,11 @@ start)
 	[ $atw = no -a -x /usr/x11r6/bin/Xnova ] && /usr/x11r6/bin/Xnova -probe > /dev/null 2>&1 && nova=yes
 	echo $nova > /etc/opt/sp1/nova
 	[ $nova = yes ] && echo "Nova/Mach64: yes" > /dev/console
-	# The loader's Riebl (Lance) probe.  Either card's memory answers at
-	# the Riebl's address, 0xFEC10000, and the stock driver then hangs the
-	# boot, so the image ships the probe parked at 0x00D0FFF0, where a TT
-	# has nothing (past the most ST-RAM, 10 MB, and below the ROM).  With
-	# neither card it goes back, so a Riebl is found from the next boot
-	# on.  Not while asvbuild is still building the image: that runs in an
-	# emulator without the cards.
-	if [ $atw = yes -o $nova = yes ]; then
-		[ -f /stand/edt_data.atw ] && { cmp -s /stand/edt_data.atw /stand/edt_data || cp /stand/edt_data.atw /stand/edt_data; }
-	elif [ -f /stand/edt_data.la ] && grep "asvbuild's hook" /etc/rc2.d/S75rpc > /dev/null 2>&1; then
-		:
-	elif [ -f /stand/edt_data.la ]; then
-		cmp -s /stand/edt_data.la /stand/edt_data || {
-			cp /stand/edt_data.la /stand/edt_data
-			echo "no ATW800/2 or Nova: a Riebl Ethernet card is looked for from the next boot on" > /dev/console; }
-	fi
 	;;
 esac
 exit 0
 EOT
 chmod 744 /etc/init.d/atw
-# the two device tables /etc/init.d/atw chooses from, and the parked one in
-# place: the first boot on a TT with the card must not probe for a Riebl
-if grep 0xfec0fff0 /stand/edt_data > /dev/null; then
-	cp /stand/edt_data /stand/edt_data.la || exit 1
-	sed 's/0xfec0fff0/0x00d0fff0/; s/0xfec10000/0x00d10000/' /stand/edt_data.la > /stand/edt_data.atw
-	grep 0x00d0fff0 /stand/edt_data.atw > /dev/null || { echo "edt_data: the Riebl probe row was not moved"; exit 1; }
-	cp /stand/edt_data.atw /stand/edt_data || exit 1
-	grep '^LA' /stand/edt_data
-elif [ ! -f /stand/edt_data.la ]; then
-	echo "edt_data: no Riebl probe row at 0xfec0fff0, left alone"
-fi
 rm -f /etc/rc2.d/S06atw; ln /etc/init.d/atw /etc/rc2.d/S06atw || exit 1
 grep 'xd:\|cx:' /etc/inittab
 exit 0
