@@ -154,6 +154,7 @@ set_name() {
 	[ "$1" = "$node" ] && { echo "The host name is $node already."; return 0; }
 	awk '$1 !~ /^#/ && $2 == "'$node'" { $2 = "'$1'" } { print }' $H > $T.h && cp $T.h $H && chmod 644 $H || die "cannot write $H"
 	echo $1 > /etc/nodename
+	echo $1 > $D/nodename.last
 	for t in ticlts ticots ticotsord; do
 		[ -d /etc/net/$t ] && echo "$1	$1" > /etc/net/$t/hosts
 	done

@@ -39,6 +39,30 @@ umask 022
 D=/etc/inet
 T=/tmp/netcard.$$
 say() { echo "netcard: $*" > /dev/console; }
+# The node's name must have a line in hosts: without one "ifconfig IF
+# `uname -n`" fails, and X, xdm and every login wait on a name server for
+# the machine's own name.  A name changed with setuname or in
+# /etc/nodename takes over the line of the name before it (kept in
+# nodename.last); a name never seen answers on loopback, and the card
+# then has no address of its own unless DHCP gives one.
+noaddr=
+node=`uname -n`
+H=$D/hosts; [ -f $D/hosts.net ] && H=$D/hosts.net
+inhosts() { awk '$1 !~ /^#/ { for (i = 2; i <= NF; i++) if ($i == "'$1'") f = 1 } END { if (f) print "yes" }' $H 2>/dev/null; }
+if [ -n "$node" -a -f $H -a -z "`inhosts $node`" ]
+then
+	last=`cat $D/nodename.last 2>/dev/null`
+	if [ -n "$last" -a "$last" != "$node" -a -n "`inhosts $last`" ]
+	then
+		awk '$1 !~ /^#/ && $2 == "'$last'" { $2 = "'$node'" } { print }' $H > $T.h && cp $T.h $H
+		say "the host name changed from $last to $node: its line in $H follows"
+	else
+		echo "127.0.0.1	$node" >> $H
+		noaddr=1
+	fi
+	rm -f $T.h; chmod 644 $H
+fi
+[ -n "$node" ] && { echo $node > $D/nodename.last; chmod 644 $D/nodename.last; }
 [ -f $D/strcf.net -a -f $D/rc.inet.net ] || { say "no $D/strcf.net or rc.inet.net: left as it is"; exit 0; }
 devs=`prtconf 2>/dev/null | awk 'NF == 1 && $1 ~ /^[A-Z]+$/ { print $1 }'`
 have() { echo "$devs" | grep "^$1\$" > /dev/null; }
@@ -178,6 +202,13 @@ else
 	     { print }' $T.if $T.rc0 > $T.rc
 	[ -f $D/dhcpc.mode ] && echo /dev/$mif > $D/dhcpc.dev
 	say "$said"
+	# no address for the name, and no DHCP to give one: the card stays
+	# down rather than come up as 127.0.0.1
+	if [ -n "$noaddr" ] && [ ! -f $D/dhcpc.dev -o ! -f /etc/rc2.d/S68dhcpc ]
+	then
+		sed "s|^/usr/sbin/ifconfig $mif |#&|; s|^/usr/sbin/route add default|#&|" $T.rc > $T.rc0 && cp $T.rc0 $T.rc
+		say "$H has no address for this machine's name, $node: the card is left down (netsetup sets one)"
+	fi
 fi
 # never put an empty or cut-short file in place of a working one
 if grep '^[ 	]*loopback ip' $T.strcf > /dev/null && grep '^exit ' $T.rc > /dev/null

@@ -5,6 +5,13 @@ OPENWINHOME=/usr/openwin; export OPENWINHOME
 # XView's Help key: its built-in default is /usr/lib/help, the system's
 HELPPATH=$OPENWINHOME/lib/help; export HELPPATH
 PATH=/usr/openwin/bin:/usr/x11r6/bin:$PATH:/usr/bin/X11:/usr/local/bin:/usr/local/lib/transputer/bin; export PATH
+# the rest of a login's PATH (/sbin, /usr/sbin, /usr/ccs/bin, /usr/ucb):
+# login takes it from /etc/globals.d/PATH through /etc/profile, which an
+# X session never reads, so the first xterm lacked the system's commands
+if test -r /etc/globals.d/PATH; then
+	read gp < /etc/globals.d/PATH
+	PATH=$PATH:`echo "$gp" | sed 's/^\.://; s/:\.:/:/g; s/:\.$//'`; export PATH
+fi
 # sp1's additions (the patcher's layout: /opt/sp1/bin on the PATH)
 test -r /etc/opt/sp1/profile && . /etc/opt/sp1/profile
 # an empty shell field in /etc/passwd (root's, on ASV) means /bin/sh, but

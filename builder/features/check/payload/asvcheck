@@ -175,6 +175,22 @@ system() {
 		ok "room on every disk"
 	fi
 	rm -f /tmp/asvck.$$
+	# System Maintenance Mode (Delete at the start) has only the root
+	# filesystem: /opt, /home and /var are not mounted there, and
+	# /usr/local is a link into /home on some images
+	rs=`awk -F: '$1 == "root" { print $7 }' /etc/passwd`
+	case "$rs" in
+	""|/sbin/*|/usr/bin/*|/bin/*|/usr/sbin/*) ok "root's shell (${rs:-/sbin/sh}) is there in System Maintenance Mode" ;;
+	*)	prob "root's shell is $rs: System Maintenance Mode says \"No shell\", as only the root filesystem is mounted there."
+		info "croot and kroot are for another shell; root's own is best left empty in /etc/passwd." ;;
+	esac
+	n=`uname -n`
+	inh=`awk '$1 !~ /^#/ { for (i = 2; i <= NF; i++) if ($i == "'$n'") f = 1 } END { if (f) print "yes" }' /etc/inet/hosts 2>/dev/null`
+	if [ -n "$inh" ]; then
+		ok "the host name $n is in /etc/inet/hosts"
+	else
+		prob "the host name $n is not in /etc/inet/hosts: logins and X wait on it. netsetup name $n sets it everywhere."
+	fi
 	file $S/build $S/features
 	det df -k; det mount; det modadmin -s; det prtconf; det ps -ef; det ls -l /etc/rc2.d
 	N=60 file /var/adm/messages

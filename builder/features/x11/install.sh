@@ -73,6 +73,32 @@ cp $P/atwkbd.sh /opt/sp1/bin/atwkbd && chmod 755 /opt/sp1/bin/atwkbd || exit 1
 cp $P/Xsession $X/lib/X11/xdm/Xsession && chmod 775 $X/lib/X11/xdm/Xsession || exit 1
 cp $P/wmchooser $X/lib/X11/xdm/wmchooser && chmod 755 $X/lib/X11/xdm/wmchooser || exit 1
 [ -d /etc/X11 ] || mkdir /etc/X11
+# the panel's buttons for everyone, and the model for a ~/.ttpanelrc
+if [ ! -f /etc/X11/ttpanelrc ]; then
+	cat > /etc/X11/ttpanelrc <<'EOT'
+# /etc/X11/ttpanelrc - the front panel's buttons, for every user who has
+# no ~/.ttpanelrc.  For buttons of your own: cp /etc/X11/ttpanelrc
+# ~/.ttpanelrc and change that (or use the panel's right-button menu:
+# Add, Edit, Remove, which write ~/.ttpanelrc for you), then Reload in
+# that menu.
+#
+#   Label : icon : command
+#
+# icon: term files edit calc book load game joystick clock mail paint
+# tool screen.  A button whose program is not installed is not shown.
+# "drawer NAME" makes a drawer; lines starting with ">" after it are its
+# buttons, and packages add theirs in /etc/X11/ttpanel.d.
+Terminal : term  : xterm
+Files    : files : wish
+Editor   : edit  : textedit
+Calc     : calc  : xcalc
+Manuals  : book  : xman
+Load     : load  : xload
+Screen   : screen : atwconf
+Games    : joystick : drawer games
+EOT
+	chmod 644 /etc/X11/ttpanelrc
+fi
 # packages put their panel drawer entries here (ttpanel reads it)
 [ -d /etc/X11/ttpanel.d ] || mkdir /etc/X11/ttpanel.d
 chmod 755 /etc/X11/ttpanel.d
