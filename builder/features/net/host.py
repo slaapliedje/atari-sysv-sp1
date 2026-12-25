@@ -40,7 +40,7 @@ def run(img, work, log, hostname="asv", mode="dhcp", ip="", netmask="255.255.255
     for f in ("dhcpc.init", "install.sh"):
         shutil.copy(os.path.join(DHCPC, f), os.path.join(pay, "dhcpc"))
     log("dhcpc %s static (%d bytes)%s" % ("from the bundle," if dhcpc else "built", os.path.getsize(out),
-        "; the lease configures en0 at every boot" if mode == "dhcp" else "; off, netsetup dhcp turns it on"))
+        "; the lease configures the card at every boot" if mode == "dhcp" else "; off, netsetup dhcp turns it on"))
     log("net: %s, %s%s" % (hostname, mode, "" if mode == "dhcp" else " %s/%s, gateway %s, name server %s"
                            % (ip, netmask, gateway or "none", dns or "none")))
 

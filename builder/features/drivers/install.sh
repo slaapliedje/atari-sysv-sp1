@@ -54,11 +54,12 @@ rm -f /etc/rc2.d/S99ktt; ln /etc/init.d/ktt /etc/rc2.d/S99ktt || exit 1
 echo "KTT=`cat kernel_ttram`" > /etc/opt/sp1/ktt && chmod 644 /etc/opt/sp1/ktt || exit 1
 rm -f /etc/default/ktt
 cat /etc/opt/sp1/ktt
-# the device nodes: en0 is dp's (c 63 41) until the net feature's netcard
-# finds a Riebl at boot (the stock la driver, c 63 5); nu0 the NetUSBee's,
-# md0 a SidecarTridge's WiFi (MD/Net)
-rm -f /dev/en0 /dev/nu0 /dev/md0
-mknod /dev/en0 c 63 41 && chmod 644 /dev/en0 || exit 1
+# the device nodes: dp0 the DaynaPORT's (c 63 41; it was en0 until patcher
+# 1.8, which a Riebl could then not have), en0 the Riebl's (the stock la
+# driver, c 63 5), nu0 the NetUSBee's, md0 a SidecarTridge's WiFi (MD/Net)
+rm -f /dev/en0 /dev/dp0 /dev/nu0 /dev/md0
+mknod /dev/dp0 c 63 41 && chmod 644 /dev/dp0 || exit 1
+mknod /dev/en0 c 63 5 && chmod 644 /dev/en0 || exit 1
 mknod /dev/nu0 c 63 45 && chmod 600 /dev/nu0 || exit 1
 mknod /dev/md0 c 63 47 && chmod 600 /dev/md0 || exit 1
 # the drivers' status tools, in /opt/sp1/bin (an older patcher: /usr/local/bin)
@@ -105,7 +106,7 @@ cp nuup.sh strcf.nu $N/ || exit 1
 chmod 755 $N/nuup.sh && chmod 644 $N/strcf.nu
 rm -rf /usr/local/lib/netusbee
 ls -l /etc/conf/mod.d; cat /etc/conf/mod_register /etc/conf/mod_load
-ls -l /dev/en0 /dev/nu0 /dev/md0 /dev/link0 /dev/link1 /dev/audio /dev/midi /dev/midit /dev/ub0
+ls -l /dev/en0 /dev/dp0 /dev/nu0 /dev/md0 /dev/link0 /dev/link1 /dev/audio /dev/midi /dev/midit /dev/ub0
 ls -l /dev/dsk/ide0sf /dev/rdsk/ide1s0 /boot/IDE /dev/dsk/acsi0sf /dev/rdsk/acsi7s0 /boot/ACSI
 grep INCLUDE /stand/system
 # the new kernel boots next (the modules' features need it running)

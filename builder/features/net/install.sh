@@ -1,4 +1,4 @@
-# net: the network configuration of a 1.1-06 (or UE12) system for en0.
+# net: the network configuration of a 1.1-06 (or UE12) system.
 # Options come in $FEAT/payload/options (NAME=VALUE lines).
 . $FEAT/payload/options
 echo "hostname=$hostname mode=$mode ip=$ip netmask=$netmask gateway=$gateway dns=$dns root_login=$root_login"
@@ -70,7 +70,7 @@ chmod 644 /etc/inet/strcf.net /etc/inet/rc.inet.net /etc/inet/netcard.conf
 touch $STATE/reboot
 echo "--- $H"; cat $H; echo "--- nodename: `cat /etc/nodename`"
 # (the 1992 grep has no \| alternation: egrep)
-egrep 'ifconfig en0|route add' /etc/inet/rc.inet
-[ "$mode" = static -a -n "$gateway" ] && { tail -3 /etc/inet/rc.inet | grep 'route add default' > /dev/null || { echo "rc.inet: the default route is not before the exit"; exit 1; }; }
-grep 'ifconfig en0 .*netmask' /etc/inet/rc.inet > /dev/null || { echo "rc.inet: the ifconfig line was not rewritten"; exit 1; }
+egrep 'ifconfig en0|route add' /etc/inet/rc.inet.net
+[ "$mode" = static -a -n "$gateway" ] && { tail -3 /etc/inet/rc.inet.net | grep 'route add default' > /dev/null || { echo "rc.inet: the default route is not before the exit"; exit 1; }; }
+grep 'ifconfig en0 .*netmask' /etc/inet/rc.inet.net > /dev/null || { echo "rc.inet: the ifconfig line was not rewritten"; exit 1; }
 exit 0

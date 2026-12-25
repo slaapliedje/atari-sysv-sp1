@@ -1098,7 +1098,7 @@ dpstart()
 /*
  * dp as a loadable module (sp1 dlm/): a STREAMS driver on external major
  * 41, registered at boot with `modadmin -r sdev dp 41`; the first open of
- * /dev/en0 (the clone device, minor 41) loads it.  The load fails (ENXIO)
+ * /dev/dp0 (the clone device, minor 41) loads it.  The load fails (ENXIO)
  * when no DaynaPORT answers on the SCSI bus, so whether one is there is
  * whether the module loads.  Built by driver-dp/mkmod.sh; the static
  * driver (master.d-dp, install.sh) is the same file without DP_MODULE.

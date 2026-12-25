@@ -98,7 +98,7 @@ net() {
 	fi
 	N=40 file $D/netcard $D/netcard.conf $D/dhcpc.dev $D/dhcpc.wait $D/dhcp.sh $D/hosts $D/hosts.net /etc/resolv.conf $D/strcf
 	det ifconfig -a; det netstat -rn; det netstat -i; det netstat -an
-	[ -c /dev/en0 ] && det ls -l /dev/en0
+	det ls -l /dev/en0 /dev/dp0 /dev/nu0 /dev/md0
 }
 
 clock() {

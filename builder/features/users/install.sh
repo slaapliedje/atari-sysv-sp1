@@ -38,5 +38,57 @@ if [ -f $FEAT/payload/root.key ]; then
 	echo "users: root: ssh key installed"
 fi
 chmod 400 $S; chgrp sys $S 2>/dev/null
+# System Maintenance Mode (Delete at the start) has only the root
+# filesystem.  A root whose shell is elsewhere (bash in /opt or
+# /usr/local) got "No shell" there and no way in: maint gives root the
+# stock /sbin/sh for that session and puts the shell back after it.
+[ -d /etc/opt/sp1/boot ] || mkdir -p /etc/opt/sp1/boot || exit 1
+cat > /etc/opt/sp1/boot/maint <<'EOT'
+#!/sbin/sh
+# maint - System Maintenance Mode with a shell that is there (sp1 builder,
+# users feature).  /etc/sysinit runs it in place of /etc/sulogin, and
+# "maint restore" at every start in case the last session ended in a reset.
+PATH=/sbin:/usr/sbin:/usr/bin; export PATH
+K=/etc/opt/sp1/rootshell.maint
+restore() {
+	[ -f $K ] || return 0
+	rs=`cat $K`
+	cur=`sed -n 's/^root:.*:\([^:]*\)$/\1/p' /etc/passwd`
+	if [ -n "$rs" -a -z "$cur" ]; then
+		sed "s#^\(root:.*:\)\$#\1$rs#" /etc/passwd > /etc/passwd.maint && cp /etc/passwd.maint /etc/passwd
+		rm -f /etc/passwd.maint
+	fi
+	rm -f $K
+}
+case "$1" in restore) restore; exit 0 ;; esac
+restore
+rs=`sed -n 's/^root:.*:\([^:]*\)$/\1/p' /etc/passwd`
+if [ -n "$rs" -a ! -x "$rs" ]; then
+	echo "root's shell, $rs, is not on the root filesystem, the only one"
+	echo "mounted here: /sbin/sh for System Maintenance Mode."
+	echo "$rs" > $K
+	sed "s#^\(root:.*:\)[^:]*\$#\1#" /etc/passwd > /etc/passwd.maint && cp /etc/passwd.maint /etc/passwd
+	rm -f /etc/passwd.maint
+	/etc/sulogin; rc=$?
+	restore
+	exit $rc
+fi
+exec /etc/sulogin
+EOT
+chmod 755 /etc/opt/sp1/boot/maint
+if grep '&& /etc/sulogin </dev/console' /etc/sysinit > /dev/null && grep '^OLDRUNLEVEL=' /etc/sysinit > /dev/null; then
+	[ -f /etc/sysinit.pre-sp1 ] || cp /etc/sysinit /etc/sysinit.pre-sp1
+	sed -e 's#&& /etc/sulogin </dev/console#\&\& /etc/opt/sp1/boot/maint </dev/console#' \
+	    -e '/^OLDRUNLEVEL=/i\
+[ -f /etc/opt/sp1/rootshell.maint ] \&\& /etc/opt/sp1/boot/maint restore' /etc/sysinit > /tmp/sysinit.new
+	grep '/etc/opt/sp1/boot/maint </dev/console' /tmp/sysinit.new > /dev/null &&
+		cp /tmp/sysinit.new /etc/sysinit || { echo "users: /etc/sysinit not changed as expected"; exit 1; }
+	rm -f /tmp/sysinit.new
+	grep maint /etc/sysinit
+elif grep '/etc/opt/sp1/boot/maint' /etc/sysinit > /dev/null; then
+	echo "users: /etc/sysinit has maint already"
+else
+	echo "users: /etc/sysinit is not the stock one: System Maintenance Mode left as it is"
+fi
 rm -f /tmp/shadow.new
 echo "users: done"

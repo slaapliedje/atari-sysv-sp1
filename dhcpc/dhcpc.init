@@ -10,7 +10,7 @@ case "$0" in */rc2.d/*) case "`/sbin/who -r`" in *S|*1|*"S "|*"1 ") ;; *) exit 0
 #             from it), /etc/inet/dhcp.sh and /etc/resolv.conf;
 #   S71dhcpc  after S69inet: runs /etc/inet/dhcp.sh (netmask, broadcast,
 #             default route).
-# /etc/inet/dhcpc.dev names the device (/dev/en0 the DaynaPORT, /dev/nu0
+# /etc/inet/dhcpc.dev names the device (/dev/dp0 the DaynaPORT, /dev/en0 a Riebl, /dev/nu0
 # the NetUSBee, /dev/md0 a SidecarTridge with MD/Net, whose own lease is
 # read from the cartridge); without it nothing happens and the fixed address
 # stays (netsetup turns DHCP on and off).
@@ -29,7 +29,7 @@ nolease() {
 	H=/etc/inet/hosts; [ -f /etc/inet/hosts.net ] && H=/etc/inet/hosts.net
 	awk '$1 ~ /^#/ || ($2 != "'$n'" && $2 != "gateway")' $H > /tmp/dhcpc.h &&
 	    echo "127.0.0.1	$n" >> /tmp/dhcpc.h && cp /tmp/dhcpc.h $H
-	sed 's|^/usr/sbin/ifconfig en0 |#&|; s|^/usr/sbin/ifconfig nu0 |#&|; s|^/usr/sbin/ifconfig md0 |#&|; s|^/usr/sbin/route add default|#&|' /etc/inet/rc.inet > /tmp/dhcpc.rc &&
+	sed 's|^/usr/sbin/ifconfig en0 |#&|; s|^/usr/sbin/ifconfig dp0 |#&|; s|^/usr/sbin/ifconfig nu0 |#&|; s|^/usr/sbin/ifconfig md0 |#&|; s|^/usr/sbin/route add default|#&|' /etc/inet/rc.inet > /tmp/dhcpc.rc &&
 	    grep '^exit ' /tmp/dhcpc.rc > /dev/null && cp /tmp/dhcpc.rc /etc/inet/rc.inet
 	rm -f /tmp/dhcpc.h /tmp/dhcpc.rc
 	echo "dhcpc: $1: the network card is left without an address." > /dev/console
