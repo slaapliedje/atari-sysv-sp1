@@ -148,3 +148,49 @@ def zic_source(name, offset, y0=None):
         abbrs.add(abbr)
     lines += ["", "Zone\t%s\t%s\t%s\t%%s" % (name, hm(std[0]), rule)]
     return "\n".join(lines) + "\n", std[0], sorted(abbrs | {std[1]})
+
+
+def us_offset(std, names):
+    """one of the four US zones by today's rule (second Sunday in March to the
+    first in November, at 2:00), for a computer without a zone database"""
+    def sunday(y, m, n):
+        d = datetime.date(y, m, 1)
+        return calendar.timegm((y, m, 1 + (6 - d.weekday()) % 7 + 7 * (n - 1), 2, 0, 0))
+
+    def f(t):
+        y = time.gmtime(t + std).tm_year
+        dst = sunday(y, 3, 2) - std <= t < sunday(y, 11, 1) - std - 3600
+        return (std + 3600, names[1]) if dst else (std, names[0])
+    return f
+
+
+US = {"US/Eastern": us_offset(-18000, ("EST", "EDT")), "US/Central": us_offset(-21600, ("CST", "CDT")),
+      "US/Mountain": us_offset(-25200, ("MST", "MDT")), "US/Pacific": us_offset(-28800, ("PST", "PDT"))}
+
+
+def tz_years(offset, y0=None):
+    """[(year, TZ value)] from last year to 2037, the rule written out in TZ
+    itself: MST7:00:00MDT6:00:00;67/2:00:00,305/2:00:00 (System V's own form,
+    days counted from 1).  With TZ=:Zone/Name ASV's libc reads the zone file again for
+    every date it converts, which makes ls -l six times slower.  The offsets
+    have seconds because init, which cuts the value at the ";", doubles the
+    character before it: 6:00:000 still reads as six hours.  None if a year
+    has changes this form can't say."""
+    y0 = y0 or time.gmtime().tm_year - 1
+    ch = transitions(offset, y0, END_YEAR)
+    out = []
+    for y in range(y0, END_YEAR + 1):
+        mine = [c for c in ch if time.gmtime(c[0] + c[1]).tm_year == y]
+        if not mine:
+            o = offset(calendar.timegm((y, 7, 1, 0, 0, 0)))
+            out.append((y, "%s%s:00" % (o[1], hm(-o[0]))))
+            continue
+        if len(mine) != 2 or mine[0][1] != mine[1][2] or mine[0][2] != mine[1][1]:
+            return None
+        start, end = sorted(mine, key=lambda c: c[1])      # daylight time starts from the smaller offset
+
+        def at(c):
+            w = time.gmtime(c[0] + c[1])                   # wall clock before the change
+            return "%d/%d:%02d:%02d" % (w.tm_yday, w.tm_hour, w.tm_min, w.tm_sec)
+        out.append((y, "%s%s:00%s%s:00;%s,%s" % (end[3], hm(-start[1]), start[3], hm(-start[2]), at(start), at(end))))
+    return out

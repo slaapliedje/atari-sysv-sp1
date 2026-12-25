@@ -12,6 +12,8 @@
 # have up to 128 MB (/sbin/sh's ulimit sets both limits; it ignores -H).
 # init's umask is 0, and the log below is made before xdm sets its own
 umask 022
+# init passes on only the zone's names and offsets: the file has the rule
+[ -f /etc/TIMEZONE ] && . /etc/TIMEZONE; export TZ
 # Xreset's mark for the X server: keep the "shutting down" picture
 rm -f /etc/sp1/going-down
 chmod o-w /usr/x11r6/lib/X11/xdm/xdm-init.out /usr/lib/X11/xdm/xdm-init.out 2>/dev/null

@@ -13,6 +13,29 @@ SERVER="$SERVER"
 CHIP=$CHIP
 EOT
 chmod 644 $C
+# tzyear: this year's rule from the table into /etc/TIMEZONE. The rule names
+# days of the year, so it changes every year; TZ=:Zone/Name would not, but
+# libc then reads the zone file for every date, and ls -l takes six times as
+# long. init drops the rule and passes on only the names and offsets, so what
+# it starts itself (boot/xdm) has to read the file.
+cat > $B/tzyear <<'EOT'
+#!/sbin/sh
+PATH=/usr/bin:/sbin:/usr/sbin
+Y=/etc/opt/sp1/tzyears
+[ -f $Y ] || exit 0
+r=`awk '$1 == y { print $2 }' y=\`date '+19%y' | sed 's/^19\([0-6]\)/20\1/'\` $Y`
+[ -n "$r" ] || exit 0
+N=/etc/TIMEZONE.new
+{
+	echo "# made from $Y by /opt/sp1/bin/tzyear, at boot and every hour"
+	echo "TZ='$r'"
+	echo "export TZ"
+} > $N || exit 1
+cmp -s $N /etc/TIMEZONE || cp $N /etc/TIMEZONE
+rm -f $N
+exit 0
+EOT
+chmod 755 $B/tzyear || exit 1
 cat > /etc/init.d/ttntp <<'EOT'
 #!/sbin/sh
 # rc2 runs every S script again at each change between run levels 2, 3
@@ -26,7 +49,8 @@ case "$0" in */rc2.d/*) case "`/sbin/who -r`" in *S|*1|*"S "|*"1 ") ;; *) exit 0
 # xdm starts; if it isn't up yet, every 15 seconds for ten minutes.
 SERVER=; CHIP=tos
 [ -f /etc/opt/sp1/clock ] && . /etc/opt/sp1/clock
-[ -f /etc/TIMEZONE ] && . /etc/TIMEZONE
+[ -x /opt/sp1/bin/tzyear ] && /opt/sp1/bin/tzyear
+[ -f /etc/TIMEZONE ] && . /etc/TIMEZONE; export TZ
 T=/opt/sp1/bin/ttntp
 Z=
 case "$CHIP" in tos) Z=-z ;; esac
@@ -61,32 +85,25 @@ ln /etc/init.d/ttntp /etc/rc2.d/S99ttntp || exit 1
 # reads the settings and the zone itself
 R=/var/spool/cron/crontabs/root
 grep -v 'ttntp' $R > /tmp/clock.cron
-echo '23 * * * * . /etc/opt/sp1/clock; . /etc/TIMEZONE; [ -n "$SERVER" ] && /opt/sp1/bin/ttntp -q `[ "$CHIP" = tos ] && echo -z` $SERVER > /dev/null 2>&1' >> /tmp/clock.cron
+echo '23 * * * * /opt/sp1/bin/tzyear; . /etc/opt/sp1/clock; . /etc/TIMEZONE; [ -n "$SERVER" ] && /opt/sp1/bin/ttntp -q `[ "$CHIP" = tos ] && echo -z` $SERVER > /dev/null 2>&1' >> /tmp/clock.cron
 cp /tmp/clock.cron $R && rm -f /tmp/clock.cron || exit 1
 grep ttntp $R
 # the time zone
-if [ -f $FEAT/payload/local.zic ]; then
-	# made by the patcher: this computer's zone (auto) or a named one
-	/usr/sbin/zic -d /usr/lib/locale/TZ $FEAT/payload/local.zic || { echo "clock: zic failed"; exit 1; }
-	sed "s|^TZ=.*|TZ=:$ZONE|" /etc/TIMEZONE > /tmp/clock.tz && cp /tmp/clock.tz /etc/TIMEZONE || exit 1
-	rm -f /tmp/clock.tz
+rm -f /etc/opt/sp1/tzyears
+if [ -f $FEAT/payload/tzyears ]; then
+	cp $FEAT/payload/tzyears /etc/opt/sp1/tzyears && chmod 644 /etc/opt/sp1/tzyears && $B/tzyear || exit 1
+	chmod 644 /etc/TIMEZONE
 	ZONE=keep
+elif [ -f $FEAT/payload/local.zic ]; then
+	/usr/sbin/zic -d /usr/lib/locale/TZ $FEAT/payload/local.zic || { echo "clock: zic failed"; exit 1; }
+	ZONE=":$ZONE"
 fi
 case "$ZONE" in
 keep|'') ;;
-US/*)
-	L=/usr/lib/locale/TZ
-	[ -f $L/US/Eastern.pre-2007 ] || for z in Eastern Central Mountain Pacific
-	do	[ -f $L/US/$z ] && cp $L/US/$z $L/US/$z.pre-2007
-	done
-	/usr/sbin/zic -d $L $FEAT/payload/usa.zic || { echo "clock: zic failed"; exit 1; }
-	sed "s|^TZ=.*|TZ=:$ZONE|" /etc/TIMEZONE > /tmp/clock.tz && cp /tmp/clock.tz /etc/TIMEZONE || exit 1
-	rm -f /tmp/clock.tz ;;
-*)
-	sed "s|^TZ=.*|TZ=$ZONE|" /etc/TIMEZONE > /tmp/clock.tz && cp /tmp/clock.tz /etc/TIMEZONE || exit 1
+*)	{ echo "TZ=$ZONE"; echo "export TZ"; } > /tmp/clock.tz && cp /tmp/clock.tz /etc/TIMEZONE || exit 1
 	rm -f /tmp/clock.tz ;;
 esac
-grep '^TZ=' /etc/TIMEZONE
+cat /etc/TIMEZONE
 . /etc/TIMEZONE; export TZ
 date
 [ -n "$SERVER" ] && $B/ttntp -n $SERVER
