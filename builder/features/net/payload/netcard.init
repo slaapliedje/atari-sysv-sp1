@@ -62,6 +62,19 @@ then
 	fi
 	rm -f $T.h; chmod 644 $H
 fi
+# the same for the loopback transports (/etc/net/ticlts, ticots,
+# ticotsord): their hosts files hold only the machine's own name, and with
+# another name there rpc.lockd and the other RPC services cannot register
+# ("unable to create (NLM_PROG, NLM_VERS) for netpath")
+if [ -n "$node" ]
+then
+	for t in ticlts ticots ticotsord
+	do
+		[ -d /etc/net/$t ] || continue
+		grep "^$node[ 	]" /etc/net/$t/hosts > /dev/null 2>&1 && continue
+		echo "$node	$node" > /etc/net/$t/hosts; chmod 644 /etc/net/$t/hosts
+	done
+fi
 [ -n "$node" ] && { echo $node > $D/nodename.last; chmod 644 $D/nodename.last; }
 [ -f $D/strcf.net -a -f $D/rc.inet.net ] || { say "no $D/strcf.net or rc.inet.net: left as it is"; exit 0; }
 devs=`prtconf 2>/dev/null | awk 'NF == 1 && $1 ~ /^[A-Z]+$/ { print $1 }'`
