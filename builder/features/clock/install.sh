@@ -28,7 +28,9 @@ r=`awk '$1 == y { print $2 }' y=\`date '+19%y' | sed 's/^19\([0-6]\)/20\1/'\` $Y
 N=/etc/TIMEZONE.new
 {
 	echo "# made from $Y by /opt/sp1/bin/tzyear, at boot and every hour"
-	echo "TZ='$r'"
+	# init hangs at boot on a quoted value with no ";" in it (a zone without
+	# daylight saving, such as MST7:00:00); unquoted it starts.
+	case "$r" in *\;*) echo "TZ='$r'" ;; *) echo "TZ=$r" ;; esac
 	echo "export TZ"
 } > $N || exit 1
 cmp -s $N /etc/TIMEZONE || cp $N /etc/TIMEZONE
