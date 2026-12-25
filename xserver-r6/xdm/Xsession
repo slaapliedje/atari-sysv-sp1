@@ -56,6 +56,13 @@ if test -z "$prog" -o ! -x "$prog"; then
 	done
 fi
 xsetroot -solid '#5f7f9f'
+# The user's own X settings.  xdm has loaded its Xresources into the
+# server, and with anything there no program reads ~/.Xdefaults by itself:
+# what OpenLook's Workspace Properties saved (the workspace and window
+# colours among it) was never used again.  Merged here, they are.
+for f in $HOME/.Xdefaults $HOME/.Xresources; do
+	test -r $f && xrdb -nocpp -merge $f
+done
 # OpenLook's icons along the top in the panel's session (olvwm's default
 # is the bottom, where the panel is: the panel would cover them)
 case "$wm:$prog" in
