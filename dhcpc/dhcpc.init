@@ -33,9 +33,11 @@ case "$1" in
 		[ -x $C ] || C=/usr/local/bin/dhcpc
 		# A wired card's server answers within a second or two, or not
 		# at all, and the start waits meanwhile; the WiFi of an MD/Net
-		# cartridge may still be coming up.  /etc/inet/dhcpc.wait may
+		# cartridge, or of the BlueSCSI or ZuluSCSI that a DaynaPORT
+		# usually is, may still be coming up.  /etc/inet/dhcpc.wait may
 		# hold another number of seconds.
 		case $DEV in */md0) T=40 ;; *) T=12 ;; esac
+		grep '^dp .* main' /etc/inet/netcard > /dev/null 2>&1 && T=40
 		W=`cat /etc/inet/dhcpc.wait 2>/dev/null`
 		[ -n "$W" ] && T=$W
 		if [ -f /etc/inet/dhcp.none ]; then

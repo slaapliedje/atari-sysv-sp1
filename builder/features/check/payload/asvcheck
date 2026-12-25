@@ -1,0 +1,199 @@
+#!/sbin/sh
+# asvcheck - why is there no network, why is the clock wrong, why is the
+# screen in another mode?  (ASV patcher, feature check.)  Looks, changes
+# nothing, says in plain words what it found, and leaves the details in
+# /tmp/asvcheck.txt.   asvcheck [net] [clock] [screen] [system]
+PATH=/usr/bin:/sbin:/usr/sbin:/etc:/opt/sp1/bin; export PATH
+umask 022
+R=/tmp/asvcheck.txt
+S=/etc/opt/sp1
+D=/etc/inet
+bad=0
+: > $R || { echo "asvcheck: cannot write $R"; exit 1; }
+say()  { echo "$*"; echo "$*" >> $R; }
+ok()   { say "  ok       $*"; }
+info() { say "           $*"; }
+prob() { bad=`expr $bad + 1`; say "  PROBLEM  $*"; }
+note() { say "  note     $*"; }
+# the output of a command, into the report only
+det()  { echo "--- $*" >> $R; "$@" >> $R 2>&1 < /dev/null; }
+file() { for f in $*; do [ -f $f ] && { echo "--- $f" >> $R; tail -${N:-40} $f >> $R; }; done; }
+uid=`id | sed 's/^uid=\([0-9]*\).*/\1/'`
+[ "$uid" = 0 ] || note "not root: some checks are left out (log in as root for all of them)"
+
+net() {
+	say ""; say "NETWORK"
+	mode=fixed; [ -f $D/dhcpc.mode ] && mode=dhcp
+	card=`sed -n 1p $D/netcard 2>/dev/null`
+	set -- $card none
+	c=$1 i=$2
+	case "$c" in
+	dp) n="DaynaPORT (BlueSCSI, ZuluSCSI)" ;; md) n="SidecarTridge WiFi" ;;
+	nu) n=NetUSBee ;; la) n="Riebl or PAMs card" ;; *) n=$c ;;
+	esac
+	case "$c" in
+	"")	prob "nothing recorded about a network card: was the patcher's Network set-up chosen?" ;;
+	none)
+		prob "no network card answers."
+		info "BlueSCSI/ZuluSCSI: the SD card needs a file NE4.img (any small file), and"
+		info "SCSI ID 4 must be free. Its log.txt shows what the adapter made of the files."
+		return ;;
+	static)	info "netcard.conf says static: the network files are left as they are" ;;
+	*)	ok "card: $n, interface $i" ;;
+	esac
+	node=`uname -n`
+	ip=
+	case "$i" in none|"") i=en0 ;; esac
+	ip=`ifconfig $i 2>/dev/null | sed -n 's/.*inet \([0-9.]*\).*/\1/p'`
+	up=`ifconfig $i 2>/dev/null | grep '[<,]UP[,>]'`
+	if [ -z "$ip" ]; then
+		prob "the interface $i has no address"
+	elif [ -z "$up" ]; then
+		prob "the interface $i ($ip) is down"
+	fi
+	if [ $mode = dhcp ]; then
+		if [ -s $D/dhcp.sh ]; then
+			ok "address $ip, from DHCP"
+		else
+			prob "no DHCP server answered at the last start; the address ${ip:-(none)} is only a leftover."
+			case "$c" in
+			dp)	info "The adapter's WiFi was not connected, or not yet:"
+				info "- WiFiSSID and WiFiPassword in bluescsi.ini (zuluscsi.ini) on the SD card:"
+				info "  the exact name, capitals too, and a 2.4 GHz network;"
+				info "- log.txt on the SD card says whether it connected;"
+				info "- if it is only slow: echo 60 > /etc/inet/dhcpc.wait  and restart." ;;
+			md)	info "The SidecarTridge has no address: check its WiFi set-up on its own screen." ;;
+			*)	info "Check the cable, and that the router gives out addresses (DHCP)." ;;
+			esac
+			info "Restart after a change: the address is asked for only at the start."
+		fi
+	else
+		ok "address ${ip:-none}, fixed (chosen in the patcher)"
+	fi
+	gw=`netstat -rn 2>/dev/null | awk '$1 == "default" { print $2; exit }'`
+	if [ -z "$gw" ]; then
+		prob "no default route: only machines on the same network can be reached"
+	elif ping $gw 5 > /dev/null 2>&1; then
+		ok "the router $gw answers"
+	else
+		prob "the router $gw does not answer"
+		[ $mode = fixed ] && info "With a fixed address: do $ip, the netmask and $gw belong to the adapter's own WiFi network?"
+	fi
+	dns=`awk '$1 == "nameserver" { print $2; exit }' /etc/resolv.conf 2>/dev/null`
+	if [ -z "$dns" ]; then
+		prob "no name server in /etc/resolv.conf: names such as pool.ntp.org are not found"
+	elif [ -x /opt/sp1/bin/ttntp ]; then
+		if t=`/opt/sp1/bin/ttntp -n pool.ntp.org 2>&1`; then
+			ok "names are found (name server $dns) and the Internet answers"
+		else
+			prob "the Internet does not answer (name server $dns): `echo $t | cut -c1-90`"
+		fi
+	fi
+	if ps -e | grep inetd > /dev/null; then
+		ok "telnet and ftp are listening"
+		[ -n "$ip" ] && info "from another computer: telnet $ip. If that fails while the router answers, the"
+		[ -n "$ip" ] && info "two are on different networks, or the WiFi keeps its devices apart (guest or IoT network)."
+	else
+		prob "inetd is not running: telnet and ftp into this machine do not work"
+	fi
+	N=40 file $D/netcard $D/netcard.conf $D/dhcpc.dev $D/dhcpc.wait $D/dhcp.sh $D/hosts $D/hosts.net /etc/resolv.conf $D/strcf
+	det ifconfig -a; det netstat -rn; det netstat -i; det netstat -an
+	[ -c /dev/en0 ] && det ls -l /dev/en0
+}
+
+clock() {
+	say ""; say "CLOCK"
+	tz=`(. /etc/TIMEZONE; echo "$TZ") 2>/dev/null`
+	info "it is `(. /etc/TIMEZONE; export TZ; date) 2>/dev/null` here, `TZ=GMT0 date` in Greenwich"
+	case "$tz" in
+	"")	prob "no time zone in /etc/TIMEZONE" ;;
+	:*)	note "time zone $tz is a zone file: right, but everything that prints dates is slow"
+		info "(patcher 1.6 to 1.7; the patcher's Clock feature from 1.7.1 on is fast)" ;;
+	*)	ok "time zone $tz" ;;
+	esac
+	[ -z "$TZ" ] && note "this login has no TZ: here date shows Greenwich time"
+	if [ -f $S/clock ]; then
+		. $S/clock
+		info "the clock chip is taken to keep `[ "$CHIP" = tos ] && echo 'local time, as TOS keeps it' || echo 'Greenwich time'`"
+		if [ -z "$SERVER" ]; then
+			note "no time server was chosen: the time is the clock chip's"
+		elif t=`/opt/sp1/bin/ttntp -n $SERVER 2>&1`; then
+			off=`echo "$t" | sed -n 's/.*clock \([a-z]*\) by \([0-9]*\).*/\1 \2/p'`
+			set -- $off
+			if [ "${2:-0}" -ge 60 ]; then
+				prob "the time server says the clock is $1 by $2 s"
+				info "set it: /etc/init.d/ttntp start"
+			else
+				ok "right by the time server"
+			fi
+		else
+			note "the time server cannot be asked: the time is the clock chip's. If it is wrong,"
+			info "set it in TOS (control panel) or with date, and see NETWORK"
+		fi
+	else
+		note "the patcher's Clock feature is not installed: the clock is only the chip's"
+	fi
+	file /etc/TIMEZONE $S/clock
+	det grep '^ck' /etc/inittab
+}
+
+screen() {
+	say ""; say "SCREEN"
+	X=/usr/x11r6/lib/X11/xdm
+	atw=`cat $S/atw800 2>/dev/null`; nova=`cat $S/nova 2>/dev/null`
+	srv=
+	if [ "$atw" = yes ]; then ok "graphics card: ATW800/2"; srv=Xatw
+	elif [ "$nova" = yes ]; then ok "graphics card: Nova with a Mach64"; srv=Xnova
+	elif [ -f $X/Xservers ]; then prob "neither an ATW800/2 nor a Nova/Mach64 answered at the start: X runs on the TT's own screen"
+	else note "the patcher's X11 feature is not installed"; return
+	fi
+	want=`sed -n 's/^[^#].* -mode \([0-9]*x[0-9]*\).*/\1/p' $X/Xservers 2>/dev/null | sed 1q`
+	if [ -n "$srv" ]; then
+		/usr/x11r6/bin/$srv -listmodes 2>&1 | sed -n 's/.*-mode \([0-9]*x[0-9]*\).*/\1/p' | sort -u > /tmp/asvck.$$
+		if grep "^$want\$" /tmp/asvck.$$ > /dev/null; then
+			ok "mode $want"
+		else
+			prob "the mode asked for, ${want:-none}, is not one $srv has: X starts in 1024x768"
+			info "it has: `cat /tmp/asvck.$$ | tr '\012' ' '`"
+			info "choose one: atwconf (the panel's Screen button), or atwconf -l"
+		fi
+		rm -f /tmp/asvck.$$
+		[ $srv = Xnova ] && info "Xnova has 256 colours only so far, and uses 1 MB of the card's memory."
+	fi
+	if ps -e | grep xdm > /dev/null; then ok "the X login (xdm) runs"; else prob "xdm does not run"; fi
+	N=60 file $X/xdm-init.out $X/xdm-errors
+	file $X/Xservers $S/atw800 $S/nova
+}
+
+system() {
+	say ""; say "SYSTEM"
+	info "`uname -a`"
+	df -k 2>/dev/null | awk '$1 ~ /^\/dev\/(dsk|root)/ && $4 ~ /^[0-9]+$/ && $4 < 2000 { print $NF, $4 }' > /tmp/asvck.$$
+	if [ -s /tmp/asvck.$$ ]; then
+		while read a b; do prob "$a is full ($b KB free)"; done < /tmp/asvck.$$
+	else
+		ok "room on every disk"
+	fi
+	rm -f /tmp/asvck.$$
+	file $S/build $S/features
+	det df -k; det mount; det modadmin -s; det prtconf; det ps -ef; det ls -l /etc/rc2.d
+	N=60 file /var/adm/messages
+}
+
+say "asvcheck: `date`, `uname -n`"
+[ $# = 0 ] && set -- net clock screen system
+for w
+do
+	case $w in
+	net|clock|screen|system) $w ;;
+	*) echo "usage: asvcheck [net] [clock] [screen] [system]"; exit 2 ;;
+	esac
+done
+say ""
+case $bad in
+0)	say "No problem found." ;;
+1)	say "1 problem found." ;;
+*)	say "$bad problems found." ;;
+esac
+echo "The details are in $R (no passwords in it): send that file along when you ask for help."
+[ $bad = 0 ]

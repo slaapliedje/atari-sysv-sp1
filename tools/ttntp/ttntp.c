@@ -2,15 +2,14 @@
  * ttntp - set Atari System V's clock from an NTP server (SNTP, RFC 4330).
  *
  *   ttntp [-n] [-q] [-z] [server ...]   (default: pool.ntp.org)
- *   ttntp -b
+ *   ttntp -b | -g
  *
  *   -n   only print how far off the clock is; change nothing
  *   -q   quiet: print only errors (for cron and the boot script)
  *   -z   once the clock is right, make the TT's clock chip keep LOCAL
  *        time, as TOS does, and write the time to it (see below)
- *   -b   at boot, before the network is up: the kernel has read the
- *        chip's local time as GMT, so move the clock by the zone's offset.
- *        Once only (the boot script); the chip is not touched.
+ *   -b   at boot, before the network is up: set the clock from the chip,
+ *        which keeps local time (-g: GMT). The chip is not touched.
  *
  * A server is a dotted address or a name. Names are looked up with a DNS
  * query of ttntp's own, to the first nameserver in /etc/resolv.conf, so
@@ -39,9 +38,14 @@
  * offset, unless -b ran), and writing that back made each boot whose
  * network wasn't up yet lose another 6 hours.
  *
- * At boot the driver's offset is 0 again, so the kernel reads the chip's
- * local time as GMT, and the stock /sbin/setclk does not correct it on
- * this system: -b does.
+ * At boot the kernel starts from the time in the root file system's
+ * superblock, that of the last shutdown, and does not look at the chip.
+ * The stock /sbin/setclk (inittab) sets the clock from the chip and TZ,
+ * where that works. So -b reads the chip itself (sysm68k RTODC, which adds
+ * no offset) and sets the clock, whatever ran before it. Until 2026-12-24
+ * it moved the clock by the zone's offset instead: after a setclk that had
+ * worked, that was one move too many, and the clock showed GMT until a
+ * time server answered.
  *
  * Build (static, like the other sp1 tools):
  *   ASV_SYSROOT=... ../../rsync/asv-static-cc -O -I../../rsync/include -o ttntp ttntp.c -lsocket
@@ -57,6 +61,7 @@
 #include <arpa/inet.h>
 #include <fcntl.h>
 #include <time.h>
+#include <sys/sysm68k.h>
 
 #define NTP_PORT	123
 #define DNS_PORT	53
@@ -424,23 +429,38 @@ static int fix_records(int dry)
 	return 0;
 }
 
-/* -b: the kernel read the chip's local time as GMT; add the zone's
- * offset (seconds west), daylight time included. The driver hasn't been
- * told an offset since boot, so it doesn't write the chip. */
-static int boot_local(void)
-{
-	time_t t = time((time_t *)0);
-	time_t l = t + timezone;
-	struct tm *tm = localtime(&l);
-	long s = (long)t + (tm->tm_isdst > 0 ? altzone : timezone);
+/* -b, -g: the clock from the chip, which keeps local time or GMT. A chip
+ * that can't be read, or says a year before 2020, is left alone, and the
+ * clock with it. */
+#define Y2020 1577836800L
 
+static int boot_chip(int gmt)
+{
+	time_t t, l;
+	long chip = 0, s;
+
+	if (sysm68k(RTODC, &chip) < 0) {
+		perror("ttntp: the clock chip");
+		return 1;
+	}
+	if (chip < Y2020) {
+		fprintf(stderr, "ttntp: the clock chip is not set\n");
+		return 1;
+	}
+	s = chip;
+	if (!gmt) {
+		l = chip + timezone;
+		s = chip + (localtime(&l)->tm_isdst > 0 ? altzone : timezone);
+	}
+	t = time((time_t *)0);
 	if (stime(&s) < 0) {
 		perror("ttntp: stime");
 		return 1;
 	}
 	if (!quiet)
-		printf("clock moved by the zone's offset: %+ld s\n", s - (long)t);
-	shift_records(s - (long)t, (long)t, 0);
+		printf("clock set from the chip: %+ld s\n", s - (long)t);
+	if (s - (long)t >= 60 || s - (long)t <= -60)
+		shift_records(s - (long)t, (long)t, 0);
 	return 0;
 }
 
@@ -461,10 +481,12 @@ int main(int argc, char **argv)
 			zone = 1;
 		else if (!strcmp(argv[1], "-b"))
 			boot = 1;
+		else if (!strcmp(argv[1], "-g"))
+			boot = 3;
 		else if (!strcmp(argv[1], "-u"))
 			boot = 2;
 		else {
-			fprintf(stderr, "usage: ttntp [-n] [-q] [-z] [server ...] | ttntp [-q] -b | ttntp [-n] [-q] -u\n");
+			fprintf(stderr, "usage: ttntp [-n] [-q] [-z] [server ...] | ttntp [-q] -b|-g | ttntp [-n] [-q] -u\n");
 			return 2;
 		}
 		argc--, argv++;
@@ -473,7 +495,7 @@ int main(int argc, char **argv)
 	if (boot == 2)
 		return fix_records(dry);
 	if (boot)
-		return boot_local();
+		return boot_chip(boot == 3);
 	if (argc > 1) {
 		servers = (const char **)(argv + 1);
 		nservers = argc - 1;

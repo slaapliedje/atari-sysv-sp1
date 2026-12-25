@@ -296,6 +296,20 @@ static int restart_x(char *err)
 	return 0;
 }
 
+/* a Nova, and the mode set (made for an ATW800/2) is not one of Xnova's:
+ * boot/xdm then starts it in 1024x768 */
+static int missing(void)
+{
+	int i;
+
+	if (!nova)
+		return 0;
+	for (i = 0; i < nmode; i++)
+		if (mode[i].w == set_w && mode[i].h == set_h)
+			return 0;
+	return 1;
+}
+
 static const char *colours(int depth)
 {
 	return depth == 8 ? "256 colours" : "true colour (24-bit)";
@@ -603,6 +617,8 @@ static void draw_dlg(void)
 	y += lh;
 	if (run_w)
 		sprintf(s, "This screen: %d x %d, %s", run_w, run_h, colours(run_depth));
+	else if (missing())
+		sprintf(s, "X starts in: 1024 x 768. %d x %d is set, but this card does not have it.", set_w, set_h);
 	else
 		sprintf(s, "X starts in: %d x %d, %s", set_w, set_h, colours(set_depth));
 	text(font, C_TEXT, PAD, y, s);
@@ -904,7 +920,10 @@ static void list(void)
 		       !fits(m) ? "needs 4 MB (jumpers A0 and A1 closed)" :
 		       m->needs4 && card_mb == 0 ? "needs a card set up for 4 MB" : "");
 	}
-	printf("  (* = the mode X starts in)\n");
+	if (missing())
+		printf("  %dx%d is set, but this card does not have it: X starts in 1024x768\n", set_w, set_h);
+	else
+		printf("  (* = the mode X starts in)\n");
 }
 
 static int set_cmd(int w, int h, int depth, int yes)

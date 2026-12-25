@@ -43,9 +43,9 @@ cat > /etc/init.d/ttntp <<'EOT'
 # (the state before, last in "who -r", is S or 1); by hand it always runs.
 case "$0" in */rc2.d/*) case "`/sbin/who -r`" in *S|*1|*"S "|*"1 ") ;; *) exit 0 ;; esac ;; esac
 # /etc/init.d/ttntp - the clock at boot (patcher feature clock, sp1
-# tools/ttntp).  With CHIP=tos the kernel has read the chip's local time
-# as GMT: ttntp -b moves the clock by the zone's offset, and the boot's
-# utmp/wtmp records with it.  Then the network, first before rc2 ends and
+# tools/ttntp).  First the clock from the chip, which keeps local time
+# with CHIP=tos and GMT otherwise (ttntp -b, -g), and the boot's utmp/wtmp
+# records with it: before, it is the last shutdown's time or setclk's.  Then the network, first before rc2 ends and
 # xdm starts; if it isn't up yet, every 15 seconds for ten minutes.
 SERVER=; CHIP=tos
 [ -f /etc/opt/sp1/clock ] && . /etc/opt/sp1/clock
@@ -56,7 +56,7 @@ Z=
 case "$CHIP" in tos) Z=-z ;; esac
 case "$1" in
 start|'')
-	[ "$CHIP" = tos ] && $T -q -b
+	if [ "$CHIP" = tos ]; then $T -q -b; else $T -q -g; fi
 	[ -n "$SERVER" ] || exit 0
 	if [ -s /etc/defaultrouter ]; then
 		/usr/bin/netstat -rn | grep '^default' > /dev/null ||

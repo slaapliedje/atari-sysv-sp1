@@ -1,0 +1,11 @@
+{
+  "title": "asvcheck: why is there no network, or the clock wrong?",
+  "version": 1,
+  "changes": {
+    "1": "First version (patcher 1.7.1)."
+  },
+  "description": "Installs asvcheck, a program to run as root when something does not work after patching. It looks at the network (card, address, router, name server), the clock (time zone, clock chip, time server), the screen (graphics card, and whether it has the mode you chose) and the disks, says in plain words what is wrong and what to do about it, and changes nothing. The details go to /tmp/asvcheck.txt, to send along when you ask for help. Works without a network.",
+  "requires": [],
+  "boot": "any",
+  "guest": "install.sh"
+}

@@ -11,8 +11,8 @@ ttntp [-q] -b
   -q   quiet (cron, boot)
   -z   once the clock is right, keep the TT's clock chip on local time, as
        TOS does, and write it
-  -b   at boot: the kernel read the chip's local time as GMT; move the
-       clock by the zone's offset (once; the boot script does it), and
+  -b   at boot: set the clock from the chip, which keeps local time
+       (-g: GMT), and
        the boot's records in utmp/wtmp with it
   -u   the records alone, for a system already running with the clock
        set right (-n shows what it would do)
@@ -96,10 +96,13 @@ TOS from agreeing on it:
   chip only once it has been told, which nothing on the stock system does -
   so setting ASV's clock never reached the chip. `ttntp -z` tells it the
   zone's offset and has the kernel write the time. At every boot the
-  offset is 0 again, so the kernel reads the chip's local time as GMT:
-  6 hours slow in MDT. The stock `/sbin/setclk` (from `/etc/inittab`) is
-  meant to correct that from `TZ`, but on a real TT it changes nothing,
-  with `TZ=:US/Mountain` or `TZ=MST7MDT`. `ttntp -b` does it instead.
+  kernel starts from the last shutdown's time (the root file system's) and
+  leaves the chip to the stock `/sbin/setclk` (`/etc/inittab`), which sets
+  the clock from it and `TZ` where that works. `ttntp -b` reads the chip
+  itself and sets the clock, whatever `setclk` did (`-g`: a chip on GMT).
+  Until 2026-12-24 it moved the clock by the zone's offset instead, one
+  move too many after a `setclk` that had worked: GMT on the screen until
+  a time server answered.
 
   Until 2026-10-04 `-z` wrote the chip before asking the network for the
   time. At boot the clock was then still the kernel's 6-hour-slow reading,

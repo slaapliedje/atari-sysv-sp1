@@ -129,6 +129,8 @@ vanilla 1.1-06 runtime image in Hatari):
 - `kernel-ttram`: the ~128 MB RAM ceiling lifted; 4 MB ST + 256 MB TT
   boots where the stock kernel reset-looped.
 - `ident`: /etc/opt/sp1/build, the features and date of the build.
+- `check`: `asvcheck`, which says in plain words why there is no network,
+  why the clock is wrong or X is in another mode, and changes nothing.
 
 Where the features put their files (patcher 1.5 on): the System V ABI's
 places for add-on software, so that the stock system stays as it was.
