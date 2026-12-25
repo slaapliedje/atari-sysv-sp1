@@ -55,7 +55,7 @@ net() {
 		if [ -s $D/dhcp.sh ]; then
 			ok "address $ip, from DHCP"
 		else
-			prob "no DHCP server answered at the last start; the address ${ip:-(none)} is only a leftover."
+			prob "no DHCP server answered at the last start: the card has no address (netsetup can give it a fixed one)."
 			case "$c" in
 			dp)	info "The adapter's WiFi was not connected, or not yet:"
 				info "- WiFiSSID and WiFiPassword in bluescsi.ini (zuluscsi.ini) on the SD card:"
@@ -68,7 +68,7 @@ net() {
 			info "Restart after a change: the address is asked for only at the start."
 		fi
 	else
-		ok "address ${ip:-none}, fixed (chosen in the patcher)"
+		ok "address ${ip:-none}, fixed (netsetup changes it)"
 	fi
 	gw=`netstat -rn 2>/dev/null | awk '$1 == "default" { print $2; exit }'`
 	if [ -z "$gw" ]; then

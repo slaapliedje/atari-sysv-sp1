@@ -18,31 +18,25 @@ if [ -n "$oldname" -a "$oldname" != "$hostname" ]; then
 	grep -v "[ 	]$oldname\$" /tmp/hosts.old > /tmp/hosts.new; mv /tmp/hosts.new /tmp/hosts.old
 fi
 grep -v "[ 	]gateway\$" /tmp/hosts.old > /tmp/hosts.new; mv /tmp/hosts.new /tmp/hosts.old
-# a fixed address gets the node's line now; with DHCP, dhcpc writes it
-# (and the router's "gateway" line) at each boot
-if [ -n "$ip" ]; then
-	grep -v "[ 	]$hostname\$" /tmp/hosts.old | grep -v "^$ip	" > /tmp/hosts.new
-	echo "$ip	$hostname" >> /tmp/hosts.new
-	[ -n "$gateway" ] && echo "$gateway	gateway" >> /tmp/hosts.new
-else
-	grep -v "[ 	]$hostname\$" /tmp/hosts.old > /tmp/hosts.new
-fi
+# the node's own line goes too: netsetup writes it for a fixed address,
+# dhcpc at each start with DHCP
+grep -v "[ 	]$hostname\$" /tmp/hosts.old > /tmp/hosts.new
 cp /tmp/hosts.new $H && chmod 644 $H
-# rc.inet: the netmask on the ifconfig line; the default route in static mode
 [ -f /etc/inet/rc.inet.pre-net ] || cp /etc/inet/rc.inet /etc/inet/rc.inet.pre-net
-sed -e "s|^/usr/sbin/ifconfig en0 \`uname -n\`.*|/usr/sbin/ifconfig en0 \`uname -n\` netmask $netmask up -trailers|" \
-    -e "/^\/usr\/sbin\/route add default/d" /etc/inet/rc.inet.pre-net > /tmp/rc.inet.new
-if [ "$mode" = static -a -n "$gateway" ]; then
-	# before rc.inet's final exit (appended after it, it never ran)
-	if grep '^exit ' /tmp/rc.inet.new > /dev/null; then
-		sed "/^exit /i\\
-/usr/sbin/route add default $gateway 1" /tmp/rc.inet.new > /tmp/rc.inet.rt && mv /tmp/rc.inet.rt /tmp/rc.inet.new
-	else
-		echo "/usr/sbin/route add default $gateway 1" >> /tmp/rc.inet.new
-	fi
+# netsetup changes the address later, on the running system; on the root
+# filesystem with the rest the start needs, and with the other tools.
+# dhcpc is there in both modes, so that netsetup can turn it on.
+for d in /etc/opt/sp1/boot /opt/sp1/bin; do
+	[ -d $d ] || mkdir -p $d || exit 1
+	rm -f $d/netsetup; cp $FEAT/payload/netsetup $d/netsetup && chmod 755 $d/netsetup || exit 1
+done
+DHCPC_BIN=/etc/opt/sp1/boot sh $FEAT/payload/dhcpc/install.sh off > /dev/null || exit 1
+rm -f /usr/local/bin/dhcpc
+if [ "$mode" = static ]; then
+	/etc/opt/sp1/boot/netsetup static "$ip" "$netmask" "$gateway" "$dns" || exit 1
+else
+	/etc/opt/sp1/boot/netsetup dhcp || exit 1
 fi
-[ "$mode" = static -a -n "$dns" ] && echo "nameserver $dns" > /etc/resolv.conf
-cp /tmp/rc.inet.new /etc/inet/rc.inet && chmod 744 /etc/inet/rc.inet
 # inetd under the service access controller, as the stock set-up does it
 grep '^inetd:' /etc/saf/_sactab > /dev/null || echo 'inetd:inetd::0:/usr/sbin/inetd	#internet daemon' >> /etc/saf/_sactab
 [ -d /etc/saf/inetd ] || mkdir /etc/saf/inetd
@@ -55,10 +49,6 @@ else
 	sed 's|^#CONSOLE=|CONSOLE=|' /etc/default/login > /tmp/login.new && cp /tmp/login.new /etc/default/login
 fi
 chmod 644 /etc/default/login
-if [ "$mode" = dhcp ]; then
-	DHCPC_BIN=/etc/opt/sp1/boot sh $FEAT/payload/dhcpc/install.sh /dev/en0 || exit 1
-	rm -f /usr/local/bin/dhcpc
-fi
 rm -f /tmp/hosts.new /tmp/hosts.old /tmp/rc.inet.new /tmp/login.new
 # netcard: at every boot, every card that answers (NetUSBee, DaynaPORT,
 # Riebl) is brought up: strcf and rc.inet are made from these masters,
@@ -67,8 +57,7 @@ rm -f /tmp/hosts.new /tmp/hosts.old /tmp/rc.inet.new /tmp/login.new
 # says so
 S=/etc/inet/strcf
 [ -f /etc/inet/strcf.net ] || cp $S /etc/inet/strcf.net || exit 1
-cp /etc/inet/rc.inet /etc/inet/rc.inet.net || exit 1
-if [ "$mode" = dhcp ]; then touch /etc/inet/dhcpc.mode; else rm -f /etc/inet/dhcpc.mode; fi
+[ -f /etc/inet/rc.inet.net ] || exit 1
 [ -f /etc/inet/netcard.conf ] || echo auto > /etc/inet/netcard.conf
 cp $FEAT/payload/netcard.init /etc/init.d/netcard && chmod 744 /etc/init.d/netcard || exit 1
 # in.rwhod (rc.inet) stopped before K69inet, or it keeps /var busy at umountall

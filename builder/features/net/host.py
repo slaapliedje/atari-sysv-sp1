@@ -32,15 +32,15 @@ def run(img, work, log, hostname="asv", mode="dhcp", ip="", netmask="255.255.255
         for k, v in (("hostname", hostname), ("mode", mode), ("ip", ip), ("netmask", netmask),
                      ("gateway", gateway), ("dns", dns), ("root_login", root_login)):
             f.write("%s=%s\n" % (k, v))
-    if mode == "dhcp":
-        out = os.path.join(pay, "dhcpc", "dhcpc")
-        if dhcpc:                       # a release bundle's, built static
-            shutil.copy(dhcpc, out)
-        else:
-            build_dhcpc(work, out)
-        for f in ("dhcpc.init", "install.sh"):
-            shutil.copy(os.path.join(DHCPC, f), os.path.join(pay, "dhcpc"))
-        log("dhcpc %s static (%d bytes); the lease configures en0 at every boot" % ("from the bundle," if dhcpc else "built", os.path.getsize(out)))
+    out = os.path.join(pay, "dhcpc", "dhcpc")
+    if dhcpc:                       # a release bundle's, built static
+        shutil.copy(dhcpc, out)
+    else:
+        build_dhcpc(work, out)
+    for f in ("dhcpc.init", "install.sh"):
+        shutil.copy(os.path.join(DHCPC, f), os.path.join(pay, "dhcpc"))
+    log("dhcpc %s static (%d bytes)%s" % ("from the bundle," if dhcpc else "built", os.path.getsize(out),
+        "; the lease configures en0 at every boot" if mode == "dhcp" else "; off, netsetup dhcp turns it on"))
     log("net: %s, %s%s" % (hostname, mode, "" if mode == "dhcp" else " %s/%s, gateway %s, name server %s"
                            % (ip, netmask, gateway or "none", dns or "none")))
 

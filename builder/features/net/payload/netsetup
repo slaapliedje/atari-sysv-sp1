@@ -1,0 +1,211 @@
+#!/sbin/sh
+# netsetup - the network address of this machine: from DHCP or fixed, and
+# its name (sp1 builder, net feature).  As root:
+#   netsetup                              questions and answers
+#   netsetup show                         what is set
+#   netsetup dhcp                         address, netmask, router and name server from DHCP
+#   netsetup static IP NETMASK [GATEWAY [NAMESERVER]]
+#   netsetup name HOSTNAME
+# A change is written to the files the start reads (/etc/inet/hosts,
+# rc.inet and its master rc.inet.net, dhcpc.mode, /etc/resolv.conf) and
+# takes effect at the next start: an address changed under a running X
+# session and its logins would cut them off.
+PATH=/sbin:/usr/sbin:/usr/bin:/etc; export PATH
+umask 022
+D=/etc/inet
+H=$D/hosts; [ -f $D/hosts.net ] && H=$D/hosts.net
+T=/tmp/netsetup.$$
+# (no trap on 0: in this shell its last command's status becomes the exit status)
+trap 'rm -f $T.*; exit 1' 1 2 15
+bye() { rm -f $T.*; exit $1; }
+die() { echo "netsetup: $*" >&2; bye 1; }
+
+quad() {
+	expr "$1" : '[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*$' > /dev/null || return 1
+	for q in `echo "$1" | tr . ' '`; do [ $q -le 255 ] || return 1; done
+	return 0
+}
+# a netmask: ones, then zeros
+maskok() {
+	quad "$1" || return 1
+	z=0
+	for q in `echo "$1" | tr . ' '`
+	do
+		case $q in
+		255)	[ $z = 0 ] || return 1 ;;
+		0)	z=1 ;;
+		254|252|248|240|224|192|128) [ $z = 0 ] || return 1; z=1 ;;
+		*)	return 1 ;;
+		esac
+	done
+	[ "$1" != 0.0.0.0 ]
+}
+# are $1 and $2 on the same network under netmask $3?  Only whole
+# numbers of the mask are compared (255), which catches the usual slip.
+samenet() {
+	for f in 1 2 3 4
+	do
+		[ "`echo $3 | cut -d. -f$f`" != 255 ] && continue
+		[ "`echo $1 | cut -d. -f$f`" = "`echo $2 | cut -d. -f$f`" ] || return 1
+	done
+	return 0
+}
+nameok() { expr "$1" : '[A-Za-z0-9][A-Za-z0-9-]*$' > /dev/null && [ `echo "$1" | wc -c` -le 64 ]; }
+
+node=`cat /etc/nodename 2>/dev/null`; [ -n "$node" ] || node=`uname -n`
+M=$D/rc.inet.net; [ -f $M ] || M=$D/rc.inet
+mode() { if [ -f $D/dhcpc.mode ]; then echo dhcp; else echo static; fi; }
+c_ip() { awk '$1 !~ /^#/ && $2 == "'$node'" { print $1; exit }' $H 2>/dev/null; }
+c_mask() { sed -n 's|^/usr/sbin/ifconfig [a-z0-9]* `uname -n` netmask \([0-9.]*\).*|\1|p' $M 2>/dev/null | sed 1q; }
+c_gw() { awk '$1 == "/usr/sbin/route" && $2 == "add" && $3 == "default" { print $4; exit }' $M 2>/dev/null; }
+c_dns() { awk '$1 == "nameserver" { print $2; exit }' /etc/resolv.conf 2>/dev/null; }
+mif() { awk '$3 == "main" { print $2; exit }' $D/netcard 2>/dev/null; }
+
+show() {
+	echo "Host name:    $node"
+	i=`mif`
+	case "`cat $D/netcard 2>/dev/null`" in
+	none)	echo "Network card: none found at the last start" ;;
+	"")	;;
+	*)	case "`awk '$3 == "main" { print $1 }' $D/netcard`" in
+		md) c="SidecarTridge WiFi" ;; nu) c=NetUSBee ;; dp) c="DaynaPORT (BlueSCSI, ZuluSCSI)" ;; la) c=Riebl ;; *) c=card ;;
+		esac
+		echo "Network card: $c ($i)" ;;
+	esac
+	if [ `mode` = dhcp ]; then
+		echo "Address:      from DHCP at every start"
+	else
+		echo "Address:      fixed, `c_ip`"
+		echo "Netmask:      `c_mask`"
+		g=`c_gw`; echo "Gateway:      ${g:-none}"
+		g=`c_dns`; echo "Name server:  ${g:-none}"
+	fi
+	if [ -n "$i" ]; then
+		now=`ifconfig $i 2>/dev/null | awk '$1 == "inet" { print $2; exit }'`
+		echo "Right now:    $i has ${now:-no address}"
+	fi
+}
+
+# rc.inet's master with netmask $1 and default route $2 (or none), and
+# rc.inet from it as /etc/init.d/netcard would make it
+rcinet() {
+	S=$D/rc.inet.pre-net; [ -f $S ] || S=$M
+	sed -e "s|^/usr/sbin/ifconfig en0 \`uname -n\`.*|/usr/sbin/ifconfig en0 \`uname -n\` netmask $1 up -trailers|" \
+	    -e "/^\/usr\/sbin\/route add default/d" $S > $T.rc || return 1
+	if [ -n "$2" ]; then
+		# before rc.inet's final exit (after it, it would never run)
+		if grep '^exit ' $T.rc > /dev/null; then
+			sed "/^exit /i\\
+/usr/sbin/route add default $2 1" $T.rc > $T.rc2 && mv $T.rc2 $T.rc
+		else
+			echo "/usr/sbin/route add default $2 1" >> $T.rc
+		fi
+	fi
+	grep 'ifconfig en0 .*netmask' $T.rc > /dev/null || { echo "netsetup: no ifconfig line for en0 in $S: nothing changed" >&2; return 1; }
+	cp $T.rc $D/rc.inet.net && chmod 644 $D/rc.inet.net || return 1
+	i=`mif`
+	if [ "`cat $D/netcard 2>/dev/null`" = none ]; then
+		:			# no card now: netcard makes rc.inet at the start
+	elif [ -n "$i" -a "`cat $D/netcard.conf 2>/dev/null`" != static ]; then
+		sed "s|ifconfig en0 |ifconfig $i |" $T.rc > $D/rc.inet
+	else
+		cp $T.rc $D/rc.inet
+	fi
+	chmod 744 $D/rc.inet
+}
+
+set_static() {
+	ip=$1 mask=$2 gw=$3 dns=$4
+	quad "$ip" || die "the address must be four numbers like 192.168.1.20, not \"$ip\""
+	maskok "$mask" || die "the netmask must be like 255.255.255.0, not \"$mask\""
+	[ -z "$gw" ] || quad "$gw" || die "the gateway must be four numbers like 192.168.1.1, not \"$gw\""
+	[ -z "$dns" ] || quad "$dns" || die "the name server must be four numbers like 192.168.1.1, not \"$dns\""
+	[ -z "$gw" ] || samenet $ip $gw $mask || die "the gateway $gw is not on the network of $ip with netmask $mask"
+	[ "$ip" != "$gw" ] || die "the address and the gateway are the same"
+	awk '$1 ~ /^#/ || ($2 != "'$node'" && $2 != "gateway" && $1 != "'$ip'")' $H > $T.h || die "cannot read $H"
+	echo "$ip	$node" >> $T.h
+	[ -n "$gw" ] && echo "$gw	gateway" >> $T.h
+	rcinet $mask "$gw" || bye 1
+	cp $T.h $H && chmod 644 $H || die "cannot write $H"
+	if [ -n "$dns" ]; then
+		echo "nameserver $dns" > /etc/resolv.conf; chmod 644 /etc/resolv.conf
+	elif [ "$5" = clear ]; then
+		rm -f /etc/resolv.conf
+	fi
+	rm -f $D/dhcpc.mode $D/dhcpc.dev $D/dhcp.sh $D/dhcp.none
+	echo "Fixed address $ip, netmask $mask, gateway ${gw:-none}, name server ${dns:-`c_dns`}."
+}
+
+set_dhcp() {
+	[ -x /etc/opt/sp1/boot/dhcpc -o -x /usr/local/bin/dhcpc ] || die "the DHCP client (dhcpc) is not on this system: build or update it with patcher 1.8 or later"
+	[ -f /etc/rc2.d/S68dhcpc ] || die "the DHCP client's start script is not on this system"
+	rcinet 255.255.255.0 "" || bye 1
+	: > $D/dhcpc.mode; chmod 644 $D/dhcpc.mode
+	# netcard names the card at the start; without it, as now
+	i=`mif`
+	case "`cat $D/netcard.conf 2>/dev/null`" in static) echo /dev/${i:-en0} > $D/dhcpc.dev ;; esac
+	[ -f $D/dhcpc.dev ] || echo /dev/${i:-en0} > $D/dhcpc.dev
+	chmod 644 $D/dhcpc.dev
+	echo "Address, netmask, router and name server from DHCP at every start."
+}
+
+set_name() {
+	nameok "$1" || die "a host name is letters, digits and -, not \"$1\""
+	[ "$1" = "$node" ] && { echo "The host name is $node already."; return 0; }
+	awk '$1 !~ /^#/ && $2 == "'$node'" { $2 = "'$1'" } { print }' $H > $T.h && cp $T.h $H && chmod 644 $H || die "cannot write $H"
+	echo $1 > /etc/nodename
+	for t in ticlts ticots ticotsord; do
+		[ -d /etc/net/$t ] && echo "$1	$1" > /etc/net/$t/hosts
+	done
+	node=$1
+	echo "Host name $1."
+}
+
+ask() {		# ask "question" default -> $ans
+	if [ -n "$2" ]; then echo "$1 [$2]: \c"; else echo "$1: \c"; fi
+	read ans || bye 0
+	[ -n "$ans" ] || ans=$2
+	[ "$ans" = - ] && ans=
+	return 0
+}
+later() { echo "This takes effect at the next start (shutdown -y -i6 -g0)."; }
+
+case "$1" in
+show)	show; bye 0 ;;
+-h|-\?|help)	sed -n '2,8s/^# //p' $0; bye 0 ;;
+esac
+id | grep '^uid=0(' > /dev/null || die "only root can change the network set-up (netsetup show works for all)"
+case "$1" in
+dhcp)	[ $# = 1 ] || die "usage: netsetup dhcp"
+	set_dhcp; later ;;
+static)	[ $# -ge 3 -a $# -le 5 ] || die "usage: netsetup static IP NETMASK [GATEWAY [NAMESERVER]]"
+	set_static "$2" "$3" "$4" "$5"; later ;;
+name)	[ $# = 2 ] || die "usage: netsetup name HOSTNAME"
+	set_name "$2"; later ;;
+"")	changed=
+	while :
+	do
+		echo; show; echo
+		echo "1  Address from DHCP (the router gives it)"
+		echo "2  A fixed address"
+		echo "3  Host name"
+		echo "q  Quit"
+		ask "Choice" q
+		case "$ans" in
+		1)	(set_dhcp) && changed=1 ;;
+		2)	echo "Enter leaves a value as it is; - empties the gateway or the name server."
+			ask "Address" "`[ \`mode\` = static ] && c_ip`"; a=$ans
+			m=`c_mask`; ask "Netmask" "${m:-255.255.255.0}"; m=$ans
+			ask "Gateway (the router)" "`c_gw`"; g=$ans
+			ask "Name server" "`c_dns`"; n=$ans
+			(set_static "$a" "$m" "$g" "$n" clear) && changed=1 ;;
+		3)	ask "Host name" "$node"
+			(set_name "$ans") && { changed=1; node=`cat /etc/nodename`; } ;;
+		q|Q|"")	break ;;
+		*)	echo "1, 2, 3 or q." ;;
+		esac
+	done
+	[ -n "$changed" ] && later ;;
+*)	die "usage: netsetup [show | dhcp | static IP NETMASK [GATEWAY [NAMESERVER]] | name HOSTNAME]" ;;
+esac
+bye 0
