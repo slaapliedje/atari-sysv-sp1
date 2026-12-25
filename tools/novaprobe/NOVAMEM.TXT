@@ -1,0 +1,42 @@
+Nova memory probe for Atari System V - how much video memory has the card?
+===========================================================================
+
+Xnova offers screens up to 1360x768 in 256 colours because it counts on
+1 MB of video memory. If the card has 2 or 4 MB and all of it can be
+reached through the Nova adapter, larger screens (and more colours) become
+possible. This measures it.
+
+Two files, used on the TT under Atari System V from a telnet (or ssh)
+login as root:
+
+  novareport.sh   collects what the system makes of the card
+  novaprobe       reads the card's registers; "novaprobe mem" also writes
+                  four bytes in each of 16 places of video memory, reads
+                  them back and puts the old bytes back
+
+1. Start the TT as usual and leave the X login screen showing on the
+   monitor (do not log in there).
+2. Copy novamem.tar to the TT in BINARY mode, e.g. from the PC:
+      ftp <tt-address>      (log in, then:)
+      binary
+      put novamem.tar /tmp/novamem.tar
+      quit
+3. telnet in, become root, and run it (about two minutes):
+      cd /tmp
+      tar xf novamem.tar
+      cd novamem
+      sh novareport.sh mem
+   A few dots may flicker on the screen for a moment. The end of the
+   report is also shown in the telnet window; the lines that matter look
+   like
+      = 8 of 16 places are memory of their own: 2048 KB
+4. Fetch the report back (ftp, any mode: it is text):
+      get /tmp/novareport.txt
+   and send it.
+
+The report holds: the system version, which sp1 features the image has,
+what the boot detected, the X server's messages and the card's register
+values. No passwords, addresses or other personal data.
+
+Source: https://github.com/slaapliedje/atari-sysv-sp1 (tools/novaprobe).
+GNU General Public License version 2.

@@ -5,6 +5,10 @@
 #	sh novareport.sh try		also start Xnova by hand six times for
 #					half a minute each (the X login is stopped
 #					for the test and started again afterwards)
+#	sh novareport.sh mem		look, then measure how much video memory
+#					a Mach64 has (four bytes are written in
+#					16 places of video memory and put back;
+#					best with the X login showing)
 #	sh novareport.sh install	put the Xnova beside this script in place
 #					of the system's (the old one is kept as
 #					Xnova.old) and start the X login again
@@ -33,7 +37,7 @@ probe() {	# the card's registers as they are now (read only)
 }
 
 look() {
-	sec "novareport 8, `date`"
+	sec "novareport 9, `date`"
 	uname -a
 	sec "the image"
 	for f in /etc/opt/sp1/build /etc/opt/sp1/features /etc/asvbuild /etc/asvfeatures
@@ -124,6 +128,20 @@ if [ "$1" = install ]; then
 	exit 0
 fi
 look > $O 2>&1
+if [ "$1" = mem ]; then
+	{
+	sec "video memory (novaprobe mem)"
+	if ps -ef | egrep 'Xnova' | egrep -v egrep > /dev/null
+	then	echo "Xnova is running"
+	else	echo "Xnova is not running"
+	fi
+	if [ -x $H/novaprobe ]
+	then	$H/novaprobe mem; echo "exit status $?"
+	else	echo "novaprobe is not beside this script"
+	fi
+	} >> $O 2>&1
+	sed -n '/^==== video memory/,$p' $O
+fi
 if [ "$1" = try ]; then
 	echo "Six steps of about 40 seconds each (A to F). For each, note what"
 	echo "the monitor shows: nothing, 'out of range', a rolling or torn picture,"
