@@ -26,7 +26,31 @@ NLSPATH=/opt/amix/dt/lib/nls/msg/C/%N.cat${NLSPATH:+:$NLSPATH}
 export DISPLAY PATH NLSPATH
 # CDE's font names (the server forgets them when the session ends)
 /usr/x11r6/bin/xset +fp /opt/amix/dt/etc/cde/fontaliases/ 2>/dev/null
-/usr/dt/bin/dtsession && exit 0
+# CDE's database of file types and actions. Every CDE program needs it, and
+# builds its own copy (two minutes of a TT's time each) unless it finds the
+# shared one in /tmp, which only "dtdbcache -init" makes. Built here when
+# there is none or a types file is newer, kept in ~/.dt for the next login,
+# and linked to where the programs look.
+c=/tmp/dtdbcache_$DISPLAY
+k=$HOME/.dt/dbcache
+p=`dtsearchpath 2>/dev/null | sed -n 's/^DTDATABASESEARCHPATH=\(.*\);$/\1/p'`
+rm -f $c 2>/dev/null
+if test -n "$p" && test -x /usr/dt/bin/dtdbcache; then
+	dirs=`echo "$p" | sed "s/%L/${LANG:-C}/g" | tr ',' ' '`
+	if test ! -s $k || test -n "`find $dirs -newer $k -print 2>/dev/null | sed 1q`"; then
+		DTDATABASESEARCHPATH=$p LANG=${LANG:-C} dtdbcache -init 2>/dev/null
+		if test -s $c && test ! -h $c; then
+			mkdir -p $HOME/.dt
+			cp $c $k.$$ && chmod 600 $k.$$ && mv $k.$$ $k
+			rm -f $c $k.$$
+		fi
+	fi
+	test -s $k && ln -s $k $c 2>/dev/null
+fi
+/usr/dt/bin/dtsession
+r=$?
+test -h $c && rm -f $c
+test $r = 0 && exit 0
 exec /usr/dt/bin/dtwm
 EOT
 chmod 755 /opt/sp1/lib/dtwm || exit 1
