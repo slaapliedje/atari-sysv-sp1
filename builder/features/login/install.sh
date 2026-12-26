@@ -13,7 +13,7 @@ if [ -n "$port" ]; then
 fi
 grep "^is:$level:initdefault:" /tmp/inittab.new > /dev/null || { echo "inittab: run level not set"; exit 1; }
 cp /tmp/inittab.new /etc/inittab && chmod 644 /etc/inittab && rm -f /tmp/inittab.new || exit 1
-grep '^is:\|^sl:\|^co:' /etc/inittab
+egrep '^is:|^sl:|^co:' /etc/inittab
 # The stock X login screen (X11R4's xdm) keeps the X server grabbed while
 # it waits for a name: any other X program - one started over telnet, say
 # - hangs until somebody logs in.  grabServer false lets go of the server

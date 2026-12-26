@@ -67,7 +67,8 @@ show() {
 	case "`cat $D/netcard 2>/dev/null`" in
 	none)	echo "Network card: none found at the last start" ;;
 	"")	;;
-	*)	case "`awk '$3 == "main" { print $1 }' $D/netcard`" in
+	*)	m=`awk '$3 == "main" { print $1 }' $D/netcard`
+		case "$m" in
 		md) c="SidecarTridge WiFi" ;; nu) c=NetUSBee ;; dp) c="DaynaPORT (BlueSCSI, ZuluSCSI)" ;; la) c=Riebl ;; *) c=card ;;
 		esac
 		echo "Network card: $c ($i)" ;;

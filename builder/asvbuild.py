@@ -52,7 +52,12 @@ def default_hatari():
                     subprocess.run(["xattr", "-dr", "com.apple.quarantine", os.path.join(b, "hatari")],
                                    capture_output=True)
                 return p
-    return os.path.expanduser("~/dev/hatari-tt/build/src/hatari")
+    # the fork's current tree first: the older one loses a disk's last block when
+    # stopped, and a new data disk then gets a full check at its first boot
+    for p in ("~/dev/hatari-lines/build/src/hatari", "~/dev/hatari-tt/build/src/hatari"):
+        if os.path.isfile(os.path.expanduser(p)):
+            break
+    return os.path.expanduser(p)
 
 
 def secret_env(feature, option):

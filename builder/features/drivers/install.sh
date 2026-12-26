@@ -14,7 +14,10 @@ rm -f /etc/rc2.d/S02dlm; ln /etc/init.d/dlm /etc/rc2.d/S02dlm || exit 1
 [ -f /etc/conf/mod_load ] || echo '# modules loaded at boot, one a line' > /etc/conf/mod_load
 # ide, acsi: their empty drivers (the rows the modules fill) go into the
 # kernel with the same buildsys
-for n in ide acsi
+# (not over the full drivers that "boot from ACSI/IDE" built in: /sbin/rootdisk
+# is its mark, and without them the root disk would not be found)
+DISKS="ide acsi"; [ -f /sbin/rootdisk ] && DISKS=
+for n in $DISKS
 do	N=`echo $n | tr '[a-z]' '[A-Z]'`
 	cp $n/master.d-$n /etc/master.d/$n || exit 1
 	(cd $n && /usr/sbin/mkboot -m /etc/master.d -d /boot $n.o) || exit 1
@@ -43,7 +46,7 @@ do
 done
 grep '^snd$' /etc/conf/mod_load > /dev/null || echo snd >> /etc/conf/mod_load
 [ -f /etc/conf/mod_try ] || echo '# modules tried at boot, one a line: in only where their hardware answers' > /etc/conf/mod_try
-for m in ide acsi
+for m in $DISKS
 do	grep "^$m\$" /etc/conf/mod_try > /dev/null || echo $m >> /etc/conf/mod_try
 done
 chmod 644 /etc/conf/mod_register /etc/conf/mod_load /etc/conf/mod_try

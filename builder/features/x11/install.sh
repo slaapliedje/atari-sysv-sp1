@@ -102,7 +102,12 @@ fi
 # packages put their panel drawer entries here (ttpanel reads it)
 [ -d /etc/X11/ttpanel.d ] || mkdir /etc/X11/ttpanel.d
 chmod 755 /etc/X11/ttpanel.d
+# other packages' lines (CDE's dtwm) are kept over a re-install
+rm -f /tmp/wms.keep
+[ -f /etc/X11/wms ] && awk 'NR == FNR { if ($1 !~ /^#/) have[$1] = 1; next } $1 !~ /^#/ && NF && !($1 in have)' $P/wms /etc/X11/wms > /tmp/wms.keep
 cp $P/wms /etc/X11/wms && chmod 644 /etc/X11/wms || exit 1
+[ -s /tmp/wms.keep ] && cat /tmp/wms.keep >> /etc/X11/wms
+rm -f /tmp/wms.keep
 cp $P/default_wm /etc/X11/wm && chmod 644 /etc/X11/wm || exit 1
 cp $P/setwm.sh /opt/sp1/bin/setwm && chmod 755 /opt/sp1/bin/setwm || exit 1
 [ -d $X/lib/X11/twm ] || mkdir $X/lib/X11/twm
@@ -162,5 +167,5 @@ exit 0
 EOT
 chmod 744 /etc/init.d/atw
 rm -f /etc/rc2.d/S06atw; ln /etc/init.d/atw /etc/rc2.d/S06atw || exit 1
-grep 'xd:\|cx:' /etc/inittab
+egrep 'xd:|cx:' /etc/inittab
 exit 0

@@ -33,8 +33,11 @@ if [ -n "$user" ]; then
 	fi
 fi
 if [ -f $FEAT/payload/root.key ]; then
-	mkdir -p /.ssh && cp $FEAT/payload/root.key /.ssh/authorized_keys || exit 1
-	chmod 700 /.ssh; chmod 600 /.ssh/authorized_keys
+	# where root's home is now (/root once final.sh has moved it)
+	rh=`awk -F: '$1 == "root" { print $6 }' /etc/passwd`
+	case "$rh" in /) rh= ;; esac
+	mkdir -p $rh/.ssh && cp $FEAT/payload/root.key $rh/.ssh/authorized_keys || exit 1
+	chmod 700 $rh/.ssh; chmod 600 $rh/.ssh/authorized_keys
 	echo "users: root: ssh key installed"
 fi
 chmod 400 $S; chgrp sys $S 2>/dev/null

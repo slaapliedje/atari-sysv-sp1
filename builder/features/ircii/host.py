@@ -38,7 +38,9 @@ def run(img, work, log, dist="~/dev/asv-ircii/build/sysv4/stage/opt/ircii"):
             data = open(p, "rb").read()
             ti = tarfile.TarInfo("ircii/" + rel)
             ti.size = len(data); ti.mtime = int(time.time())
-            ti.mode = 0o755 if os.access(p, os.X_OK) else 0o644
+            # by place, not by the PC's file system: on Windows every file
+            # counts as executable, and ircII refuses to load such a script
+            ti.mode = 0o755 if rel.split("/")[0] in ("bin", "libexec") else 0o644
             ti.uid = ti.gid = 2; ti.uname = ti.gname = "bin"
             tf.addfile(ti, io.BytesIO(data))
             total += len(data)

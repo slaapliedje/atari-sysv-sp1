@@ -91,8 +91,9 @@ echo '23 * * * * /opt/sp1/bin/tzyear; . /etc/opt/sp1/clock; . /etc/TIMEZONE; [ -
 cp /tmp/clock.cron $R && rm -f /tmp/clock.cron || exit 1
 grep ttntp $R
 # the time zone
-rm -f /etc/opt/sp1/tzyears
+# zone=keep brings no table: the one there stays, so next year's rule still comes
 if [ -f $FEAT/payload/tzyears ]; then
+	rm -f /etc/opt/sp1/tzyears
 	cp $FEAT/payload/tzyears /etc/opt/sp1/tzyears && chmod 644 /etc/opt/sp1/tzyears && $B/tzyear || exit 1
 	chmod 644 /etc/TIMEZONE
 	ZONE=keep

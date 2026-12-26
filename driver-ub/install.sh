@@ -36,7 +36,10 @@ rm -f /etc/rc2.d/S75ub /etc/rc0.d/K75ub
 ln /etc/init.d/ub /etc/rc2.d/S75ub
 ln /etc/init.d/ub /etc/rc0.d/K75ub
 cat ub.c ub.h ub_io.c usb.c usb.h usb_defs.h usb_api.h hub.c hub.h ucd.c udd.c isp116x.c isp116x.h ubstor.c ubstor.h ubhid.c ubhid.h ubjoy.c ubjoy.h ubioc.h master.d-ub ub.pc.o > .src.c
-if cmp -s .src.c .built.c 2>/dev/null; then echo "kernel already carries this ub; the daemon's rc script is in"; exit 0; fi
+# what the kernel was last built with is kept on the system: the payload
+# folder is new at every build and live update
+BUILT=/etc/conf/ub.built; [ -d /etc/conf ] || BUILT=.built.c
+if cmp -s .src.c $BUILT 2>/dev/null && [ -f /boot/UB ] && grep "INCLUDE:UB" /stand/system > /dev/null; then echo "kernel already carries this ub; the daemon's rc script is in"; exit 0; fi
 cp ub.pc.o ub.o
 cp master.d-ub /etc/master.d/ub
 echo "== mkboot"
@@ -44,5 +47,5 @@ echo "== mkboot"
 grep "INCLUDE:UB" /stand/system >/dev/null || echo "INCLUDE:UB" >> /stand/system
 echo "== buildsys"
 /sbin/buildsys || { echo "BUILDSYS FAILED"; exit 1; }
-mv .src.c .built.c
+cp .src.c $BUILT; rm -f .src.c
 echo "== kernel rebuilt; reboot when ready"

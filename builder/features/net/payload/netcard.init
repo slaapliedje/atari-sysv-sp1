@@ -127,8 +127,8 @@ do
 	md|nu|dp|la) ;;
 	*) say "netcard.conf: no card \"$c\" (md, nu, dp or la)"; continue ;;
 	esac
-	# the DaynaPORT and a Riebl are both en0, the SidecarTridge and the
-	# NetUSBee both in the cartridge port: the first of each pair only
+	# the SidecarTridge and the NetUSBee are both in the cartridge port:
+	# the first of the two only
 	case $c in
 	md|nu)	case " $cards " in *" md "*|*" nu "*) continue ;; esac ;;
 	esac
@@ -149,8 +149,9 @@ then
 		asked="$asked $c"
 	done
 	# nobody answered: S68dhcpc need not wait again (the WiFi of a
-	# SidecarTridge may only be slow: that it does ask again)
-	[ -z "$main" -a "$1" != md ] && : > $D/dhcp.none
+	# SidecarTridge, or of the BlueSCSI or ZuluSCSI behind a DaynaPORT,
+	# may only be slow: those it does ask again, for its 40 s)
+	[ -z "$main" -a "$1" != md -a "$1" != dp ] && : > $D/dhcp.none
 fi
 if [ -z "$main" ]
 then

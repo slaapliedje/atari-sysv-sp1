@@ -55,7 +55,8 @@ put cacert.pem $D/share 644
 # the ATW800/2's T425, where there is one: its memory zeroed at boot
 if [ -f $P/S04t425wipe ] && [ -c /dev/link1 ]
 then	rm -f /etc/rc2.d/S04t425wipe
-	cp $P/S04t425wipe /etc/rc2.d/S04t425wipe && chmod 744 /etc/rc2.d/S04t425wipe
+	# the script names /usr/bin; here the program is in $D/bin
+	sed "s,/usr/bin/t425wipe,$D/bin/t425wipe,g" $P/S04t425wipe > /etc/rc2.d/S04t425wipe && chmod 744 /etc/rc2.d/S04t425wipe
 fi
 ls -l $D/bin
 exit 0

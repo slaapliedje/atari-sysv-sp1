@@ -114,7 +114,8 @@ clock() {
 	[ -z "$TZ" ] && note "this login has no TZ: here date shows Greenwich time"
 	if [ -f $S/clock ]; then
 		. $S/clock
-		info "the clock chip is taken to keep `[ "$CHIP" = tos ] && echo 'local time, as TOS keeps it' || echo 'Greenwich time'`"
+		if [ "$CHIP" = tos ]; then ck='local time, as TOS keeps it'; else ck='Greenwich time'; fi
+		info "the clock chip is taken to keep $ck"
 		if [ -z "$SERVER" ]; then
 			note "no time server was chosen: the time is the clock chip's"
 		elif t=`/opt/sp1/bin/ttntp -n $SERVER 2>&1`; then
@@ -181,11 +182,17 @@ system() {
 	rs=`awk -F: '$1 == "root" { print $7 }' /etc/passwd`
 	case "$rs" in
 	""|/sbin/*|/usr/bin/*|/bin/*|/usr/sbin/*) ok "root's shell (${rs:-/sbin/sh}) is there in System Maintenance Mode" ;;
-	*)	prob "root's shell is $rs: System Maintenance Mode says \"No shell\", as only the root filesystem is mounted there."
-		info "croot and kroot are for another shell; root's own is best left empty in /etc/passwd." ;;
+	*)	if grep /etc/opt/sp1/boot/maint /etc/sysinit > /dev/null 2>&1; then
+			ok "root's shell is $rs; System Maintenance Mode uses the stock shell"
+		else
+			prob "root's shell is $rs: System Maintenance Mode says \"No shell\", as only the root filesystem is mounted there."
+			info "croot and kroot are for another shell; root's own is best left empty in /etc/passwd."
+		fi ;;
 	esac
 	n=`uname -n`
-	inh=`awk '$1 !~ /^#/ { for (i = 2; i <= NF; i++) if ($i == "'$n'") f = 1 } END { if (f) print "yes" }' /etc/inet/hosts 2>/dev/null`
+	# the name's line is in hosts.net where that file exists
+	hf=/etc/inet/hosts; [ -f /etc/inet/hosts.net ] && hf="$hf /etc/inet/hosts.net"
+	inh=`awk '$1 !~ /^#/ { for (i = 2; i <= NF; i++) if ($i == "'$n'") f = 1 } END { if (f) print "yes" }' $hf 2>/dev/null`
 	if [ -n "$inh" ]; then
 		ok "the host name $n is in /etc/inet/hosts"
 	else
