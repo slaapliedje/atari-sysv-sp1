@@ -1,0 +1,53 @@
+.TH XIRCRC 4 "December 2026" "sp1" "Atari System V add-ons"
+.SH NAME
+xircrc \- settings of the xirc chat window
+.SH SYNOPSIS
+.I ~/.xircrc
+.SH DESCRIPTION
+.BR xirc (1)
+keeps the answers of its Connect dialog in this file and reads them
+at its next start.
+It writes the whole file each time OK is pressed in that dialog.
+.PP
+Each line is
+.IR key = value ,
+with nothing around the = sign.
+Lines without = and keys not listed here are ignored.
+.TP
+.B nick
+The nickname.
+.TP
+.B server
+The server's name.
+When the file has none: irc.libera.chat.
+.TP
+.B port
+The port number.
+When the file has none: 6697.
+.TP
+.B tls
+1 to connect with TLS, 0 without.
+When the file has none: 1.
+.TP
+.B name
+The real name shown to others.
+May be empty.
+.TP
+.B channels
+Channels to join once connected, with commas between them.
+May be empty.
+.SH EXAMPLES
+.nf
+	nick=mynick
+	server=irc.example.org
+	port=6697
+	tls=1
+	name=
+	channels=#first,#second
+.fi
+.SH NOTES
+For a user whose home directory is /, the file is
+.IR /.xircrc .
+.SH SEE ALSO
+.BR xirc (1),
+.BR sp1 (1)

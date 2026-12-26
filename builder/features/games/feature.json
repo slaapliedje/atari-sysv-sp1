@@ -5,7 +5,13 @@
     "1": "First numbered version (patcher 1.2).",
     "2": "Installs in /opt/NAME itself, no longer through links to /home/sp1/opt."
   },
-  "description": "Installs the game packages of github.com/slaapliedje/asv-games with pkgadd: NetHack 5.0 (in a terminal, or in an X window with tiles: nethack -x), ttycity and vtcity (Micropolis, the open-source SimCity, in a terminal) and the classic BSD terminal games (tetris-bsd, robots, snake, worm, hangman, adventure, trek, backgammon, hack and some thirty more). With x11, each package puts its games in the Games drawer of the panel (the joystick), and pkgrm takes them out again. The games are AMIX programs, so this adds amx. They take about 15 MB, on /home (the root filesystem has too little room): /opt/nethack and the others are links to /home/sp1/opt.",
+  "help": {
+    "nethack": "yes (the default) installs NetHack; no leaves it out.",
+    "city": "yes (the default) installs ttycity and vtcity (Micropolis); no leaves them out.",
+    "bsdgames": "yes (the default) installs the BSD terminal games; no leaves them out.",
+    "dist": "The folder with the game packages. The patcher download already has it."
+  },
+  "description": "Installs the game packages of github.com/slaapliedje/asv-games with pkgadd: NetHack 5.0 (in a terminal, or in an X window with tiles: nethack -x), ttycity and vtcity (Micropolis, the open-source SimCity, in a terminal) and the classic BSD terminal games (tetris-bsd, robots, snake, worm, hangman, adventure, trek, backgammon, hack and some thirty more). With x11, each package puts its games in the Games drawer of the panel (the joystick), and pkgrm takes them out again. The games are AMIX programs, so this adds amx. They take about 15 MB, on /opt (a filesystem of its own, the optfs feature): each package installs in /opt/NAME (/opt/nethack and so on).",
   "requires": [
     "amx",
     "optfs"

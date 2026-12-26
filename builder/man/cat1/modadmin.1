@@ -1,0 +1,88 @@
+MODADMIN(1)                 Atari System V add-ons                 MODADMIN(1)
+
+NAME
+     modadmin - load, unload and list loadable kernel modules (drivers)
+
+SYNOPSIS
+     /sbin/modadmin -l name|path ...
+     /sbin/modadmin -u id ...
+     /sbin/modadmin -U name ...
+     /sbin/modadmin -q id ...
+     /sbin/modadmin -Q name ...
+     /sbin/modadmin -s | -S
+     /sbin/modadmin -d dir[:dir]
+     /sbin/modadmin -D
+     /sbin/modadmin -r cdev|sdev name major ...
+
+DESCRIPTION
+     The  patcher's  drivers  feature puts a module loader into the kernel.  A
+     driver is then a file in /etc/conf/mod.d that is loaded into the  running
+     kernel  when it is needed, and only where its hardware answers.  modadmin
+     is the command that loads, unloads and lists these modules.
+
+     You seldom need it: the boot script /etc/init.d/dlm and  the  other  boot
+     scripts  load  the modules.  Its common use is modadmin -s to see what is
+     loaded.  Run it as root.
+
+     Exactly one option is given, as the first argument.
+
+OPTIONS
+     -l name|path ...
+            Load each module, by name (looked for in the module  search  path)
+            or by path.  Prints "NAME: loaded, id N" for each.
+
+     -u id ...
+            Unload the module with that id.  Id 0 unloads every module that is
+            not in use.
+
+     -U name ...
+            Unload by name.
+
+     -q id ...
+            Print  the  full  status of a loaded module: name, id, path, size,
+            address, reference count and what it provides.
+
+     -Q name ...
+            The same, by name.  It fails (exit status 1) when  the  module  is
+            not loaded; the boot scripts use this to ask "is it loaded?".
+
+     -s     One  line for each loaded module: id, reference count, dependents,
+            address, size, name.
+
+     -S     The full status of every loaded module.
+
+     -d dir[:dir]
+            Put directories in front of the module search path.
+
+     -D     Set the search path back to its default, /etc/conf/mod.d.
+
+     -r cdev|sdev name major ...
+            Register one or more  major  device  numbers  (1  to  255)  for  a
+            character  driver  (cdev)  or  a STREAMS driver (sdev).  The first
+            open of a device with that major then loads module name.
+
+FILES
+     /etc/conf/mod.d
+            Where modules are looked for.
+
+     /etc/conf/mod_register, /etc/conf/mod_load, /etc/conf/mod_try
+            What is registered, loaded and tried at boot: see modregister(4).
+
+EXAMPLES
+     modadmin -s
+     modadmin -l ktt
+     modadmin -U ktt
+
+SEE ALSO
+     sp1(1), mkksym(1), ktt(1), modregister(4)
+
+NOTES
+     Exit status: 0, 1 if any operand failed,  2  for  wrong  usage  (a  usage
+     message is printed).
+
+     The  loader  and this command come from the DLM module loader, a separate
+     open-source project included with sp1; they are not written by sp1.
+
+     /sbin is not on an ordinary user's PATH: type /sbin/modadmin.
+
+sp1                              December 2026                     MODADMIN(1)

@@ -1,0 +1,45 @@
+MWMCOLOUR(1)                Atari System V add-ons                MWMCOLOUR(1)
+
+NAME
+     mwmcolour - colour or monochrome resources for Motif's window manager
+
+SYNOPSIS
+     mwmcolour [colour|mono]
+
+DESCRIPTION
+     mwmcolour  chooses which resource file Motif's window manager, mwm, reads
+     in an X session on the graphics card.
+
+     With no argument it prints which one is in use: colour, mono, or  "other"
+     when the file in use is neither (your own).
+
+     colour  puts  sp1's  colour resources in place.  mono puts back a copy of
+     the stock file, which was made for the TT's monochrome screen.  color  is
+     accepted for colour.
+
+     Run it as root.  A change takes effect at the next login.  The stock file
+     in /usr/lib/X11/app-defaults is never changed.
+
+FILES
+     /opt/sp1/lib/app-defaults/Mwm
+            The file mwm reads in the session: a copy of one of the two below.
+
+     /opt/sp1/lib/app-defaults/Mwm.colour
+            sp1's colour resources.
+
+     /opt/sp1/lib/app-defaults/Mwm.mono
+            A copy of the stock monochrome file.
+
+     /opt/sp1/lib/mwm
+            The  script the Motif entry of /etc/X11/wms starts.  It runs Motif
+            2.3.8's mwm (/opt/amix/X11R6/bin/mwm, from the motif feature) when
+            that is installed, else the stock /usr/bin/X11/mwm.
+
+NOTES
+     The patcher's x11 option mwm_colour makes the first choice when the image
+     is built.
+
+SEE ALSO
+     setwm(1), wms(4), sp1(1)
+
+sp1                              December 2026                    MWMCOLOUR(1)

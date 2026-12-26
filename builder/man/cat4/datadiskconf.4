@@ -1,0 +1,54 @@
+DATADISKCONF(4)             Atari System V add-ons             DATADISKCONF(4)
+
+NAME
+     datadisk.conf - the data disk's filesystems (/etc/opt/sp1/datadisk.conf)
+
+SYNOPSIS
+     /etc/opt/sp1/datadisk.conf
+
+DESCRIPTION
+     The file lists the filesystems the boot script datadisk(1) mounts at boot
+     and  unmounts at shutdown.  The patcher's datadisk feature writes it when
+     the disk image is built.
+
+     Each line has three fields separated by spaces:
+
+     1.     The block device, for example /dev/dsk/c1d0s0.
+
+     2.     The raw device of the same slice, for example /dev/rdsk/c1d0s0.
+
+     3.     The mount point, for example /data.
+
+     The device names carry the disk's SCSI ID:  c1d0  is  ID  1.   The  first
+     filesystem  is  slice  0  and is mounted at /data, the next is slice 1 at
+     /data2, then /data3 and so on.
+
+     There are no comment lines: every line is taken  as  a  filesystem.   The
+     mount point must exist as a directory or the line is skipped.
+
+FILES
+     /etc/opt/sp1/datadisk.conf
+            The file.
+
+     /etc/datadisk.conf
+            Its place on older installs; read if the file above is missing.
+
+     /etc/vfstab
+            Holds a matching line for each filesystem.
+
+EXAMPLES
+     A 4 GB data disk at SCSI ID 1:
+
+            /dev/dsk/c1d0s0 /dev/rdsk/c1d0s0 /data
+            /dev/dsk/c1d0s1 /dev/rdsk/c1d0s1 /data2
+
+NOTES
+     If  the  disk is moved to another SCSI ID, change the names both here and
+     in /etc/vfstab.  The device nodes for the new ID  may  have  to  be  made
+     first;  the  patcher makes them only for the ID chosen when the image was
+     built.
+
+SEE ALSO
+     sp1(1), datadisk(1)
+
+sp1                              December 2026                 DATADISKCONF(4)

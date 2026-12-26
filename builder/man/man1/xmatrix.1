@@ -1,0 +1,48 @@
+.TH XMATRIX 1 "December 2026" "sp1" "Atari System V add-ons"
+.SH NAME
+xmatrix \- a screen saver for X: falling green characters
+.SH SYNOPSIS
+.B xmatrix
+.RB [ \-now ]
+.SH DESCRIPTION
+.B xmatrix
+waits for the X server's screen saver and, while it is on, draws
+falling green characters instead of a blank screen.
+The first key press or mouse move ends it, as with the blank screen.
+.PP
+The X session starts
+.B xmatrix
+by itself when the first line of
+.I /etc/X11/saver
+is
+.BR matrix .
+Any other word there leaves the server's plain blank screen.
+.PP
+The idle time before the saver starts is the X server's own.
+Change it with
+.BR "xset s" " SECONDS."
+.SH OPTIONS
+.TP
+.B \-now
+Show the saver at once, until a key, a click or a mouse move.
+.SH FILES
+.TP
+.I /etc/X11/saver
+One word:
+.B matrix
+or
+.BR blank .
+The patcher's x11 option
+.B saver
+writes it.
+It is read at each login.
+.SH EXAMPLES
+Start the saver after five minutes without input:
+.PP
+.nf
+	xset s 300
+.fi
+.SH SEE ALSO
+.BR ttpanel (1),
+.BR wms (4),
+.BR sp1 (1)

@@ -5,6 +5,10 @@
     "1": "First version (patcher 1.6): text-mode TOS programs.",
     "2": "GEM programs: their windows, menus and dialogs are X windows, with scalable fonts as SpeedoGDOS gives them. AtariWorks (not included) is the program it was made with."
   },
+  "help": {
+    "tosrun": "The folder with the built tosrun and tosgem programs. The patcher download already has it.",
+    "fonts": "The folder with the Bitstream Speedo outline fonts that GEM programs use. The patcher download already has it."
+  },
   "description": "tosrun runs an Atari TOS program as an ordinary Unix process: tosrun PROGRAM.TTP arguments. The 68030 runs the program's own code; tosrun loads it and carries out its GEMDOS, BIOS and XBIOS calls with Unix ones: the console is the terminal, files are Unix files (C:\\DIR\\FILE.TXT is /DIR/FILE.TXT, an existing name found in any case). Programs built with mintlib (gcc) run. With X11R6.3 (the x11 feature), GEM programs run too, in the spirit of Apple's A/UX: tosrun WORKS.PRG in an X session, each GEM window an X window of its own beside the Unix programs' windows, and the fonts a program with GDOS sees are X's (Bitstream Courier and Charter outlines are installed with it). Made and tested with AtariWorks 1.207, which is not included: bring your own copy; other GEM programs are untested, and printing is not there yet. Programs that touch the hardware stop with a message. -m sets the memory beyond the program's size in KB, -v and -vv trace its calls. Installed in /opt/sp1/bin.",
   "host": "host.py",
   "guest": "install.sh",

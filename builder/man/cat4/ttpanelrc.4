@@ -1,0 +1,103 @@
+TTPANELRC(4)                Atari System V add-ons                TTPANELRC(4)
+
+NAME
+     ttpanelrc - the front panel's buttons and drawers
+
+SYNOPSIS
+     ~/.ttpanelrc
+     /etc/X11/ttpanelrc
+     /etc/X11/ttpanel.d/NAME.xxx
+
+DESCRIPTION
+     These files say which buttons ttpanel(1) shows.
+
+     The  panel reads your own ~/.ttpanelrc.  If you have none, or it holds no
+     button, it reads /etc/X11/ttpanelrc, which is the same for everyone.   If
+     that  is  missing  too,  it  uses a built-in set.  After that it adds the
+     drawer entries from every file in /etc/X11/ttpanel.d.
+
+   Button lines
+     One button per line, three parts with colons between them:
+
+          Label : icon : command
+
+     Label is the text under the button (up to 31 characters).   icon  is  one
+     of:  term,  files,  edit,  calc, book, load, game, joystick, clock, mail,
+     paint, tool, screen, exit.  command  is  run  through  /bin/sh  when  the
+     button is clicked.
+
+     Empty lines and lines that start with # are ignored.
+
+     A  button  is shown only if the first word of its command is a program on
+     the system (looked for along the PATH, or at the path given).  A  command
+     that starts with VAR=value, or has shell syntax in it (one of ; | & $ ` (
+     < >), is always shown.
+
+   Drawers
+     A  button  whose command is drawer NAME is a drawer.  Lines after it that
+     start with > are the buttons inside it:
+
+          Games : joystick : drawer games
+          > Eyes : game : xeyes
+
+     A drawer with nothing to show in it is not shown.
+
+   Files in /etc/X11/ttpanel.d
+     A package adds its programs to a drawer by installing a file  here.   The
+     file's  name  up  to  the first dot is the drawer's name; the rest of the
+     name is free, so several packages can add to one drawer.  Each line is  a
+     button line as above, without the >.
+
+     A line of the form
+
+          = Label : icon
+
+     gives  the  label  and  icon of the drawer's own button.  It is used only
+     when the panel has no button for that drawer yet and  has  to  make  one.
+     Without  such  a  line  the  new  button  is named after the file, with a
+     capital first letter, and gets the tool icon.
+
+     When a program is both a drawer entry from this  directory  and  a  plain
+     button, only the drawer entry is shown.
+
+     Removing  the  file takes the entries out of the drawer again.  The panel
+     notices changes to the directory by itself.
+
+EXAMPLES
+     The file /etc/X11/ttpanelrc as the x11 feature writes it:
+
+          Terminal : term  : xterm
+          Files    : files : wish
+          Editor   : edit  : textedit
+          Calc     : calc  : xcalc
+          Manuals  : book  : xman
+          Load     : load  : xload
+          Screen   : screen : atwconf
+          Games    : joystick : drawer games
+
+     The file /etc/X11/ttpanel.d/system.usb that puts usbconf  into  a  System
+     drawer:
+
+          = System : screen
+          USB : joystick : usbconf
+
+     To have buttons of your own:
+
+          cp /etc/X11/ttpanelrc $HOME/.ttpanelrc
+
+     Change the copy, then choose Reload in the panel's right-button menu.
+
+NOTES
+     The  panel's  own  menu  (Add, Edit, Remove, Move) rewrites ~/.ttpanelrc.
+     Comments in the file are lost when it does.
+
+     At most 24 buttons, and 64 drawer entries in all, are  read.   A  command
+     can be up to 255 characters long.
+
+     The  x11  feature  writes  /etc/X11/ttpanelrc only if it is not there, so
+     your changes to it are kept over an update.
+
+SEE ALSO
+     ttpanel(1), sp1(1)
+
+sp1                              December 2026                    TTPANELRC(4)

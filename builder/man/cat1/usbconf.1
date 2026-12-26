@@ -1,0 +1,58 @@
+USBCONF(1)                  Atari System V add-ons                  USBCONF(1)
+
+NAME
+     usbconf - USB devices, disks and joysticks in a window
+
+SYNOPSIS
+     usbconf [-l]
+
+DESCRIPTION
+     usbconf shows what the USB driver (ub) knows, on three pages:
+
+     Devices
+            Everything  plugged in: address, vendor and product numbers, kind,
+            maker and product name.
+
+     Disks  The USB disks, each  as  /dev/dsk/usbN,  with  the  buttons  Mount
+            read-only,  Mount  read-write and Unmount.  Mount puts the stick's
+            first FAT partition on the directory /usbN  (made  if  it  is  not
+            there)  with  the  pcfs  file  system.   Only  root  can mount and
+            unmount.
+
+     Joysticks
+            Each joystick live: every axis, hat and button as it moves, so the
+            layout of a controller can be found by trying it.
+
+     The lists are read again every two seconds.  The front panel  has  a  USB
+     button for usbconf in its System drawer.
+
+OPTIONS
+     -l     Print  the state of the driver, the devices and the disks as text,
+            and exit.  This works without X.
+
+FILES
+     /dev/ub0
+            The USB driver's control device.
+
+     /dev/joyN
+            The joysticks.
+
+     /dev/dsk/usbN
+            The USB disks (the whole stick).
+
+     /etc/mnttab
+            Read to see which disks are mounted.
+
+NOTES
+     Mounting needs the pcfs feature and a FAT partition on the stick.
+
+     Unmount a stick mounted read-write before pulling it out.
+
+     Without the USB daemon (ubtool daemon, started at boot) no device is ever
+     found; the window says so.  It also says when the ub module is not loaded
+     ("No USB driver") or when no USB card answers.
+
+SEE ALSO
+     ubtool(1), ttpanel(1), sp1(1)
+
+sp1                              December 2026                      USBCONF(1)

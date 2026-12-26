@@ -1,0 +1,84 @@
+.TH ACSISTAT 1 "December 2026" "sp1" "Atari System V add-ons"
+.SH NAME
+acsistat \- show the disks found on the ACSI port
+.SH SYNOPSIS
+.B acsistat
+.RI [ target ]
+.SH DESCRIPTION
+.B acsistat
+prints what the
+.B acsi
+driver found on the ACSI port (the ST-style hard disk port).
+For each disk it shows the size in MB and sectors,
+the System V slices if the disk has a System V label,
+and how many sectors were read and written and how many requests
+failed since the driver was loaded.
+.PP
+With no argument it shows every target, 0 to 7.
+With
+.I target
+it shows that one only.
+There are no options.
+.PP
+A disk's size is taken from its Atari or PC partition table.
+A disk with neither shows
+"size not known (no partition table): its first 2 GB are offered".
+A disk without a System V label shows
+"no System V label: /dev/dsk/acsi0sf (the whole disk) only";
+use slice f for such a disk, a TOS disk for example.
+.PP
+Run it as root: the disk devices are readable by root only.
+.SH DIAGNOSTICS
+.TP
+"acsistat: no ACSI disk (or the acsi module is not loaded)"
+Nothing was found.
+Exit status 1.
+.TP
+"no such disk (or the acsi module is not loaded)"
+The target asked for is not there.
+.SH FILES
+.TP
+.BR /dev/dsk/acsi0s0 " to " acsi7sf ", " /dev/rdsk/acsi0s0 " to " acsi7sf
+Named acsi, the target (0 to 7), s, the slice (0 to f); block and raw.
+Slice f is the whole disk.
+.TP
+.B /etc/conf/mod.d/acsi
+The driver module, tried at every boot (/etc/conf/mod_try).
+.SH EXAMPLES
+.nf
+.RS
+acsistat
+mount \-F pcfs /dev/dsk/acsi0sf /tos
+.RE
+.fi
+.PP
+A card put in while the system runs is found by loading the driver
+again, with nothing on ACSI mounted:
+.PP
+.nf
+.RS
+modadmin \-U acsi; modadmin \-l acsi
+.RE
+.fi
+.SH NOTES
+Do not use the floppy and an ACSI disk at the same time:
+they share one chip.
+.PP
+Disks are reached up to 2 GB; disks and adapters that do not know the
+ICD command form, up to 1 GB.
+.PP
+Reading and writing have been tried on one real TT030 with an
+UltraSatan and a TOS card.
+A disk with a System V label (a UFS filesystem on ACSI) and the floppy
+alongside have not been tried on real hardware, only in the Hatari
+emulator.
+.PP
+Loaded as a module, the driver comes too late for /etc/vfstab's mounts
+at boot.
+A disk cannot be given a System V label from this driver.
+.SH SEE ALSO
+.BR sp1 (1),
+.BR idestat (1),
+.BR mount_pcfs (1),
+.BR rootdisk (1),
+.BR modadmin (1)

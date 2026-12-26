@@ -1,0 +1,66 @@
+ASVBOOT(1)                  Atari System V add-ons                  ASVBOOT(1)
+
+NAME
+     asvboot  -  ASVBOOT.PRG,  a  TOS program that starts System V from an IDE
+     disk
+
+SYNOPSIS
+     ASVBOOT.PRG
+
+DESCRIPTION
+     The TT's ROM starts systems from SCSI and ACSI  disks,  never  from  IDE.
+     ASVBOOT.PRG  is  a  TOS  program (not a Unix command) that does the ROM's
+     part for an IDE disk.  You need it only when the System V disk is on IDE.
+
+     Put it in the AUTO folder of a boot floppy or of a TOS partition  the  TT
+     starts from, or run it from the TOS desktop.  It takes no arguments.
+
+     It  prints  "ASVBOOT: Atari System V from IDE", looks for a System V disk
+     on the IDE master, then the slave, loads the System V  boot  loader  from
+     it, says where it found it and then "Starting in 3 s; any key for TOS." A
+     key in those three seconds returns to TOS ("Staying in TOS.").  Otherwise
+     System V starts.
+
+     When  it cannot go on it says why, waits three seconds (or for a key) and
+     returns to TOS.
+
+DIAGNOSTICS
+     "No IDE interface at 0xF00000."
+            There is no IDE adapter.
+
+     "No System V disk on IDE (no UNX partition with a boot slice)."
+
+     "The boot slice has no loader header."
+
+     "The loader header is not one this program knows."
+
+     "Not enough memory."
+
+     "The load buffer is where the loader's stack goes."
+
+     "This program is where the loader goes: run it with less loaded first."
+            Start it earlier, with fewer programs and accessories loaded.
+
+     "Read error on the IDE disk."
+
+FILES
+     /etc/opt/sp1/boot/ASVBOOT.PRG
+            A copy kept on the installed system.
+
+     IDE boot only/ASVBOOT.PRG
+            The copy the patcher writes in a folder beside the new disk image,
+            with a short ABOUT.TXT.
+
+NOTES
+     The IDE drive must support LBA (any CF card does).  The disk  image  must
+     have been built with the patcher's diskboot feature.
+
+     Do  not copy the file to a BlueSCSI's or ZuluSCSI's SD card.  A system on
+     SCSI or ACSI does not need it.
+
+     Tried in the Hatari emulator only, not yet on real hardware.
+
+SEE ALSO
+     sp1(1), rootdisk(1), idestat(1), bootmenu(1)
+
+sp1                              December 2026                      ASVBOOT(1)

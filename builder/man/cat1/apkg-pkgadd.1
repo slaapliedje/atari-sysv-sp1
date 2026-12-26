@@ -1,0 +1,72 @@
+APKG-PKGADD(1)              Atari System V add-ons              APKG-PKGADD(1)
+
+NAME
+     apkg-pkgadd  -  install  an AMIX package safely on Atari System V (run by
+     apkg)
+
+SYNOPSIS
+     /usr/amx/bin/apkg-pkgadd [options] -d DATASTREAM PKGINST
+
+DESCRIPTION
+     apkg, the package client for Amiga UNIX  software,  runs  apkg-pkgadd  in
+     place  of pkgadd whenever it installs a package.  /etc/apkg.conf names it
+     (pkgadd=/usr/amx/bin/apkg-pkgadd).  You do not run it yourself; this page
+     explains what it does and the messages you may see during apkg install.
+
+     Before the package is installed, apkg-pkgadd
+
+     - unpacks the package file DATASTREAM into a work directory;
+
+     - refuses the package if it would put anything outside  /opt/amix  (apart
+       from apkg's own files and the paths listed in apkgallow(4)).  Many AMIX
+       packages  would  otherwise  replace  this  system's  own  commands  and
+       libraries;
+
+     - runs amixify(1) on the package's files, so its programs  use  AMIX's  C
+       library, and records their new checksums.
+
+     Then  it hands the unpacked package to the real package installer (apkg's
+     own /usr/apkg/bin/pkgadd, or the system's /usr/sbin/pkgadd when  that  is
+     missing) with the other options unchanged.  Afterwards it sets the owners
+     and  groups  of  the  package's  files,  and  links  the package's shared
+     libraries into /usr/amx so that AMIX programs find them.
+
+     A refused package gives
+
+     apkg-pkgadd: NAME would install outside /opt/amix, over Atari System V's own files:
+
+     followed by up to eight of the paths and "Not installed."
+
+ENVIRONMENT
+     APKG_ANYWHERE
+            Set to 1: install the package even though  it  has  files  outside
+            /opt/amix.  This can replace files of the system itself.
+
+     APKG_ENGINE
+            The package installer to run instead of the default.
+
+     TMPDIR
+            Where  the package is unpacked.  Without it: /opt/apkg/tmp if that
+            directory exists, else /home/tmp if that exists, else /var/tmp.
+
+FILES
+     /etc/apkg.allow
+            Paths  outside  /opt/amix   that   packages   may   install:   see
+            apkgallow(4).
+
+     /etc/apkg.conf
+            apkg's settings, naming this command.
+
+SEE ALSO
+     sp1(1), apkg-pkgrm(1), amixify(1), apkgallow(4)
+
+NOTES
+     The  exit  status  is  the package installer's, or 1 when the package was
+     refused or could not be unpacked.
+
+     Other messages: "apkg-pkgadd: expects [options] -d  DATASTREAM  PKGINST",
+     "apkg-pkgadd: NAME is not in FILE", "apkg-pkgadd: cannot unpack FILE".
+
+     /usr/amx is a link to /opt/sp1/amx.
+
+sp1                              December 2026                  APKG-PKGADD(1)

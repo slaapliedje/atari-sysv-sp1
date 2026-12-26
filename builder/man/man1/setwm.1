@@ -1,0 +1,67 @@
+.TH SETWM 1 "December 2026" "sp1" "Atari System V add-ons"
+.SH NAME
+setwm \- choose the window manager X sessions start
+.SH SYNOPSIS
+.B setwm
+.br
+.B setwm
+.I NAME
+.br
+.B setwm \-d
+.I NAME
+.br
+.B setwm \-u
+.SH DESCRIPTION
+.B setwm
+shows or sets which window manager an X session starts.
+The names come from
+.IR /etc/X11/wms ;
+only those whose program is installed count.
+.PP
+With no argument it prints the names installed, everyone's default,
+and your own choice if you have one.
+.PP
+With a
+.I NAME
+it makes that window manager yours from the next login on.
+The choice is kept in
+.IR ~/.wm .
+The chooser on the login screen sets the same file.
+.SH OPTIONS
+.TP
+.BI \-d " NAME"
+Set everyone's default, used by users who have no
+.IR ~/.wm .
+This writes
+.I /etc/X11/wm
+and so needs root.
+.TP
+.B \-u
+Forget your own choice: you get the default again.
+.SH FILES
+.TP
+.I /etc/X11/wms
+The window managers that can be chosen.
+.TP
+.I /etc/X11/wm
+Everyone's default.
+When it is missing or empty, setwm shows olvwm as the default.
+.TP
+.I ~/.wm
+Your own choice.
+.SH EXAMPLES
+.nf
+	setwm
+	setwm twm
+	setwm \-d olvwm\-panel
+.fi
+.SH NOTES
+A name that is not installed is refused:
+"no window manager NAME (setwm lists them)".
+.PP
+A change counts from the next login; the running session is not touched.
+.SH SEE ALSO
+.BR wmchooser (1),
+.BR wms (4),
+.BR mwmcolour (1),
+.BR sp1 (1)

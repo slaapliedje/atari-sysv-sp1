@@ -38,6 +38,12 @@ def payload_tar(path, features, order, work, release="source", used=None, keep=(
     with tarfile.open(path, "w", format=tarfile.USTAR_FORMAT) as tf:
         add(tf, "rel/run.sh", src=RUN)
         add(tf, "rel/asvsettings", src=os.path.join(HERE, "guest", "asvsettings"), mode=0o755)
+        # the manual: sources and the pages formatted on the PC (man/mkcat.sh)
+        for sub in ("man1", "man4", "cat1", "cat4"):
+            d = os.path.join(HERE, "man", sub)
+            if os.path.isdir(d):
+                for n in sorted(os.listdir(d)):
+                    add(tf, "rel/man/%s/%s" % (sub, n), open(os.path.join(d, n), "rb").read())
         add(tf, "rel/features.list", ("\n".join(order) + "\n").encode())
         # what this build installs, for /etc/asvfeatures: a later patcher
         # reads it to know what the system has (name version patcher date)

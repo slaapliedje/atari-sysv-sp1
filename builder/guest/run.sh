@@ -55,6 +55,11 @@ esac
 if [ -f /opt/manx/share/cacert.pem ]; then
 	MANX_CAFILE=/opt/manx/share/cacert.pem; export MANX_CAFILE
 fi
+# the manual pages of sp1's commands: man asvcheck, man sp1 for the list
+case ":$MANPATH:" in
+*:/opt/sp1/man:*)	;;
+*)	MANPATH=${MANPATH:-/usr/share/man:/usr/local/man}:/opt/sp1/man; export MANPATH ;;
+esac
 EOT
 chmod 644 /etc/opt/sp1/profile
 grep '/etc/opt/sp1/profile' /etc/profile > /dev/null ||
@@ -96,6 +101,34 @@ SETD=/etc/opt/sp1/settings
 if [ -f $REL/asvsettings ]; then
 	rm -f /opt/sp1/bin/asvsettings
 	/usr/bin/cp $REL/asvsettings /opt/sp1/bin/asvsettings && chmod 755 /opt/sp1/bin/asvsettings
+fi
+# the manual: /opt/sp1/man, sources first and the formatted pages after
+# them, so that man takes those as up to date and does not run nroff
+if [ -d $REL/man ]; then
+	for s in man1 man4 cat1 cat4
+	do	[ -d $REL/man/$s ] || continue
+		[ -d /opt/sp1/man/$s ] || mkdir -p /opt/sp1/man/$s
+		/usr/bin/cp $REL/man/$s/* /opt/sp1/man/$s/
+		chmod 755 /opt/sp1/man /opt/sp1/man/$s; chmod 644 /opt/sp1/man/$s/*
+	done
+	# a system with no man of its own (the runtime images): a small one
+	# that shows the formatted pages
+	if [ ! -f /usr/ucb/man -a ! -f /usr/bin/man ]; then
+		cat > /opt/sp1/bin/man <<'EOT'
+#!/sbin/sh
+# man - shows sp1's manual pages (this system has no man of its own)
+[ $# -ge 1 ] || { echo "usage: man NAME (man sp1 lists sp1's commands)"; exit 2; }
+for n in "$@"
+do	f=
+	for s in 1 4
+	do	[ -f /opt/sp1/man/cat$s/$n.$s ] && { f=/opt/sp1/man/cat$s/$n.$s; break; }
+	done
+	[ -n "$f" ] || { echo "man: no page for $n in /opt/sp1/man"; continue; }
+	if [ -t 1 ]; then pg $f; else cat $f; fi
+done
+EOT
+		chmod 755 /opt/sp1/bin/man
+	fi
 fi
 flat() { echo "$1" | sed 's|/|%|g'; }
 snap() {
@@ -236,7 +269,7 @@ cp /tmp/asvfeatures.new $M && chmod 644 $M
 rm -f /tmp/asvfeatures.new
 echo "== $M"; cat $M
 if [ -n "$LIVE" ]; then
-	rm -rf $STATE $REL/features $REL/features.list $REL/features.new $REL/bin $REL/asvsettings
+	rm -rf $STATE $REL/features $REL/features.list $REL/features.new $REL/bin $REL/asvsettings $REL/man
 	sync
 	if [ -n "$LIVEBOOT" ]; then echo "LIVE DONE REBOOT"; else echo "LIVE DONE"; fi
 	exit 0
@@ -244,7 +277,7 @@ fi
 echo "== all features done; restoring /etc/rc2.d/S75rpc and halting"
 cp $REL/S75rpc.orig /etc/rc2.d/S75rpc
 chmod 744 /etc/rc2.d/S75rpc
-rm -rf $STATE $REL/features $REL/run.sh $REL/features.list $REL/S75rpc.orig $REL/asvsettings
+rm -rf $STATE $REL/features $REL/run.sh $REL/features.list $REL/S75rpc.orig $REL/asvsettings $REL/man
 kill $FLUSH
 echo "BUILD DONE"
 cat $REL/log > /dev/dsk/c3d0sf

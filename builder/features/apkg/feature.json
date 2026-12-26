@@ -5,7 +5,14 @@
     "1": "First numbered version (patcher 1.2).",
     "2": "/opt/amix and apkg's cache are on /opt, no longer on /home."
   },
-  "description": "apkg and its package engine from pkg.amigaux.org, installed through sp1's hooks (packages are refused unless they stay in /opt/amix, and their programs are pointed at /usr/amx). /opt/amix, the package cache and the unpacking space live on /home (the vanilla root is small). /etc/apkg.allow lets the shared X11R6.3, Motif and CDE packages put their few links and init script outside /opt/amix; amix_base_stub=yes registers amix-base as installed so CDE's dependency is met without AMIX's init scripts. The build runs 'apkg update' over the network. Afterwards: apkg install gzip grep ... cde",
+  "help": {
+    "pkgdir": "The folder with the apkg and engine package files. The patcher download already has it.",
+    "apkg": "The file name of the apkg package in the package folder. The patcher download already has it.",
+    "apkgeng": "The file name of the package engine's package in the package folder. The patcher download already has it.",
+    "amix_base_stub": "yes (the default) records amix-base as installed, so that CDE's dependency on it is met without AMIX's own init scripts. no leaves it out.",
+    "amixify": "A prebuilt amixify program. The patcher download already has it. Empty: it is built on this computer."
+  },
+  "description": "apkg and its package engine from pkg.amigaux.org, installed through sp1's hooks (packages are refused unless they stay in /opt/amix, and their programs are pointed at /usr/amx). /opt/amix, the package cache (/opt/apkg/cache) and the unpacking space (/opt/apkg/tmp) are on /opt, a filesystem of its own (the optfs feature). /etc/apkg.allow lets the shared X11R6.3, Motif and CDE packages put their few links and init script outside /opt/amix; amix_base_stub=yes registers amix-base as installed so CDE's dependency is met without AMIX's init scripts. The build runs 'apkg update' over the network. Afterwards: apkg install gzip grep ... cde",
   "requires": [
     "amx",
     "net",

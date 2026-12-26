@@ -1,0 +1,134 @@
+.TH DHCPC 1 "December 2026" "sp1" "Atari System V add-ons"
+.SH NAME
+dhcpc \- get the network address from a DHCP server
+.SH SYNOPSIS
+.B /etc/opt/sp1/boot/dhcpc
+.RB [ \-n " | " \-w ]
+.RB [ \-t
+.IR SECS ]
+.RB [ \-v ]
+.RI [ DEVICE ]
+.SH DESCRIPTION
+Atari System V's own network software has no DHCP client.
+.B dhcpc
+asks a DHCP server (usually the router) for an address on the Ethernet
+device
+.I DEVICE
+and prints what it was given, or with
+.B \-w
+writes it to the files the network start reads.
+Without
+.I DEVICE
+it uses /dev/en0.
+.PP
+The devices are /dev/dp0 (DaynaPORT), /dev/nu0 (NetUSBee), /dev/en0 (Riebl)
+and /dev/md0 (the WiFi of a SidecarTridge running MD/Net).
+A device whose name ends in md0 is a special case: the cartridge holds the
+lease itself, so
+.B dhcpc
+asks no server and reads the address from the cartridge.
+.PP
+.B dhcpc
+must run while IP is not yet linked to the device, that is before the
+network is started at boot.
+You do not normally run it by hand: the boot script
+.I /etc/init.d/dhcpc
+does, when
+.BR netsetup (1)
+has turned DHCP on.
+The script is linked twice.
+As S68dhcpc, before the network starts, it runs
+.B dhcpc \-w
+on the device named in
+.IR /etc/inet/dhcpc.dev .
+As S71dhcpc, after the network has started, it runs
+.I /etc/inet/dhcp.sh
+(netmask, broadcast address, default route).
+Without
+.I /etc/inet/dhcpc.dev
+the script does nothing.
+.PP
+The script waits 12 seconds for an answer, and 40 seconds for /dev/md0 or
+when a DaynaPORT is the main card (its WiFi may still be connecting).
+.I /etc/inet/dhcpc.wait
+may hold another number of seconds.
+When no server answers, the card is left without an address, the
+machine's name answers on loopback, and the console says:
+.PP
+.nf
+dhcpc: ...: the network card is left without an address.
+dhcpc: asvcheck says what to look at; netsetup gives it a fixed address.
+.fi
+.PP
+The lease is printed on one line: address, netmask, and where the server
+gave them router, dns, domain, then server and the lease time in seconds.
+The client sends the machine's name, so the router's list of devices shows
+it.
+.SH OPTIONS
+.TP
+.B \-n
+Print the lease only and write nothing.  This is the default.
+.TP
+.B \-w
+Write the lease: the machine's line in the hosts file,
+.I /etc/inet/dhcp.sh
+and, when the server named a name server,
+.IR /etc/resolv.conf .
+.TP
+.BI \-t " SECS"
+Give up after
+.I SECS
+seconds.  The default is 30.
+For /dev/md0 it is how long to wait for the cartridge's WiFi.
+.TP
+.B \-v
+Trace what is sent and received on standard error.
+.SH FILES
+.TP
+.I /etc/opt/sp1/boot/dhcpc
+The program (on the root filesystem, so the network can start whether or
+not /opt is mounted).
+.TP
+.I /etc/init.d/dhcpc
+The boot script, linked as /etc/rc2.d/S68dhcpc and /etc/rc2.d/S71dhcpc.
+.TP
+.I /etc/inet/dhcpc.dev
+The device to ask on.  Written by
+.BR netsetup (1)
+and at every start by
+.BR netcard (1).
+.TP
+.I /etc/inet/dhcpc.wait
+Optional: seconds to wait for an answer at boot.
+.TP
+.I /etc/inet/hosts.net
+The machine's line is written here where this file exists, else in
+.IR /etc/inet/hosts .
+.TP
+.I /etc/inet/dhcp.sh
+Written by \-w, run after the network start.
+.TP
+.I /etc/resolv.conf
+Domain and name servers from the lease.
+.SH EXAMPLES
+To let a slow WiFi adapter have a minute at every start:
+.PP
+.nf
+echo 60 > /etc/inet/dhcpc.wait
+.fi
+.SH SEE ALSO
+.BR sp1 (1),
+.BR netsetup (1),
+.BR netcard (1),
+.BR asvcheck (1),
+.BR netcardconf (4)
+.SH NOTES
+Exit status: 0 with a lease, 1 without one, 2 for a wrong argument.
+.PP
+Leases are not renewed while the system runs.
+The address is asked for only at the start.
+.PP
+Run by hand on a card that the network already uses, it cannot work: the
+drivers allow one user of the device for IP.
+.PP
+The program is not in /opt/sp1/bin and so not on the PATH.

@@ -1,0 +1,103 @@
+.TH ASVSETTINGS 1 "December 2026" "sp1" "Atari System V add-ons"
+.SH NAME
+asvsettings \- show and switch settings that an update found changed
+.SH SYNOPSIS
+.B asvsettings
+.RB [ list ]
+.br
+.B asvsettings diff
+.RI [ FEATURE ]
+.br
+.B asvsettings defaults
+.I FEATURE
+.br
+.B asvsettings keep
+.I FEATURE
+.br
+.B asvsettings forget
+.I FEATURE
+.SH DESCRIPTION
+When the patcher updates a running system (a live update), it installs a
+feature again.
+Some of the files a feature writes are settings that you may have
+changed since, by hand or with a command such as
+.BR netsetup (1),
+.BR atwconf (1)
+or
+.BR setwm (1).
+The update does not lose them.
+For every such file that differs after the update, two copies are kept
+under
+.IR /etc/opt/sp1/settings/FEATURE :
+yours, and the one the patcher would have written.
+Unless the update was told otherwise, yours are put back in place.
+.PP
+.B asvsettings
+shows both copies and switches between them, one feature at a time,
+because a feature's files belong together.
+.PP
+Most of these files are read when the system starts: restart after a
+change.
+.SH OPTIONS
+.TP
+.BR "(no argument)" ", " list
+List what was kept, by feature, and say for each whether yours or the
+patcher's are in use.
+When nothing was kept: "No settings differ from the patcher's."
+.TP
+.BI diff " [FEATURE]"
+Show the differences for one feature, or for all.
+Lines starting with < are yours, lines starting with > the patcher's.
+.TP
+.BI defaults " FEATURE"
+Put the patcher's settings in place.
+.TP
+.BI keep " FEATURE"
+Put yours back in place.
+.TP
+.BI forget " FEATURE"
+Remove both kept copies.
+The files in use stay as they are.
+.PP
+Any other word prints a summary of these forms.
+.SH FILES
+.TP
+.I /etc/opt/sp1/settings/FEATURE/list
+The files of that feature that differ.
+.TP
+.I /etc/opt/sp1/settings/FEATURE/now
+Which copy is in use: yours or new.
+.TP
+.I /etc/opt/sp1/settings/FEATURE/*.yours, *.new
+The two copies of each file.
+In the names, the slashes of the file's path are written as %.
+.SH EXAMPLES
+.nf
+asvsettings
+asvsettings diff net
+asvsettings defaults net
+.fi
+.SH SEE ALSO
+.BR sp1 (1),
+.BR features (4),
+.BR netsetup (1),
+.BR atwconf (1),
+.BR setwm (1)
+.SH NOTES
+Run it as root: the kept copies are readable by root only, and the
+settings files are root's.
+.PP
+Copies are kept only by an update of a running system, and only for a
+feature that was installed before.
+A new disk image has none.
+.PP
+.B "asvsettings diff"
+with no feature, when nothing is kept, prints nothing.
+.PP
+Exit status: 0; 1 when
+.BR keep ,
+.B defaults
+or
+.B forget
+names a feature for which nothing is kept
+("asvsettings: nothing is kept for ..."); 2 for an unknown word.

@@ -1,0 +1,92 @@
+TTPANEL(1)                  Atari System V add-ons                  TTPANEL(1)
+
+NAME
+     ttpanel - front panel for the X desktop: program buttons, drawers, clock
+
+SYNOPSIS
+     ttpanel [-top] [-fn FONT]
+
+DESCRIPTION
+     ttpanel  is a bar along the bottom of the X screen with a button for each
+     program, and a clock.  A click on a button starts its program.
+
+     The session named "OpenLook + panel" on the login  screen  starts  it  by
+     itself.   In  any  other session, type ttpanel & in a terminal.  There is
+     one panel per screen: started a second time, ttpanel brings  the  running
+     one out, says "a panel is already running on this screen" and exits.
+
+   Buttons and drawers
+     The  buttons  come  from  ~/.ttpanelrc,  or,  when  you  have  none, from
+     /etc/X11/ttpanelrc; see ttpanelrc(4).  Without either, the  panel  has  a
+     built-in  set: Terminal, Files, Editor, Calc, Manuals, Load, Screen and a
+     Games drawer.
+
+     A drawer is a button that opens  a  column  of  more  buttons  above  it.
+     Packages   put   their   programs   into   drawers   through   files   in
+     /etc/X11/ttpanel.d; the panel looks  at  that  directory  again  when  it
+     changes.   A  button  whose  program  is  not installed is not shown, and
+     neither is an empty drawer.
+
+   The tab
+     The tab at the left end moves the panel.  Drag its grip to put the  panel
+     anywhere  on  the  screen; it snaps to the edges.  Click the grip to fold
+     the panel down to the tab, and again to unfold  it.   Click  the  padlock
+     above the grip to lock the panel where it is; a locked panel still folds.
+     The  cross  at the foot of the tab closes the panel.  The session goes on
+     without it.
+
+   The menu
+     The right mouse button opens a menu.  On a button: Edit..., Add after...,
+     Remove, Move left and Move right, and on a drawer also Add to  drawer....
+     The menu also has Reload ~/.ttpanelrc and Close panel.  Edit and Add open
+     a  small  dialog for the label, the command and an icon.  Every change is
+     written to ~/.ttpanelrc and shown at once.
+
+   With olvwm
+     Under olvwm (the OpenLook  sessions)  the  panel  also  has  a  workspace
+     switcher,  one  button  per  screen of the virtual desktop, and a Log out
+     button.  Log out starts ttlogout(1).
+
+OPTIONS
+     -top   Start at the top of the screen instead of the  bottom,  until  the
+            panel is moved.
+
+     -fn FONT
+            The  font  for  the button labels.  The default is a 10-point bold
+            Helvetica.
+
+FILES
+     ~/.ttpanelrc
+            Your buttons.
+
+     /etc/X11/ttpanelrc
+            The buttons of every user who has no ~/.ttpanelrc, and  the  model
+            to copy.
+
+     /etc/X11/ttpanel.d
+            Drawer entries that packages install.
+
+     ~/.ttpanel-place
+            Where the panel is, and whether it is locked or folded.
+
+EXAMPLES
+     Start the panel at the top of the screen:
+
+          ttpanel -top &
+
+NOTES
+     The  panel  holds  at  most  24  buttons,  and  64 buttons in all drawers
+     together.
+
+     When the panel's menu rewrites ~/.ttpanelrc, comments in  a  hand-written
+     file are lost.
+
+     What a package put into a drawer cannot be removed from the panel's menu.
+
+     Other  arguments  are  ignored without a message; ttpanel prints no usage
+     text.
+
+SEE ALSO
+     ttpanelrc(4), ttlogout(1), atwconf(1), usbconf(1), wms(4), sp1(1)
+
+sp1                              December 2026                      TTPANEL(1)

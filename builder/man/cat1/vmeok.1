@@ -1,0 +1,67 @@
+VMEOK(1)                    Atari System V add-ons                    VMEOK(1)
+
+NAME
+     vmeok,  vmecard  -  test whether a card answers in the VME slot; the boot
+     script that uses it
+
+SYNOPSIS
+     /etc/opt/sp1/boot/vmeok ADDR ...
+     /etc/init.d/vmecard start
+
+DESCRIPTION
+   vmeok
+     vmeok tries to read one byte  at  each  memory  address  ADDR,  given  in
+     hexadecimal.  It prints nothing.  Its exit status is the answer: 0 when a
+     byte  could  be  read  at  every  address, 1 when one of them has nothing
+     behind it.  It is made for boot scripts that must know whether a card  is
+     in the VME slot before a driver touches it.  A read from an address where
+     nothing  answers does not hurt the system: each read is done in a process
+     of its own.  It reads through /dev/mem, so it needs root.
+
+   vmecard
+     The stock driver for a Riebl Ethernet card hangs the boot when a graphics
+     card is in the VME slot instead, because a graphics card's memory answers
+     at the Riebl's address.  The patcher therefore ships the system with  the
+     search  for  a  Riebl  switched  off, and vmecard looks at every boot (as
+     /etc/rc2.d/S05vmecard) whether a graphics card is there:
+
+     - an ATW800/2, when its driver module (tlk) loads;
+
+     - a Nova or CrazyDots, when vmeok gets an answer at FE9003C3, FEDC03C3 or
+       FEBF03C3.
+
+     With a graphics card the search for a Riebl stays off.  With none  it  is
+     switched on again and the console says
+
+     no graphics card in the VME slot: a Riebl Ethernet card is looked for from the next boot on
+
+     so  a Riebl card is found from the second boot on.  The script writes yes
+     or no to /etc/opt/sp1/vmecard.  Linked from /etc/rc2.d it  acts  only  at
+     boot; any argument other than start does nothing.
+
+FILES
+     /etc/opt/sp1/vmecard
+            yes or no: was a graphics card found at the last boot.
+
+     /stand/edt_data
+            The kernel's device table in use.
+
+     /stand/edt_data.la
+            The copy that looks for a Riebl card.
+
+     /stand/edt_data.atw
+            The copy that does not.
+
+EXAMPLES
+     /etc/opt/sp1/boot/vmeok FE9003C3 && echo "a card answers"
+
+SEE ALSO
+     sp1(1), netcard(1), modadmin(1)
+
+NOTES
+     vmeok with no address prints "usage: vmeok ADDR..." and exits with status
+     2; status 2 also when /dev/mem cannot be opened.
+
+     The program is not on the PATH.
+
+sp1                              December 2026                        VMEOK(1)

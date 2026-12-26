@@ -1,0 +1,48 @@
+PROFILE(4)                  Atari System V add-ons                  PROFILE(4)
+
+NAME
+     profile - sp1's additions to a login's environment
+
+SYNOPSIS
+     /etc/opt/sp1/profile
+
+DESCRIPTION
+     A  shell  file that every login reads, through a line the patcher adds at
+     the end of /etc/profile:
+
+     [ -r /etc/opt/sp1/profile ] && . /etc/opt/sp1/profile
+
+     The X session reads it too.  It does three things:
+
+     PATH   /opt/sp1/bin is added at the end, if  it  is  not  there  already.
+            That is where sp1's commands are, and links to the programs of the
+            other packages the patcher installs.
+
+     MANX_CAFILE
+            If /opt/manx/share/cacert.pem exists (the Manx browser's bundle of
+            certificate authorities), this variable is set to it.
+
+     MANPATH
+            /opt/sp1/man  is  added at the end, so that man finds sp1's pages.
+            If      MANPATH      was      not      set,       it       becomes
+            /usr/share/man:/usr/local/man:/opt/sp1/man.
+
+     A  .profile  that  sets  PATH  outright  would  undo  this.  Where root's
+     .profile (/.profile or /root/.profile) or  the  model  for  new  accounts
+     (/etc/skel/.profile)  has  a  line starting with PATH=/, the patcher adds
+     the same line at the end of that file too.
+
+SEE ALSO
+     sp1(1), man(1)
+
+NOTES
+     The patcher writes this file anew at every build and every  update.   Put
+     settings of your own in /etc/profile or in your .profile, not here.
+
+     Users of csh do not read it.
+
+     An account whose own .profile sets PATH outright, made before the patcher
+     ran,  does  not  get  /opt/sp1/bin: add the line above at the end of that
+     .profile.
+
+sp1                              December 2026                      PROFILE(4)

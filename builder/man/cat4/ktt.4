@@ -1,0 +1,35 @@
+KTT(4)                      Atari System V add-ons                      KTT(4)
+
+NAME
+     ktt - setting: kernel code in TT-RAM, yes or no
+
+SYNOPSIS
+     /etc/opt/sp1/ktt
+
+DESCRIPTION
+     One line, read by the boot script /etc/init.d/ktt:
+
+     KTT=yes
+            Load the ktt module at the end of every boot (see ktt(1)).
+
+     KTT=no
+            Do not load it.
+
+     The  patcher's  drivers  feature  writes  the  file from its kernel_ttram
+     option.  Without the file the boot script takes yes.  There is no command
+     to change it; edit it as root.
+
+EXAMPLES
+     echo KTT=no > /etc/opt/sp1/ktt
+
+SEE ALSO
+     sp1(1), ktt(1), modadmin(1)
+
+NOTES
+     A change takes effect at the next start.  To stop it  at  once  as  well:
+     /sbin/modadmin -U ktt.
+
+     An   update   with  the  patcher  keeps  your  copy  of  this  file;  see
+     asvsettings(1).
+
+sp1                              December 2026                          KTT(4)

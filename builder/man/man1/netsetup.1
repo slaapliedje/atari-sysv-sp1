@@ -1,0 +1,128 @@
+.TH NETSETUP 1 "December 2026" "sp1" "Atari System V add-ons"
+.SH NAME
+netsetup \- set the network address and host name of this machine
+.SH SYNOPSIS
+.B netsetup
+.br
+.B netsetup show
+.br
+.B netsetup dhcp
+.br
+.B netsetup static
+.I IP NETMASK
+.RI [ GATEWAY
+.RI [ NAMESERVER ]]
+.br
+.B netsetup name
+.I HOSTNAME
+.br
+.B netsetup help
+.SH DESCRIPTION
+.B netsetup
+chooses where the machine's network address comes from: from DHCP
+(the router gives it at every start) or a fixed address that you type in.
+It also changes the host name.
+.PP
+With no argument it shows what is set and asks, in a small menu:
+1 address from DHCP, 2 a fixed address, 3 host name, q quit.
+In the questions for a fixed address, Return leaves a value as it is,
+and a single
+.B \-
+empties the gateway or the name server.
+.PP
+A change is written to the files that the start of the system reads.
+It takes effect at the next start, not at once: changing the address under
+a running X session and its logins would cut them off.
+After a change
+.B netsetup
+says so and names the command to restart
+.RB ( "shutdown \-y \-i6 \-g0" ).
+.PP
+Only root can change the set-up.
+.B netsetup show
+works for every user.
+.SH OPTIONS
+.TP
+.B show
+Print the host name, the network card found at the last start, whether the
+address is from DHCP or fixed (with netmask, gateway and name server when
+fixed), and the address the card has right now.
+.TP
+.B dhcp
+Address, netmask, router and name server come from DHCP at every start.
+This needs the DHCP client
+.BR dhcpc (1)
+and its start script on the system.
+.TP
+.BI static " IP NETMASK " [ GATEWAY " [" NAMESERVER ]]
+A fixed address.
+.I IP
+is four numbers such as 192.168.1.20.
+.I NETMASK
+must be a real netmask such as 255.255.255.0.
+.I GATEWAY
+(the router) must be on the same network as
+.I IP
+and must not be the same address.
+When
+.I NAMESERVER
+is left out, the name server already in
+.I /etc/resolv.conf
+stays.
+.TP
+.BI name " HOSTNAME"
+Change the host name: letters, digits and \-, at most 63 characters.
+The name's line in the hosts file, /etc/nodename and the loopback
+transports' hosts files under /etc/net are changed together.
+.TP
+.BR help ", " \-h ", " \-?
+Print a summary of the forms above.
+.SH FILES
+.TP
+.I /etc/inet/hosts
+The machine's own line (address and name) and the line named gateway.
+Where
+.I /etc/inet/hosts.net
+exists, that file is used instead.
+.TP
+.I /etc/inet/rc.inet.net
+The master of rc.inet: netmask and default route.
+.TP
+.I /etc/inet/rc.inet
+Made from the master, for the card found at the last start.
+.TP
+.I /etc/inet/dhcpc.mode
+Present: the address comes from DHCP.  Absent: a fixed address.
+.TP
+.I /etc/inet/dhcpc.dev
+The device the DHCP client asks on.
+.TP
+.I /etc/resolv.conf
+The name server.
+.TP
+.I /etc/nodename
+The host name.
+.TP
+.I /etc/inet/netcard
+Read only: the card chosen at the last start.
+.SH EXAMPLES
+.nf
+netsetup show
+netsetup static 192.168.1.20 255.255.255.0 192.168.1.1 192.168.1.1
+netsetup dhcp
+netsetup name tt030
+.fi
+.SH SEE ALSO
+.BR sp1 (1),
+.BR asvcheck (1),
+.BR netcard (1),
+.BR dhcpc (1),
+.BR netcardconf (4)
+.SH NOTES
+Nothing changes on the running system until it is restarted.
+.PP
+The gateway check compares only the parts of the addresses where the
+netmask is 255.
+.PP
+.B netsetup name
+with the name the machine already has changes nothing and says so.

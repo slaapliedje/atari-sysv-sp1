@@ -4,6 +4,9 @@
   "changes": {
     "1": "New in patcher 1.6: ircII 20260115 with the blocking-connect fix, so remote servers work, and xirc, a Motif window for it."
   },
+  "help": {
+    "dist": "The folder with ircII's installed tree for Atari System V. The patcher download already has it."
+  },
   "description": "ircII 20260115 (github.com/slaapliedje/asv-ircii), the classic IRC client, with TLS through Manx's network core: irc NICK joins irc.libera.chat on port 6697 with TLS; irc NICK server:port for another server, -nossl for a plain one. It uses Manx's certificate store and random seed, so it needs Manx (added with it): manxtrust seed once before the first TLS connection, as for https in Manx. The TLS handshake takes 2 to 20 seconds on a 68030. xirc is ircII in a Motif window (the system's own Motif): a list of channels and private chats, the channel's people and topic, Tab to finish a nick; Server, Connect... asks for nick and server, kept in ~/.xircrc. Installed in /opt/ircii with irc and xirc on the PATH, about 4 MB; with X, the panel's Internet drawer gets an IRC chat button that starts xirc.",
   "requires": [
     "net",

@@ -66,6 +66,18 @@ loader is the stock one or diskboot's. It opens the image read-only.
 
     python3 asvinspect.py ../../asv-release/out/HD0.bin
 
+## Documentation on the system
+
+`man/man1` and `man/man4` hold a manual page for every command and
+settings file the features add (`sp1.1` is the list); `man/mkcat.sh`
+formats them into `cat1`, `cat4` with the PC's groff, and both go into
+every payload: run.sh installs them in `/opt/sp1/man`, adds that to
+`MANPATH` in `/etc/opt/sp1/profile`, and on a system with no man
+command installs a small one that shows the formatted pages. A new
+command needs its page (and `sh man/mkcat.sh`) in the same commit.
+`FEATURES.md` describes each feature for its user; a feature.json's
+`"help"` map gives each option's tooltip in the window.
+
 ## Updating a running system
 
 `asvlive.py` (the window's "Update a running ASV..." button) adds
@@ -89,6 +101,26 @@ and carries on; without, it says so. `cp` in the install scripts then
 replaces a program file instead of writing into it, so a running copy
 is not disturbed. Features with `"live_stop_x": true` (x11, motif, cde)
 are installed with X stopped (`init 3`, then `init 4`).
+
+**Settings are the owner's.** `guest/run.sh` records the options each
+feature was installed with (no secrets, no paths on the PC) in
+`/etc/opt/sp1/options/FEATURE`, at every build and update; an update
+starts from those for every option not given with `--set`. A feature's
+`"settings"` in feature.json lists the files its install.sh writes that
+an owner changes later (by hand, or with netsetup, atwconf, setwm). On
+an update of a feature the system already has, run.sh copies them before
+install.sh runs; the ones that differ afterwards are put back as they
+were, the patcher's version is kept beside them in
+`/etc/opt/sp1/settings/FEATURE` (`%etc%nodename.yours`, `.new`, `list`,
+`now`), and the diff goes into the log: what dpkg does with a changed
+configuration file. `asvsettings` on the system (list, `diff`, `keep`,
+`defaults`, `forget`) switches a feature's files between the two.
+`asvlive.py --settings ask|keep|defaults`: `ask`, the default at a
+terminal, asks per feature after the run; `keep` is the default
+otherwise; `defaults` leaves the patcher's in place and keeps the
+owner's beside them. The window asks before it starts. A feature whose
+install.sh writes a file an owner may change must list it in
+`"settings"`.
 
 What cannot come this way is marked `"live": false` in its feature.json:
 the features that change the disk itself (optfs, datadisk, bootmenu)

@@ -1,0 +1,84 @@
+WMS(4)                      Atari System V add-ons                      WMS(4)
+
+NAME
+     wms, wm - the window managers an X session can start, and the default
+
+SYNOPSIS
+     /etc/X11/wms
+     /etc/X11/wm
+     ~/.wm
+
+DESCRIPTION
+   /etc/X11/wms
+     The  list  of  window  managers.  Each line has three parts, separated by
+     spaces or tabs:
+
+          name program   label
+
+     name is the  short  name  used  by  setwm(1)  and  stored  in  ~/.wm  and
+     /etc/X11/wm.  program is the full path of the program the session starts.
+     label is the rest of the line: the text shown in the chooser on the login
+     screen.  Lines that start with # are comments.
+
+     A line whose program is not installed is left out everywhere.
+
+     A  name that ends in -panel also gets the front panel, ttpanel(1), in its
+     session.
+
+     The x11 feature installs these lines:
+
+          olvwm-panel    /usr/openwin/bin/olvwm   OpenLook + panel
+          olvwm     /usr/openwin/bin/olvwm   OpenLook
+          twm  /usr/x11r6/bin/twm  twm
+          jwm  /usr/x11r6/bin/jwm  JWM
+          mwm  /opt/sp1/lib/mwm    Motif
+
+     With the x11 option panel=no the first line is left out.  The cde feature
+     adds:
+
+          dtwm /opt/sp1/lib/dtwm   CDE
+
+     /opt/sp1/lib/mwm and /opt/sp1/lib/dtwm  are  small  start  scripts.   The
+     first  runs  Motif  2.3.8's mwm when the motif feature is installed, else
+     the stock mwm.  The second starts the CDE session manager (dtsession), or
+     dtwm alone if that fails.
+
+     When the x11 feature is installed again it writes its own lines anew  and
+     keeps lines with other names, such as CDE's.
+
+   /etc/X11/wm
+     One  line:  the  name  of  the  window manager for every user who has not
+     chosen one.  The x11 option default_wm writes it, and  setwm  -d  changes
+     it.
+
+   ~/.wm
+     One  line: the user's own choice.  setwm writes it, and so does a pick in
+     the chooser on the login screen.
+
+   How a session chooses
+     The  session  script  (/usr/x11r6/lib/X11/xdm/Xsession)  takes,  in  this
+     order:  the pick made on the login screen (which it also saves in ~/.wm),
+     the name in ~/.wm, the name in /etc/X11/wm.  It  looks  the  name  up  in
+     /etc/X11/wms  and  starts  the  program.  If the name is not found or the
+     program is not there, it starts olvwm, else olwm, else twm.
+
+     A user with an executable ~/.xsession gets that instead, and none of this
+     applies.
+
+EXAMPLES
+     To add a window manager of your own, add a line as root:
+
+          fvwm /usr/local/bin/fvwm FVWM
+
+     It is then offered on the login screen and by setwm.
+
+NOTES
+     The chooser on the login screen shows at most 12 window managers.
+
+     The pick on the login screen is used on the machine's  own  screen  only,
+     not for a remote login.
+
+SEE ALSO
+     setwm(1), wmchooser(1), ttpanel(1), mwmcolour(1), sp1(1)
+
+sp1                              December 2026                          WMS(4)

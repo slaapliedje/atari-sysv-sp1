@@ -1,0 +1,66 @@
+.TH MODREGISTER 4 "December 2026" "sp1" "Atari System V add-ons"
+.SH NAME
+mod_register, mod_load, mod_try \- which driver modules are registered and loaded at boot
+.SH SYNOPSIS
+.I /etc/conf/mod_register
+.br
+.I /etc/conf/mod_load
+.br
+.I /etc/conf/mod_try
+.SH DESCRIPTION
+The boot script
+.I /etc/init.d/dlm
+(linked as /etc/rc2.d/S02dlm) reads these three files at every boot and
+runs
+.BR modadmin (1)
+for each line.
+In all three, lines starting with # are comments, and a line naming a
+module that has no file in /etc/conf/mod.d is skipped.
+.SS mod_register
+One line for each major device number:
+.PP
+.nf
+TYPE NAME MAJOR
+.fi
+.PP
+.I TYPE
+is
+.B sdev
+for a STREAMS driver or
+.B cdev
+for a character driver.
+The first open of a device with that major number then loads module
+.IR NAME .
+As installed by the drivers feature:
+.PP
+.nf
+sdev dp 41
+sdev nu 45
+sdev md 47
+cdev tlk 42
+cdev snd 43
+cdev midi 44
+.fi
+.SS mod_load
+Modules loaded at every boot, one name a line: those that must be in
+before anything uses them.
+The drivers feature puts snd there, and the amx feature amx.
+.SS mod_try
+Modules tried at every boot, one name a line, without a message when
+they refuse: disk drivers that load only where their hardware answers.
+The drivers feature puts ide and acsi there.
+The feature for booting from ACSI or IDE takes them out again, because it
+builds those two drivers into the kernel.
+.SH SEE ALSO
+.BR sp1 (1),
+.BR modadmin (1),
+.BR mkksym (1),
+.BR ktt (1)
+.SH NOTES
+A change takes effect at the next boot.
+.PP
+Other boot scripts load further modules themselves and are not listed
+here: ub (USB) by /etc/init.d/ub, ktt by /etc/init.d/ktt, tlk by the
+scripts that look for an ATW800/2.
+.PP
+The script acts only at boot, not at a later change of run level.

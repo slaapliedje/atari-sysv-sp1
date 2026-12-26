@@ -1,0 +1,116 @@
+.TH FSCK_PCFS 1 "December 2026" "sp1" "Atari System V add-ons"
+.SH NAME
+fsck_pcfs \- check and repair a TOS (FAT) partition or USB stick
+.SH SYNOPSIS
+.B fsck \-F pcfs
+.RB [ \-n | \-y | \-m ]
+.RB [ \-o
+.BI part= N\fR]
+.I special
+.SH DESCRIPTION
+.B fsck \-F pcfs
+checks a FAT12, FAT16 or FAT32 volume and, with
+.BR \-y ,
+repairs it.
+It runs the program described here, installed as
+.B /usr/lib/fs/pcfs/fsck
+and
+.BR /etc/fs/pcfs/fsck .
+.PP
+.I special
+is a whole disk (slice f, or /dev/dsk/usb0 for a USB stick) or a
+single FAT volume.
+The partition is found the way
+.BR mount_pcfs (1)
+finds it.
+.PP
+It checks that the copies of the FAT agree,
+that every file's and folder's chain of clusters is whole and as long
+as its size needs,
+that no cluster belongs to two files or to none,
+that each folder's "." and ".." entries are right,
+the cleanly-unmounted mark (FAT16 and FAT32)
+and FAT32's count of free clusters.
+.PP
+With no option it only looks and changes nothing.
+.SH OPTIONS
+.TP
+.B \-n
+Look only, change nothing (the default).
+.B \-N
+is the same.
+.TP
+.B \-y
+Repair everything found
+.RB ( \-Y
+is the same).
+A broken chain is ended where it goes wrong.
+Of two files sharing clusters, the second is cut where they meet.
+A chain longer than its file is cut; a file larger than its chain is
+shortened.
+A folder with no valid first cluster is removed from its parent.
+Lost clusters are freed.
+The FAT copies are made the same as the first,
+the volume is marked clean and the free count is put right.
+.TP
+.B \-m
+Only say whether the volume was unmounted cleanly.
+.TP
+.BI "\-o part=" N
+The
+.IR N th
+FAT partition of the disk, counted from 1 (default 1).
+.SH DIAGNOSTICS
+Each problem is printed on a line of its own, followed by what was
+done about it, or by "(left as it is)" when only looking.
+The run ends with "** clean", "** repaired", or the number of
+problems found and the hint that
+.B fsck \-y
+repairs them.
+.PP
+Exit status:
+.TP
+0
+Clean.
+.TP
+1
+Problems found and repaired.
+.TP
+4
+Problems left (looking only).
+.TP
+8
+The volume could not be checked, or wrong arguments.
+.TP
+32
+With
+.BR \-m :
+not cleanly unmounted.
+.TP
+33
+With
+.BR \-y :
+the volume is mounted
+("is mounted: unmount it first").
+Nothing is changed on a mounted volume.
+.SH EXAMPLES
+.nf
+.RS
+fsck \-F pcfs /dev/dsk/c1d0sf
+fsck \-F pcfs \-y /dev/dsk/usb0
+fsck \-F pcfs \-o part=2 /dev/dsk/c1d0sf
+.RE
+.fi
+.SH NOTES
+On a SCSI, IDE or ACSI disk the check cannot reach past 2 GB from the
+start of the disk; a FAT partition that ends beyond that cannot be
+checked ("is past 2 GB, where ASV cannot seek a raw disk").
+USB sticks have no such limit.
+A stick is read through the USB driver, so it must be one that
+.B ubtool stor
+lists; see
+.BR ubtool (1).
+.SH SEE ALSO
+.BR sp1 (1),
+.BR mount_pcfs (1),
+.BR ubtool (1)

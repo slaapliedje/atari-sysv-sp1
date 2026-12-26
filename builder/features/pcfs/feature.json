@@ -8,6 +8,9 @@
     "4": "Faster: file data goes to and from the disk in requests of up to 8 KB instead of 512 bytes. On a real TT a file on the TOS disk reads three and a half times as fast, and writing to a USB stick takes a little over half the time.",
     "5": "df no longer freezes the machine: with a 16 GB USB stick mounted it could hold a TT for five minutes. The free space of a FAT32 volume is now taken from the volume itself, and where it has to be counted that takes seconds and leaves the rest of the system running."
   },
+  "help": {
+    "build": "The folder with the built pcfs kernel object and its mount and fsck commands. The patcher download already has it."
+  },
   "description": "pcfs (sp1/driver-pcfs): a FAT12/16/32 filesystem in the kernel, so the TOS side of a disk can be used from Unix: mount -F pcfs /dev/dsk/c1d0sf /tos (-o part=N for the Nth partition). Reads Atari (AHDI, XGM) and PC partition tables, GEMDOS partitions with large logical sectors, and long file names. A mount is read-only unless -o rw is given; with it files and folders can be made, changed, renamed and removed (8.3 names are stored as TOS writes them, others as long names with a NAME~1.EXT alias). Names are case-sensitive and shown as stored, so what TOS wrote is in upper case. fsck -F pcfs checks a volume and with -y repairs it; unmount before going back to TOS. Programs on it must be copied off before they run.",
   "requires": [],
   "boot": "any",

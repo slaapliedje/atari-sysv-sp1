@@ -1,0 +1,106 @@
+NETCARD(1)                  Atari System V add-ons                  NETCARD(1)
+
+NAME
+     netcard  -  boot script that finds the network cards and sets the network
+     up for them
+
+SYNOPSIS
+     /etc/init.d/netcard start
+
+DESCRIPTION
+     netcard runs at every boot  as  /etc/rc2.d/S06netcard,  before  the  DHCP
+     client  and  the  network start.  It looks which network cards answer and
+     writes the network's start files for them.  Any argument other than start
+     does nothing.  Linked from /etc/rc2.d it acts only  at  boot,  not  at  a
+     later  change  of run level; run by hand as /etc/init.d/netcard it always
+     acts.
+
+     The cards it knows, in the order it prefers them:
+
+     md     A SidecarTridge running MD/Net (WiFi), interface md0.
+
+     nu     A NetUSBee, interface nu0.  The  SidecarTridge  and  the  NetUSBee
+            both sit in the cartridge port: only the first of the two is used.
+
+     dp     A DaynaPORT, as a BlueSCSI or ZuluSCSI provides, interface dp0.
+
+     la     A Riebl (Lance) card, the stock driver, interface en0.
+
+     A  driver  module  loads only where its card answers.  Every card that is
+     there is brought up.  One of them is the main card: it has the  machine's
+     name  and  address  and the default route.  With an address from DHCP the
+     main card is the first that gets an answer from a  DHCP  server;  with  a
+     fixed  address  it  is the first card present.  Each other card asks DHCP
+     for an address of its own and comes up with it, without a default  route.
+     A card that gets no answer is left down.
+
+     With  one  card  only,  the  script  does  not  ask DHCP itself; the DHCP
+     client's own boot script does that next.
+
+     With no card at all the network runs on loopback only.
+
+     The script also looks after the machine's name.  If the host name has  no
+     line  in  the  hosts  file, and the name was changed since the last start
+     (with setuname or in /etc/nodename), the old name's line is given to  the
+     new  name.   A name never seen before gets a line with 127.0.0.1; without
+     DHCP the card is then left down until netsetup(1) gives it an address.
+
+MESSAGES
+     The script writes one line to the console, starting with "netcard:".
+
+     CARD (INTERFACE), ...
+            The cards brought up, the main one first.
+
+     no supported network device detected (SidecarTridge MD/Net, NetUSBee,
+     DaynaPORT or Riebl): network on loopback only
+            No card answered.
+
+     there, but no DHCP answer: left down
+            A second card got no address.  For a  SidecarTridge  the  text  is
+            "there, but its WiFi has no address: left down".
+
+     the host name changed from OLD to NEW: its line in FILE follows
+            The hosts file was brought up to date.
+
+     FILE has no address for this machine's name, NAME: the card is left down
+     (netsetup sets one)
+            A fixed address is wanted but none is known for the name.
+
+     netcard.conf: no card NAME (md, nu, dp or la)
+            A wrong word in netcardconf(4).
+
+     could not make strcf and rc.inet: they are left as they were
+            The new files did not look complete; the old ones stay.
+
+FILES
+     /etc/inet/netcard.conf
+            Which cards to use: see netcardconf(4).
+
+     /etc/inet/netcard
+            What  was  chosen,  written at every start.  One line a card: NAME
+            INTERFACE main for the main card, NAME INTERFACE  ADDRESS  NETMASK
+            for  each  other.   The  single  word  none when no card answered,
+            static when netcard.conf says static.
+
+     /etc/inet/strcf.net
+            Master of /etc/inet/strcf.
+
+     /etc/inet/rc.inet.net
+            Master of /etc/inet/rc.inet.
+
+     /etc/inet/dhcpc.mode
+            Present: the address comes from DHCP.
+
+     /etc/inet/dhcpc.dev
+            Written here in DHCP mode: the main card's device.
+
+     /etc/inet/dhcpc.wait
+            Optional: seconds to wait for a DHCP answer (default 12).
+
+     /etc/inet/nodename.last
+            The host name at the last start.
+
+SEE ALSO
+     sp1(1), netsetup(1), dhcpc(1), asvcheck(1), mdstat(1), netcardconf(4)
+
+sp1                              December 2026                      NETCARD(1)

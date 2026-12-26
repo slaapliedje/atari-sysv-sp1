@@ -1,0 +1,96 @@
+XNOVA(1)                    Atari System V add-ons                    XNOVA(1)
+
+NAME
+     Xnova - X11R6.3 server for a Nova graphics card with a Mach64
+
+SYNOPSIS
+     /usr/x11r6/bin/Xnova [:display] [-mode WxH]
+     /usr/x11r6/bin/Xnova -probe
+     /usr/x11r6/bin/Xnova -listmodes
+
+DESCRIPTION
+     Xnova  is the X server for a TT with a Nova graphics card that has an ATI
+     Mach64 GX chip.  It shows 256 colours (8 bits per pixel).
+
+     The owner does not normally start it by hand.  At  boot,  /etc/init.d/atw
+     runs  Xnova  -probe  to  see whether the card is there, and the xdm start
+     script then runs xdm with Xnova in the mode set in xdm's  Xservers  file;
+     see x11boot(1).  atwconf(1) changes that mode.
+
+     This  page  lists  only  the  options  that are Xnova's own.  The usual X
+     server options work as in any X11R6.3 server; see the X documentation.
+
+   Modes
+     640x480, 800x600, 1024x768, 1280x720, 1280x768,  1280x800  and  1360x768,
+     all at 60 Hz.  The widescreen modes are untested on a real card.
+
+   Keyboard
+     Ctrl+Alt+F10  lends  the  keyboard  and mouse to the console login on the
+     TT's own screen, as with Xatw(1).  They come back when the  console  user
+     logs  out,  when  nobody  has  logged  in  there within a minute, or when
+     someone runs atwkbd(1).
+
+OPTIONS
+     -mode WxH
+            The screen size.  The default is 1024x768.
+
+     -probe
+            Look  for  the  card,  print  "Nova/Mach64  GX   found"   or   "no
+            Nova/Mach64", and exit with status 0 if it is there, 1 if not.
+
+     -listmodes
+            Print the modes and exit.
+
+     The remaining options are for finding faults on a card that shows a wrong
+     picture.  Leave them alone unless you are asked to try one.
+
+     -copy8, -copy16
+            Write video memory by bytes or by 16-bit words.
+
+     -nolinear
+            Draw only through the small memory window at A0000, not the linear
+            aperture.
+
+     -novga
+            Leave the VGA registers that open the memory window as they are.
+
+     -gen3 N, -gen2 N
+            Set bytes 3 and 2 of the chip's CRTC_GEN_CNTL register.
+
+     -dsra N
+            Set the DAC's Device Setup Register A.
+
+     -olddac
+            Leave the DAC's set-up alone, with a 6-bit palette.
+
+     -leave N
+            Leave some of the newer card set-up steps as they were; N is a sum
+            of bits.
+
+FILES
+     /dev/mem
+            Used to reach the card.
+
+     /dev/ikbd
+            The keyboard and mouse.
+
+     /tmp/.atwkbd
+            The marker atwkbd(1) touches.
+
+     /etc/opt/sp1/going-down
+            While  it exists, the server leaves its last picture on the screen
+            when it exits.
+
+NOTES
+     Xnova has run on one real Nova/Mach64 card so far; it says so in its  log
+     at each start.
+
+     A  screen must fit in 1 MB of video memory, so modes from 1440x900 up are
+     not offered.
+
+     Only the ATI-68860 DAC is supported.
+
+SEE ALSO
+     Xatw(1), atwconf(1), atwkbd(1), x11boot(1), sp1(1)
+
+sp1                              December 2026                        XNOVA(1)

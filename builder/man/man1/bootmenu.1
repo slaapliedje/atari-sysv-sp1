@@ -1,0 +1,63 @@
+.TH BOOTMENU 1 "December 2026" "sp1" "Atari System V add-ons"
+.SH NAME
+bootmenu \- the menu shown when the TT starts from the System V disk
+.SH SYNOPSIS
+.nf
+Atari System V:  1 System V   2 TOS
+.fi
+.SH DESCRIPTION
+The patcher's
+.B bootmenu
+feature puts a small menu in the first sector of the disk.
+It is not a command: the TT's ROM runs it when the machine starts from
+this disk.
+It shows the line above and a countdown, such as "(System V in 5 s)".
+.TP
+.B 1
+Start System V, whatever the TT's boot preference says.
+.TP
+.B 2
+Hand back to the ROM, which goes on to the next disk (a TOS disk, for
+example) or to the TOS desktop.
+.TP
+.B Return
+Take the default at once.
+.TP
+No key
+The default is taken when the countdown ends.
+.PP
+Other keys are ignored.
+.PP
+The default is System V, unless the boot preference in the TT's
+NVRAM names another system: then it is TOS.
+So the programs that set the preference still decide what happens
+without a key.
+.PP
+Holding
+.B Alternate
+at power-up skips the disk; no menu is shown.
+.SH OPTIONS
+These are set when the disk image is built, as options of the
+patcher's bootmenu feature.
+.TP
+.B seconds
+The countdown, 0 to 9 (default 5).
+With 0 no menu is shown and the default is taken at once.
+.TP
+.B default
+.B nvram
+(the default) follows the NVRAM preference as described above.
+.B system-v
+makes System V the default whatever the preference says.
+This is needed on an ST with a PAK68/3, which has no NVRAM and always
+reports TOS.
+.SH NOTES
+The menu needs TOS 2.0 or later (TT, Falcon030, Mega STE).
+EmuTOS does not run a disk's first sector and shows no menu.
+.PP
+The partition table in the same sector is not changed.
+The menu cannot be added to a running system; it is written when a new
+disk image is built.
+.SH SEE ALSO
+.BR sp1 (1),
+.BR asvboot (1)

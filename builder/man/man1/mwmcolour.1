@@ -1,0 +1,57 @@
+.TH MWMCOLOUR 1 "December 2026" "sp1" "Atari System V add-ons"
+.SH NAME
+mwmcolour \- colour or monochrome resources for Motif's window manager
+.SH SYNOPSIS
+.B mwmcolour
+.RB [ colour | mono ]
+.SH DESCRIPTION
+.B mwmcolour
+chooses which resource file Motif's window manager, mwm, reads in an
+X session on the graphics card.
+.PP
+With no argument it prints which one is in use:
+.BR colour ,
+.BR mono ,
+or "other" when the file in use is neither (your own).
+.PP
+.B colour
+puts sp1's colour resources in place.
+.B mono
+puts back a copy of the stock file, which was made for the TT's
+monochrome screen.
+.B color
+is accepted for
+.BR colour .
+.PP
+Run it as root.
+A change takes effect at the next login.
+The stock file in
+.I /usr/lib/X11/app\-defaults
+is never changed.
+.SH FILES
+.TP
+.I /opt/sp1/lib/app\-defaults/Mwm
+The file mwm reads in the session: a copy of one of the two below.
+.TP
+.I /opt/sp1/lib/app\-defaults/Mwm.colour
+sp1's colour resources.
+.TP
+.I /opt/sp1/lib/app\-defaults/Mwm.mono
+A copy of the stock monochrome file.
+.TP
+.I /opt/sp1/lib/mwm
+The script the Motif entry of
+.I /etc/X11/wms
+starts.
+It runs Motif 2.3.8's mwm
+.RI ( /opt/amix/X11R6/bin/mwm ,
+from the motif feature) when that is installed, else the stock
+.IR /usr/bin/X11/mwm .
+.SH NOTES
+The patcher's x11 option
+.B mwm_colour
+makes the first choice when the image is built.
+.SH SEE ALSO
+.BR setwm (1),
+.BR wms (4),
+.BR sp1 (1)

@@ -1,0 +1,52 @@
+MKKSYM(1)                   Atari System V add-ons                   MKKSYM(1)
+
+NAME
+     mkksym - fill the kernel's symbol table after the kernel is rebuilt
+
+SYNOPSIS
+     /sbin/mkksym [-l] image
+     /sbin/mkksym -c [-l] image
+     /sbin/mkksym -x image
+     /sbin/mkksym -o block [-l] image
+
+DESCRIPTION
+     The  module  loader  (see  modadmin(1))  connects  a driver module to the
+     kernel by the names of the kernel's functions and variables.   The  table
+     of  those  names  is  inside the kernel file itself and is empty when the
+     kernel has just been linked.  mkksym fills it in, in place, in the kernel
+     file image (for example /stand/unix).
+
+     You do not normally run it.  The drivers  feature  adds  a  line  to  the
+     system's  own  kernel  build  command,  buildsys, so that every kernel it
+     makes  is   filled   in   at   once.    The   originals   are   kept   as
+     /sbin/buildsys.pre-dlm and /etc/buildsys.pre-dlm.
+
+OPTIONS
+     -c     Check  a  filled  image  instead of filling it: every name must be
+            found again with  the  right  value.   Prints  "IMAGE:  N  symbols
+            resolve, block X of Y bytes" on success.
+
+     -x     Print the names the image exports, one a line, and change nothing.
+
+     -o block
+            Write the table to the file block only; the image is not changed.
+
+     -l     Include  local  symbols too (for debugging kernels; the table must
+            have been given more room when the loader was built).
+
+EXAMPLES
+     /sbin/mkksym -c /stand/unix
+
+SEE ALSO
+     sp1(1), modadmin(1), modregister(4)
+
+NOTES
+     Wrong usage prints "usage: mkksym [-c|-x|-o block] [-l] image".
+
+     If you rebuild the kernel by a way other than buildsys, run mkksym on the
+     new kernel, and check it with -c, before you start it.
+
+     This command comes from the DLM module  loader,  a  separate  open-source
+     project included with sp1; it is not written by sp1.
+
+sp1                              December 2026                       MKKSYM(1)

@@ -1,0 +1,52 @@
+DATADISK(1)                 Atari System V add-ons                 DATADISK(1)
+
+NAME
+     datadisk - boot script that mounts the data disk
+
+SYNOPSIS
+     /etc/init.d/datadisk start
+     /etc/init.d/datadisk stop
+
+DESCRIPTION
+     The  patcher's  datadisk  feature  makes  a  second disk with one or more
+     filesystems of up to 2 GB each, mounted at /data, /data2, /data3  and  so
+     on.   This  script mounts them at boot and unmounts them at shutdown.  It
+     reads the list of filesystems from datadiskconf(4).
+
+     start goes through the list.  For each line:
+
+     *  If the mount point directory is missing, or the disk does not  answer,
+        the  line  is  skipped  without  a  message.   A boot without the disk
+        attached just goes on without /data.
+
+     *  A filesystem that is already mounted is left alone and never checked.
+
+     *  Otherwise it is mounted.  If that fails and  the  filesystem  was  not
+        unmounted   cleanly,  the  script  prints  "datadisk:  /data  was  not
+        unmounted cleanly; checking it (this can take minutes)", runs fsck  -F
+        ufs -y on it and tries again.  If it still cannot be mounted it prints
+        "datadisk: /data not mounted".
+
+     stop unmounts every filesystem in the list.
+
+     The     script     is     linked     as     /etc/rc2.d/S03datadisk    and
+     /etc/rc0.d/K85datadisk.  Run from /etc/rc2.d it acts only at boot, not at
+     later changes of run level; run by hand it always acts.
+
+FILES
+     /etc/opt/sp1/datadisk.conf
+            The list of filesystems; see datadiskconf(4).
+
+     /etc/vfstab
+            Has  a  line  for  each  filesystem,  marked  not  to  be  mounted
+            automatically, so that mount /data works by hand.
+
+EXAMPLES
+     After attaching the disk to a running system:
+
+            /etc/init.d/datadisk start
+
+SEE ALSO
+     sp1(1), datadiskconf(4)
+
+sp1                              December 2026                     DATADISK(1)

@@ -1,0 +1,244 @@
+SP1(1)                      Atari System V add-ons                      SP1(1)
+
+NAME
+     sp1 - overview of the add-on commands and files for Atari System V
+
+SYNOPSIS
+     man NAME
+     man 4 NAME
+
+     The  second  form  is  for  a settings file, where a command or a library
+     function has the same name (man 4 clock).  Pages of files whose name  has
+     a  dot  or  an  underscore  are  called  without it: man netcardconf, man
+     modregister.
+
+DESCRIPTION
+     sp1 is a set of add-ons for Atari System  V  Release  4.0  on  the  Atari
+     TT030.  A program on another computer, the patcher, puts them into a disk
+     image  or  onto a running system, one feature at a time.  This page lists
+     the commands, boot scripts and settings files that sp1 itself brings,  by
+     topic.  Each has a manual page of its own.
+
+     Which  of  them  are on a given machine depends on the features that were
+     chosen.   /etc/opt/sp1/features  lists  the   installed   features;   see
+     features(4).
+
+     Programs  by  other  people  that  the  features also install (rsync, the
+     Dropbear ssh programs, ircII, the Manx browser  and  mail  programs,  the
+     games,  CDE,  Motif,  apkg and its packages) have their own documentation
+     and are not described here.
+
+WHEN SOMETHING IS WRONG
+     Start with asvcheck(1).  Run it as root.  It looks at  the  network,  the
+     clock,  the  screen  and the disks, says in plain words what is wrong and
+     what  to  do  about  it,  and  changes  nothing.   The  details   go   to
+     /tmp/asvcheck.txt, to send along when you ask for help.  It works without
+     a network.
+
+NETWORK
+     netsetup(1)   Set the network address (DHCP or fixed) and the host name.
+
+     dhcpc(1)      Get the network address from a DHCP server; run at boot.
+
+     netcard(1)    Boot  script  that  finds  the  network  cards and sets the
+                   network up for them.
+
+     nuup(1)       Bring the NetUSBee's Ethernet up by hand.
+
+     mdstat(1)     Show the state of a SidecarTridge MD/Net WiFi cartridge.
+
+     xirc(1)       IRC chat in a Motif window (a front end to ircII).
+
+     netcardconf(4)
+                   Which network cards to use; also dhcpc.mode, dhcpc.dev  and
+                   dhcpc.wait.
+
+     xircrc(4)     Settings of the xirc chat window.
+
+CLOCK
+     ttntp(1)      Set  the clock from a network time server, or from the TT's
+                   clock chip.
+
+     tzyear(1)     Put this year's daylight-time rule into /etc/TIMEZONE.
+
+     clock(4)      Time server and clock chip settings.
+
+     tzyears(4)    The time zone's rule for each year.
+
+SCREEN AND X
+     Xatw(1)       X11R6.3 server for the ATW800/2 graphics card.
+
+     Xnova(1)      X11R6.3 server for a Nova graphics card with a Mach64.
+
+     x11boot(1)    The boot scripts that choose the X server and  the  console
+                   login.
+
+     atwconf(1)    Choose the screen mode of the X server.
+
+     atwkbd(1)     Give the keyboard and mouse back to X.
+
+     setwm(1)      Choose the window manager X sessions start.
+
+     wmchooser(1)  Pick  the  window  manager  on the login screen (started by
+                   xdm).
+
+     mwmcolour(1)  Colour or monochrome resources for Motif's window manager.
+
+     ttpanel(1)    Front panel for the X desktop:  program  buttons,  drawers,
+                   clock.
+
+     ttlogout(1)   Log out of the X session, restart or shut down.
+
+     xmatrix(1)    Screen saver: falling green characters.
+
+     ttpanelrc(4)  The front panel's buttons and drawers.
+
+     wms(4)        The  window  managers  an  X  session  can  start,  and the
+                   default.
+
+DISKS AND USB
+     mount_pcfs(1)
+                   Mount a TOS (FAT) partition or USB stick.
+
+     fsck_pcfs(1)  Check and repair a TOS (FAT) partition or USB stick.
+
+     ubtool(1)     Look  at  and  control  USB   (sticks,   keyboards,   mice,
+                   joysticks); also the USB daemon.
+
+     usbconf(1)    USB devices, disks and joysticks in a window.
+
+     idestat(1)    Show the IDE disks the system found.
+
+     acsistat(1)   Show the disks found on the ACSI port.
+
+     datadisk(1)   Boot script that mounts the data disk.
+
+     rootdisk(1)   Point  the  system  at  the  disk  it was booted from; also
+                   rootof.
+
+     asvboot(1)    ASVBOOT.PRG, a TOS program that starts System V from an IDE
+                   disk.
+
+     bootmenu(1)   The menu shown when the TT starts from the System V disk.
+
+     ub(4)         Which card USB starts on.
+
+     datadiskconf(4)
+                   The data disk's filesystems.
+
+SOUND
+     tmod(1)       Play ProTracker MOD music files.
+
+TOS PROGRAMS
+     tosrun(1)     Run an Atari TOS or GEM program on Unix.
+
+     tosgem(1)     The GEM half of tosrun: GEM windows as X  windows  (started
+                   by tosrun).
+
+SYSTEM
+     asvcheck(1)   Say  what  is wrong with the network, the clock, the screen
+                   or the disks.
+
+     asvsettings(1)
+                   Show and switch settings that an update found changed.
+
+     man(1)        Show these pages on a system with no  man  command  of  its
+                   own.
+
+     modadmin(1)   Load, unload and list loadable kernel modules (drivers).
+
+     mkksym(1)     Fill the kernel's symbol table after the kernel is rebuilt.
+
+     ktt(1)        Run the kernel's code from TT-RAM (boot script and module).
+
+     vmeok(1)      Test  whether  a  card answers in the VME slot; the vmecard
+                   boot script.
+
+     maint(1)      System Maintenance Mode with a shell that is there.
+
+     amixify(1)    Make an Amiga UNIX (AMIX) program use AMIX's own C library.
+
+     apkg-pkgadd(1)
+                   Install an AMIX package safely (run by apkg).
+
+     apkg-pkgrm(1)
+                   Remove an AMIX package, but never one of the  system's  own
+                   (run by apkg).
+
+     ktt(4)        Setting: kernel code in TT-RAM, yes or no.
+
+     modregister(4)
+                   Which driver modules are registered and loaded at boot.
+
+     apkgallow(4)  Paths outside /opt/amix that AMIX packages may install.
+
+     profile(4)    sp1's additions to a login's environment.
+
+     features(4)   Records of what the patcher installed.
+
+FILES
+     sp1 keeps to the places System V gives an add-on package.
+
+     /opt/sp1/bin
+            The  commands.   It  is  on  every  login's PATH (see profile(4)).
+            Programs that live in a tree of their own (/opt/manx,  /opt/ircii,
+            /opt/rsync, /opt/dropbear) have a link here.
+
+     /opt/sp1/lib
+            Files  the  commands need: the start scripts for Motif's and CDE's
+            window managers, Motif resources, fonts for GEM programs.
+
+     /opt/sp1/man
+            These pages: sources in man1 and man4, formatted pages in cat1 and
+            cat4.
+
+     /opt/sp1/amx
+            Amiga UNIX's libraries; /usr/amx is a link to it.
+
+     /etc/opt/sp1
+            Settings  (clock,  ub,  ktt,  datadisk.conf,  tzyears,   profile),
+            records  (features,  build,  options) and what the last boot found
+            (atw800, nova, vmecard).
+
+     /etc/opt/sp1/boot
+            What the boot  needs  whether  or  not  /opt  is  mounted:  dhcpc,
+            netsetup,  vmeok,  maint, xdm, console, ASVBOOT.PRG.  It is on the
+            root filesystem.
+
+     /etc/opt/sp1/settings
+            Copies  of  settings   that   an   update   found   changed;   see
+            asvsettings(1).
+
+     /var/opt/sp1
+            Data  that  changes:  the login records of AMIX programs (amx) and
+            the log of an update over the network (update).
+
+     Outside these:
+
+     /usr/x11r6
+            X11R6.3 with sp1's X programs in bin (a link to /opt/X11R6).
+
+     /etc/X11
+            The X session's settings: wms, wm, saver, ttpanelrc, ttpanel.d.
+
+     /etc/inet
+            The network's settings, among them netcard.conf.
+
+     /sbin  modadmin, mkksym, rootdisk, rootof.
+
+     /etc/conf
+            The driver modules (mod.d) and the lists of them.
+
+EXAMPLES
+     asvcheck
+     man netsetup
+     cat /etc/opt/sp1/features
+
+SEE ALSO
+     asvcheck(1), asvsettings(1), netsetup(1), features(4), profile(4)
+
+NOTES
+     A page listed here is on the system even when its  command  is  not:  the
+     pages are installed together, the commands feature by feature.
+
+sp1                              December 2026                          SP1(1)

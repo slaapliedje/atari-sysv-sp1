@@ -1,0 +1,50 @@
+MAN(1)                      Atari System V add-ons                      MAN(1)
+
+NAME
+     man - show sp1's manual pages on a system with no man command
+
+SYNOPSIS
+     man NAME ...
+
+DESCRIPTION
+     Some  Atari  System  V  installations  (the  runtime  images) have no man
+     command.  On those, and only on those, the patcher puts this small one in
+     /opt/sp1/bin.  It shows the ready-formatted pages of sp1's  own  commands
+     and files from /opt/sp1/man.
+
+     For  each  NAME  it  looks for a page in section 1 (commands) and then in
+     section 4 (files) and shows the first it finds.  On a terminal  the  page
+     is shown a screen at a time with pg; otherwise it is written out whole.
+
+     man sp1 lists all of sp1's commands.
+
+     On  a  system that has its own man command (/usr/bin/man or /usr/ucb/man)
+     this one is not installed.  There, /etc/opt/sp1/profile adds /opt/sp1/man
+     to MANPATH and the system's man shows the same pages.
+
+FILES
+     /opt/sp1/man/cat1, /opt/sp1/man/cat4
+            The formatted pages, which this command shows.
+
+     /opt/sp1/man/man1, /opt/sp1/man/man4
+            The pages' sources.
+
+EXAMPLES
+     man sp1
+     man netsetup
+
+SEE ALSO
+     sp1(1), profile(4)
+
+NOTES
+     It knows only sp1's pages, not the system's.
+
+     It has no options and no way to name a section: where  a  command  and  a
+     file  share  a  name,  as ktt(1) and ktt(4), it shows the command's page.
+     The file's page can be read with pg /opt/sp1/man/cat4/ktt.4.
+
+     Without a name it prints "usage: man NAME (man sp1 lists sp1's commands)"
+     and exits with status 2.  For a name with no page it prints "man: no page
+     for NAME in /opt/sp1/man".
+
+sp1                              December 2026                          MAN(1)

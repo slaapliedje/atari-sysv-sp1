@@ -1,0 +1,99 @@
+.TH ASVCHECK 1 "December 2026" "sp1" "Atari System V add-ons"
+.SH NAME
+asvcheck \- say what is wrong with the network, the clock, the screen or the disks
+.SH SYNOPSIS
+.B asvcheck
+.RB [ net ]
+.RB [ clock ]
+.RB [ screen ]
+.RB [ system ]
+.SH DESCRIPTION
+.B asvcheck
+looks at the system and says in plain words what it found.
+It changes nothing.
+Run it when something does not work after patching: no network, a wrong
+clock, a screen in another mode than the one chosen.
+It works without a network.
+.PP
+Each finding is one line, marked
+.BR ok ,
+.B note
+or
+.BR PROBLEM .
+Lines under a problem say what to do about it.
+The last line counts the problems.
+.PP
+The findings, with details that are not shown on the screen (the
+network files, ifconfig and netstat, the list of drivers, processes and
+boot scripts, the end of the system's message log), go to
+.IR /tmp/asvcheck.txt .
+Send that file along when you ask for help.
+There are no passwords in it.
+.PP
+Run it as root.
+Other users get a note that some checks are left out.
+.PP
+With no argument all four parts run.
+.SH OPTIONS
+.TP
+.B net
+The network: which card was found at the last start, whether its
+interface has an address and is up, whether the address is from DHCP or
+fixed, whether the router answers, whether there is a name server and
+the Internet answers, and whether inetd runs (telnet and ftp into this
+machine).
+.TP
+.B clock
+The time here and in Greenwich, the time zone in /etc/TIMEZONE, what the
+clock chip is taken to keep, and how far the clock is from the time
+server (a problem from 60 seconds).
+.TP
+.B screen
+Which graphics card answered at the start (ATW800/2 or Nova with a
+Mach64), whether the X server has the mode asked for in the Xservers
+file, and whether the X login (xdm) runs.
+.TP
+.B system
+The system's name and version, disks with less than 2000 KB free,
+whether root's shell is there in System Maintenance Mode, and whether the
+host name is in /etc/inet/hosts.
+.SH FILES
+.TP
+.I /tmp/asvcheck.txt
+The report, written anew at every run.
+.TP
+.I /etc/inet/netcard
+The network card found at the last start.
+.TP
+.I /etc/opt/sp1/clock
+The clock feature's settings.
+.TP
+.I /etc/opt/sp1/atw800, /etc/opt/sp1/nova
+Whether each graphics card answered at the last start.
+.TP
+.I /etc/opt/sp1/build, /etc/opt/sp1/features
+What the system was built with; copied into the report.
+.SH EXAMPLES
+.nf
+asvcheck
+asvcheck net clock
+.fi
+.SH SEE ALSO
+.BR sp1 (1),
+.BR netsetup (1),
+.BR ttntp (1),
+.BR atwconf (1),
+.BR maint (1),
+.BR netcardconf (4)
+.SH NOTES
+Exit status: 0 when no problem was found, 1 when at least one was, 2 for
+a wrong argument ("usage: asvcheck [net] [clock] [screen] [system]").
+.PP
+The network part asks pool.ntp.org for the time to see whether the
+Internet answers.
+On a network without a way out this shows as a problem although the
+local network is fine.
+.PP
+The network part needs
+.BR ttntp (1)
+for that test; without the clock feature the test is left out.

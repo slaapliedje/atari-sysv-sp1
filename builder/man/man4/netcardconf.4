@@ -1,0 +1,91 @@
+.TH NETCARDCONF 4 "December 2026" "sp1" "Atari System V add-ons"
+.SH NAME
+netcard.conf, dhcpc.mode, dhcpc.dev, dhcpc.wait \- network card and DHCP settings in /etc/inet
+.SH SYNOPSIS
+.I /etc/inet/netcard.conf
+.br
+.I /etc/inet/dhcpc.mode
+.br
+.I /etc/inet/dhcpc.dev
+.br
+.I /etc/inet/dhcpc.wait
+.SH DESCRIPTION
+These small files are read at every start by the boot scripts
+.BR netcard (1)
+and
+.BR dhcpc (1).
+.SS netcard.conf
+One line that says which network cards to use.
+The patcher writes
+.B auto
+when the file does not exist.
+.TP
+.B auto
+(or an empty file) Use every card that answers.
+The main card is chosen in the order md, nu, dp, la.
+.TP
+.I "a list of cards"
+Card names separated by spaces, for example
+.BR "nu dp" .
+Only those cards are used, and the main card is chosen in that order.
+The names are
+.B md
+(SidecarTridge MD/Net WiFi),
+.B nu
+(NetUSBee),
+.B dp
+(DaynaPORT: BlueSCSI, ZuluSCSI) and
+.B la
+(Riebl).
+.TP
+.B static
+Leave /etc/inet/strcf and /etc/inet/rc.inet as they are.
+The boot script then detects nothing and changes nothing.
+.SS dhcpc.mode
+An empty file.
+When it exists, the address comes from DHCP; when it does not, the address
+is fixed.
+.BR netsetup (1)
+makes and removes it.
+Do not edit it; use
+.B netsetup dhcp
+or
+.BR "netsetup static" .
+.SS dhcpc.dev
+One line: the device the DHCP client asks on, for example /dev/dp0.
+In DHCP mode
+.BR netcard (1)
+writes it again at every start (unless netcard.conf says static).
+Without this file the DHCP client's boot script does nothing.
+.SS dhcpc.wait
+Optional.  One number: how many seconds to wait for a DHCP answer at the
+start.
+Without it the wait is 12 seconds, and 40 seconds for a SidecarTridge or
+when a DaynaPORT is the main card.
+.SH EXAMPLES
+Use only the DaynaPORT, even with a NetUSBee plugged in:
+.PP
+.nf
+echo dp > /etc/inet/netcard.conf
+.fi
+.PP
+Give a slow WiFi adapter a minute:
+.PP
+.nf
+echo 60 > /etc/inet/dhcpc.wait
+.fi
+.SH FILES
+.TP
+.I /etc/inet/netcard
+Not a setting: what the boot script chose at the last start.
+.SH SEE ALSO
+.BR sp1 (1),
+.BR netcard (1),
+.BR netsetup (1),
+.BR dhcpc (1),
+.BR asvcheck (1)
+.SH NOTES
+A change takes effect at the next start.
+.PP
+A word in netcard.conf that is not a card name is skipped with a message
+on the console.

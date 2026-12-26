@@ -1,0 +1,76 @@
+.TH IDESTAT 1 "December 2026" "sp1" "Atari System V add-ons"
+.SH NAME
+idestat \- show the IDE disks the system found
+.SH SYNOPSIS
+.B idestat
+.RI [ unit ]
+.SH DESCRIPTION
+.B idestat
+prints what the
+.B ide
+driver found on an IDE interface at address 0xF00000
+(where an IDE adapter for the TT puts it).
+For each drive it shows the model, the size in MB and sectors,
+whether the drive is addressed by LBA or CHS,
+the System V slices if the disk has a System V label,
+and how many sectors were read and written and how many requests
+failed since the driver was loaded.
+.PP
+With no argument it shows both drives, 0 (master) and 1 (slave).
+With
+.I unit
+(0 or 1) it shows that drive only.
+There are no options.
+.PP
+A disk without a System V label shows the line
+"no System V label: /dev/dsk/ide0sf (the whole disk) only".
+Such a disk, a TOS disk for example, is used through slice f.
+.PP
+Run it as root: the disk devices are readable by root only.
+.SH DIAGNOSTICS
+.TP
+"idestat: no IDE drive (or the ide module is not loaded)"
+Nothing was found.
+The driver loads at boot only where an IDE interface and a drive answer.
+Exit status 1.
+.TP
+"no such drive (or the ide module is not loaded)"
+The unit asked for is not there.
+.SH FILES
+.TP
+.BR /dev/dsk/ide0s0 " to " ide0sf ", " /dev/rdsk/ide0s0 " to " ide0sf
+The master's slices, block and raw.
+Slice f is the whole disk.
+.TP
+.BR /dev/dsk/ide1s0 " to " ide1sf ", " /dev/rdsk/ide1s0 " to " ide1sf
+The slave's.
+.TP
+.B /etc/conf/mod.d/ide
+The driver module, tried at every boot (/etc/conf/mod_try).
+.SH EXAMPLES
+.nf
+.RS
+idestat
+mount \-F ufs /dev/dsk/ide0s6 /mnt
+mount \-F pcfs /dev/dsk/ide0sf /tos
+.RE
+.fi
+.SH NOTES
+The IDE driver has been tried in the Hatari emulator only,
+not yet on real hardware.
+.PP
+The first 2 GB of a slice or disk can be reached.
+A disk cannot be given a System V label from this driver;
+slices exist only where the disk already has one.
+Loaded as a module, the driver comes too late for /etc/vfstab's mounts
+at boot: mount by hand or from a boot script.
+ATAPI devices are not supported.
+Data is in Atari byte order; a disk written on a PC adapter appears
+byte-swapped.
+.SH SEE ALSO
+.BR sp1 (1),
+.BR acsistat (1),
+.BR mount_pcfs (1),
+.BR rootdisk (1),
+.BR asvboot (1),
+.BR modadmin (1)

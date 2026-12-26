@@ -1,0 +1,53 @@
+.TH FEATURES 4 "December 2026" "sp1" "Atari System V add-ons"
+.SH NAME
+features, build, options \- records of what the patcher installed
+.SH SYNOPSIS
+.I /etc/opt/sp1/features
+.br
+.I /etc/opt/sp1/build
+.br
+.I /etc/opt/sp1/options/FEATURE
+.SH DESCRIPTION
+The patcher keeps these records on the system.
+They are for reading; a later run of the patcher reads them to know what
+the system has.
+Do not edit them.
+.SS features
+The features installed.
+The first line is a comment.
+Every other line has four fields:
+.PP
+.nf
+name version patcher date
+.fi
+.PP
+the feature's name, the feature's version number, the patcher release
+that installed it, and the day (year\-month\-day).
+When a feature is installed again its line is replaced; the lines of the
+other features stay.
+.SS build
+Written by the ident feature: three lines.
+"built DATE by asvbuild", "features:" with the names of the features of
+that build, and "base:" with the system's name, release and version
+(uname \-s \-r \-v).
+.SS options/FEATURE
+One file for each feature: the options it was installed with, as
+NAME=VALUE lines, kept for a later update.
+Passwords are not recorded.
+.SH FILES
+.TP
+.I /etc/asvfeatures, /etc/asvbuild
+The names older patchers used.
+/etc/asvfeatures is moved to /etc/opt/sp1/features by the next run;
+/etc/asvbuild is removed when the ident feature is installed again.
+.SH EXAMPLES
+.nf
+cat /etc/opt/sp1/features
+.fi
+.SH SEE ALSO
+.BR sp1 (1),
+.BR asvcheck (1),
+.BR asvsettings (1)
+.SH NOTES
+.B asvcheck
+copies the features and build files into its report.

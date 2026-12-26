@@ -1,0 +1,45 @@
+.TH TZYEARS 4 "December 2026" "sp1" "Atari System V add-ons"
+.SH NAME
+tzyears \- the time zone's rule for each year
+.SH SYNOPSIS
+.I /etc/opt/sp1/tzyears
+.SH DESCRIPTION
+A table made by the patcher's clock feature for the time zone chosen
+there.
+.BR tzyear (1)
+reads it and writes the current year's line to /etc/TIMEZONE.
+.PP
+The first line is a comment (it starts with #) naming the zone.
+Every other line has two fields separated by a space: a year, and the
+value TZ has in that year.
+The table runs from the year before it was made to 2037.
+.PP
+The value is in System V's own form: the standard zone's name and its
+offset from GMT, the daylight zone's name and offset, then after a ";"
+the day of the year and time at which daylight time starts and, after a
+comma, ends.
+Days are counted from 1.
+A zone without daylight time has only the first name and offset.
+.SH EXAMPLES
+Two lines of a table (US Mountain time):
+.PP
+.nf
+2026 MST7:00:00MDT6:00:00;67/2:00:00,305/2:00:00
+2027 MST7:00:00MDT6:00:00;73/2:00:00,311/2:00:00
+.fi
+.SH SEE ALSO
+.BR sp1 (1),
+.BR tzyear (1),
+.BR ttntp (1),
+.BR clock (4)
+.SH NOTES
+The patcher writes no table when the zone was left as it was (zone=keep)
+or is plain GMT, or when a zone's changes do not fit this form.
+In the last case the patcher installs a zone file and sets TZ to a name
+starting with a colon; that works, but everything that prints dates is
+slower.
+.PP
+The value must contain no spaces.
+.PP
+An update with the patcher keeps your copy of this file; see
+.BR asvsettings (1).

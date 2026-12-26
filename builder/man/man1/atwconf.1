@@ -1,0 +1,142 @@
+.TH ATWCONF 1 "December 2026" "sp1" "Atari System V add-ons"
+.SH NAME
+atwconf \- choose the screen mode of the X server (ATW800/2 or Nova)
+.SH SYNOPSIS
+.B atwconf
+.br
+.B atwconf \-l
+.br
+.B atwconf \-m
+.IR W x H
+.RB [ \-d
+.BR 8 | 32 ]
+.RB [ \-y ]
+.br
+.B atwconf \-back
+.br
+.B atwconf \-confirm
+.SH DESCRIPTION
+.B atwconf
+shows the screen modes the X server offers and sets the one X starts in.
+It asks the server that xdm's
+.I Xservers
+file starts,
+.BR Xatw (1)
+or
+.BR Xnova (1),
+for its list
+.RB ( \-listmodes ).
+On an ATW800/2, modes that need more video memory than the card has are
+greyed out, and the dialog says how to set the card's jumpers for 4 MB.
+.PP
+With no argument it opens a dialog on the display named by DISPLAY.
+Pick a mode and press
+.BR "Apply and restart X" .
+.B atwconf
+writes the mode into the server's line in
+.I Xservers
+and stops xdm; init starts xdm again, and X comes up in the new mode.
+Every program on the screen is closed by this.
+.PP
+When X is up again, the login screen asks
+.BR "Keep this screen mode?"
+Click
+.BR Keep .
+If nobody answers within 60 seconds, or
+.B "Go back"
+is clicked, the mode before comes back by itself.
+This is for a monitor that shows nothing in the new mode.
+.PP
+Anyone can look at the modes.
+Only root can change the mode.
+.SH OPTIONS
+.TP
+.B \-l
+List the modes as text: the card, each mode with its colours and
+refresh rate, and a
+.B *
+at the mode X starts in.
+This works without X.
+.TP
+.BI \-m " WxH"
+Set that mode and restart X.
+It asks first, unless
+.B \-y
+is given.
+.TP
+.BR "\-d 8" | 32
+With
+.BR \-m :
+the depth, 8 (256 colours, the default) or 32 (24-bit true colour).
+On a Nova the depth is always 8.
+.TP
+.B \-y
+With
+.BR \-m :
+do not ask.
+.TP
+.B \-back
+Put back the mode from before the last change, and restart X.
+.TP
+.B \-confirm
+Used by the login screen's set-up script
+.RI ( Xsetup_0 )
+after a change: asks whether to keep the new mode.
+Not meant to be run by hand.
+.SH FILES
+.TP
+.I /usr/x11r6/lib/X11/xdm/Xservers
+The line that starts the X server;
+.B atwconf
+changes its
+.B \-mode
+and
+.B \-depth
+and keeps the rest.
+.TP
+.I /usr/x11r6/lib/X11/xdm/Xservers.prev
+The file as it was before the last change.
+.TP
+.I /usr/x11r6/lib/X11/xdm/atwconf.pending
+Says that a change waits to be confirmed.
+.TP
+.I /usr/x11r6/lib/X11/xdm/xdm\-pid
+The xdm to stop.
+.TP
+.I /usr/x11r6/lib/X11/xdm/xdm\-errors
+Read for the ATW800/2's memory size when no Xatw is running.
+.TP
+.I /etc/opt/sp1/nova
+"yes" when the boot found a Nova card.
+.SH EXAMPLES
+List the modes:
+.PP
+.nf
+	atwconf \-l
+.fi
+.PP
+As root, change to 1280x1024 in 256 colours:
+.PP
+.nf
+	atwconf \-m 1280x1024
+.fi
+.SH NOTES
+On an ATW800/2 whose memory size is not known (no Xatw has run yet),
+a mode that needs 4 MB is accepted with a warning.
+If the card is set up for 2 MB, X then does not start;
+.B "atwconf \-back"
+undoes the change.
+.PP
+On a Nova, a mode set in
+.I Xservers
+that Xnova does not have is replaced by 1024x768 when X starts.
+.PP
+If
+.B atwconf
+cannot find or stop xdm it says "restart X by hand".
+.SH SEE ALSO
+.BR Xatw (1),
+.BR Xnova (1),
+.BR x11boot (1),
+.BR ttpanel (1),
+.BR sp1 (1)

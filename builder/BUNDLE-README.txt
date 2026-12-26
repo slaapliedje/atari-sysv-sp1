@@ -177,6 +177,15 @@ is up. Shut ASV down (shutdown -y -g0 -i0) before switching the machine
 off or closing Hatari.
 
 
+The manual
+----------
+Every command the patcher adds has a manual page on the system: man sp1
+lists them by topic, man asvcheck (or any other name) shows one. They
+are in /opt/sp1/man; on an image that has no man command of its own the
+patcher adds a small one. FEATURES.md in this folder describes every
+feature: what it installs, its options, and what you can change later.
+Hold the mouse over an option in the patcher's window for what it does.
+
 Updating a running system
 -------------------------
 An ASV you already use does not need a new image for a new or improved
@@ -191,6 +200,24 @@ system when they are done, if you let them; X is stopped while X's own
 files change. A few features change the disk itself (the bigger disk
 with /opt, the data disk, the boot menu, the kernel patches): those are
 greyed out and come only with a new image.
+
+Your settings stay yours. An update starts from the options each feature
+was installed with on that system, not from the patcher's defaults. And
+what you changed on the system since then (its name, a fixed network
+address, the run level, the screen mode, the screen saver, the window
+manager, the time server) is kept: before it starts, the patcher asks
+whether to keep the system's settings (the default) or use the
+patcher's. Either way the log shows the differences, both versions stay
+on the system, and there the command
+
+    asvsettings                    what was kept, by feature
+    asvsettings diff net           the differences
+    asvsettings defaults net       put the patcher's in
+    asvsettings keep net           put yours back
+
+switches between them, a feature at a time. From a terminal, asvlive.py
+asks after the update (--settings ask), or takes --settings keep or
+--settings defaults.
 
 Telnet and FTP send the password unencrypted: do this on your own
 network. The same from a terminal:

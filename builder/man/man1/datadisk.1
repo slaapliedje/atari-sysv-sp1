@@ -1,0 +1,65 @@
+.TH DATADISK 1 "December 2026" "sp1" "Atari System V add-ons"
+.SH NAME
+datadisk \- boot script that mounts the data disk
+.SH SYNOPSIS
+.nf
+\fB/etc/init.d/datadisk start\fP
+\fB/etc/init.d/datadisk stop\fP
+.fi
+.SH DESCRIPTION
+The patcher's
+.B datadisk
+feature makes a second disk with one or more filesystems of up to
+2 GB each, mounted at /data, /data2, /data3 and so on.
+This script mounts them at boot and unmounts them at shutdown.
+It reads the list of filesystems from
+.BR datadiskconf (4).
+.PP
+.B start
+goes through the list.
+For each line:
+.IP \(bu 3
+If the mount point directory is missing, or the disk does not answer,
+the line is skipped without a message.
+A boot without the disk attached just goes on without /data.
+.IP \(bu 3
+A filesystem that is already mounted is left alone and never checked.
+.IP \(bu 3
+Otherwise it is mounted.
+If that fails and the filesystem was not unmounted cleanly, the script
+prints
+"datadisk: /data was not unmounted cleanly; checking it (this can take minutes)",
+runs
+.B fsck \-F ufs \-y
+on it and tries again.
+If it still cannot be mounted it prints "datadisk: /data not mounted".
+.PP
+.B stop
+unmounts every filesystem in the list.
+.PP
+The script is linked as /etc/rc2.d/S03datadisk and
+/etc/rc0.d/K85datadisk.
+Run from /etc/rc2.d it acts only at boot, not at later changes of run
+level; run by hand it always acts.
+.SH FILES
+.TP
+.B /etc/opt/sp1/datadisk.conf
+The list of filesystems; see
+.BR datadiskconf (4).
+.TP
+.B /etc/vfstab
+Has a line for each filesystem, marked not to be mounted
+automatically, so that
+.B mount /data
+works by hand.
+.SH EXAMPLES
+After attaching the disk to a running system:
+.PP
+.nf
+.RS
+/etc/init.d/datadisk start
+.RE
+.fi
+.SH SEE ALSO
+.BR sp1 (1),
+.BR datadiskconf (4)

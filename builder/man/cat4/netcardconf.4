@@ -1,0 +1,72 @@
+NETCARDCONF(4)              Atari System V add-ons              NETCARDCONF(4)
+
+NAME
+     netcard.conf,  dhcpc.mode,  dhcpc.dev, dhcpc.wait - network card and DHCP
+     settings in /etc/inet
+
+SYNOPSIS
+     /etc/inet/netcard.conf
+     /etc/inet/dhcpc.mode
+     /etc/inet/dhcpc.dev
+     /etc/inet/dhcpc.wait
+
+DESCRIPTION
+     These small files are read at every start by the boot scripts  netcard(1)
+     and dhcpc(1).
+
+   netcard.conf
+     One  line  that says which network cards to use.  The patcher writes auto
+     when the file does not exist.
+
+     auto   (or an empty file) Use every card that answers.  The main card  is
+            chosen in the order md, nu, dp, la.
+
+     a list of cards
+            Card  names  separated  by  spaces, for example nu dp.  Only those
+            cards are used, and the main card is chosen in  that  order.   The
+            names  are  md  (SidecarTridge  MD/Net  WiFi),  nu  (NetUSBee), dp
+            (DaynaPORT: BlueSCSI, ZuluSCSI) and la (Riebl).
+
+     static
+            Leave /etc/inet/strcf and /etc/inet/rc.inet as they are.  The boot
+            script then detects nothing and changes nothing.
+
+   dhcpc.mode
+     An empty file.  When it exists, the address comes from DHCP; when it does
+     not, the address is fixed.  netsetup(1) makes and  removes  it.   Do  not
+     edit it; use netsetup dhcp or netsetup static.
+
+   dhcpc.dev
+     One  line:  the device the DHCP client asks on, for example /dev/dp0.  In
+     DHCP mode netcard(1) writes it again at every start (unless  netcard.conf
+     says  static).   Without  this  file  the  DHCP client's boot script does
+     nothing.
+
+   dhcpc.wait
+     Optional.  One number: how many seconds to wait for a DHCP answer at  the
+     start.   Without  it  the  wait  is  12  seconds,  and  40  seconds for a
+     SidecarTridge or when a DaynaPORT is the main card.
+
+EXAMPLES
+     Use only the DaynaPORT, even with a NetUSBee plugged in:
+
+     echo dp > /etc/inet/netcard.conf
+
+     Give a slow WiFi adapter a minute:
+
+     echo 60 > /etc/inet/dhcpc.wait
+
+FILES
+     /etc/inet/netcard
+            Not a setting: what the boot script chose at the last start.
+
+SEE ALSO
+     sp1(1), netcard(1), netsetup(1), dhcpc(1), asvcheck(1)
+
+NOTES
+     A change takes effect at the next start.
+
+     A word in netcard.conf that is not a card name is skipped with a  message
+     on the console.
+
+sp1                              December 2026                  NETCARDCONF(4)

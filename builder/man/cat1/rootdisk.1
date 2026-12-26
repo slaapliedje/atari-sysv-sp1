@@ -1,0 +1,61 @@
+ROOTDISK(1)                 Atari System V add-ons                 ROOTDISK(1)
+
+NAME
+     rootdisk, rootof - point the system at the disk it was booted from
+
+SYNOPSIS
+     /sbin/rootdisk
+     /sbin/rootof
+
+DESCRIPTION
+     These two come with the patcher's diskboot feature, which lets the system
+     boot  from  an  ACSI  or  IDE  disk  as well as from SCSI.  Neither takes
+     arguments, and an owner does not normally run them.
+
+     rootdisk is a boot script.  init runs it first at every  boot  (the  line
+     rd::sysinit  in  /etc/inittab).   The  files  /dev/root,  /dev/rroot  and
+     /etc/vfstab name the SCSI disk the system  was  installed  on.   rootdisk
+     asks rootof which device the root filesystem is on, and then:
+
+     Booted from ACSI or IDE
+            It  makes /dev/root and /dev/rroot name that disk and rewrites the
+            disk names in /etc/vfstab to the  same  slices  there.   The  SCSI
+            versions  are  kept  in  /etc/opt/sp1/scsiroot.   It  prints,  for
+            example, "rootdisk: root on  acsi0s0;  /dev/root  and  /etc/vfstab
+            name ACSI target 0".
+
+     Booted from SCSI
+            If  /etc/opt/sp1/scsiroot  exists,  it  puts  the kept files back,
+            removes the directory and prints "rootdisk: SCSI  root;  /dev/root
+            and  /etc/vfstab  are  the  SCSI disk's again".  Otherwise it does
+            nothing.
+
+     rootof prints the major and minor device numbers of the  root  filesystem
+     on  one  line, for example "49 0" for the ACSI disk at target 0, slice 0.
+     Major 49 is an ACSI disk and 48 an IDE disk.
+
+FILES
+     /etc/opt/sp1/scsiroot
+            The SCSI disk's /dev/root, /dev/rroot and vfstab, kept  while  the
+            system runs from ACSI or IDE.
+
+     /etc/vfstab
+            Rewritten  at  each  boot  from  ACSI  or IDE.  Change the copy in
+            /etc/opt/sp1/scsiroot as well, or your change is lost at the  next
+            boot.
+
+     /etc/inittab
+            Holds the line that runs rootdisk.
+
+NOTES
+     /dev/swap  is  left  alone on purpose and must keep naming the SCSI disk.
+     Do not change it by hand: the next boot from another kind of  disk  would
+     fail.
+
+     Booting from ACSI and IDE has been tried in the Hatari emulator only, not
+     yet on real hardware.
+
+SEE ALSO
+     sp1(1), asvboot(1), acsistat(1), idestat(1)
+
+sp1                              December 2026                     ROOTDISK(1)

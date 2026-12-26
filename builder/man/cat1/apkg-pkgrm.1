@@ -1,0 +1,52 @@
+APKG-PKGRM(1)               Atari System V add-ons               APKG-PKGRM(1)
+
+NAME
+     apkg-pkgrm  -  remove  an AMIX package, but never one of the system's own
+     (run by apkg)
+
+SYNOPSIS
+     /usr/amx/bin/apkg-pkgrm [options] PKGINST
+
+DESCRIPTION
+     apkg runs apkg-pkgrm in place of pkgrm whenever  it  removes  a  package.
+     /etc/apkg.conf  names it (pkgrm=/usr/amx/bin/apkg-pkgrm).  You do not run
+     it yourself.
+
+     Atari System V has packages of its own with the same  names  as  some  of
+     Amiga  UNIX's  (core,  lp,  man  and  others),  and  apkg  lists those as
+     installed.  apkg-pkgrm looks in the system's list of installed files.  If
+     the package PKGINST (the last argument) owns files outside /opt/amix  and
+     apkg's  own  places, it is taken for one of the system's own packages and
+     is not removed:
+
+     apkg-pkgrm: NAME has files outside /opt/amix; it is probably Atari System V's own package:
+
+     followed by up to eight of the paths and  "Not  removed."  Otherwise  all
+     arguments  are  handed to the real pkgrm (apkg's own /usr/apkg/bin/pkgrm,
+     or the system's /usr/sbin/pkgrm when that is missing).
+
+ENVIRONMENT
+     APKG_ANYWHERE
+            Set to 1: remove the package anyway.
+
+     APKG_ENGINE
+            The pkgrm to run instead of the default.
+
+     TMPDIR
+            Where its work file goes (default /var/tmp).
+
+FILES
+     /var/sadm/install/contents
+            The system's list of installed files, which is read.
+
+SEE ALSO
+     sp1(1), apkg-pkgadd(1), apkgallow(4)
+
+NOTES
+     The paths in apkgallow(4) count as outside /opt/amix here: a package that
+     was allowed to install there (the shared X11R6.3, Motif and CDE packages)
+     is refused by apkg-pkgrm unless APKG_ANYWHERE=1 is set.
+
+     The exit status is pkgrm's, or 1 when the package was not removed.
+
+sp1                              December 2026                   APKG-PKGRM(1)

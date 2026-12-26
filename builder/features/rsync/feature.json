@@ -5,6 +5,9 @@
     "1": "First numbered version (patcher 1.2).",
     "2": "rsync is in /opt/rsync/bin, linked from /opt/sp1/bin (on the PATH), no longer in /usr/local/bin."
   },
+  "help": {
+    "rsync": "The rsync program built for Atari System V. The patcher download already has it."
+  },
   "description": "rsync 3.4.1 (sp1/rsync), a static program in /opt/rsync/bin (linked from /opt/sp1/bin, which is on the PATH): copies files to and from other machines, over rsync:// or through ssh, sending only what changed. OpenUA's ua-getdata uses it. Not set up as a daemon (sp1/rsync/install.sh does that, for backups to a PC).",
   "requires": [
     "net"

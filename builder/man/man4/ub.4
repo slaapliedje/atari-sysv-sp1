@@ -1,0 +1,61 @@
+.TH UB 4 "December 2026" "sp1" "Atari System V add-ons"
+.SH NAME
+ub \- which card USB starts on (/etc/opt/sp1/ub)
+.SH SYNOPSIS
+.B /etc/opt/sp1/ub
+.SH DESCRIPTION
+This file matters only on a machine with two USB cards:
+a Lightning VME and a NetUSBee.
+USB runs on one of them at a time.
+The boot script
+.B /etc/init.d/ub
+reads the file as shell text at every boot and looks at one setting.
+.TP
+.B BUS=netusbee
+Start USB on the NetUSBee.
+.TP
+.B BUS=lightning
+Start USB on the Lightning VME.
+.TP
+.B BUS=
+Empty, or no such line: the driver chooses.
+It takes the Lightning when one is in the machine.
+.PP
+If the card named is not there, the driver stays with its own choice.
+Lines that start with # are comments.
+.PP
+The patcher's
+.B drivers
+feature writes the BUS line from its
+.B usb_bus
+option.
+An existing file is kept by a later install; only the BUS line is
+rewritten.
+.SH FILES
+.TP
+.B /etc/opt/sp1/ub
+The file.
+.TP
+.B /etc/default/ub
+Its place on older installs; still read if the file above is missing.
+.SH EXAMPLES
+To use the NetUSBee from the next boot on, as root set the line
+.PP
+.nf
+.RS
+BUS=netusbee
+.RE
+.fi
+.PP
+To switch the running system at once:
+.PP
+.nf
+.RS
+ubtool start netusbee
+.RE
+.fi
+.SH NOTES
+The change takes effect at the next boot.
+.SH SEE ALSO
+.BR sp1 (1),
+.BR ubtool (1)

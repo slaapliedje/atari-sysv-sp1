@@ -1,0 +1,143 @@
+.TH MOUNT_PCFS 1 "December 2026" "sp1" "Atari System V add-ons"
+.SH NAME
+mount_pcfs \- mount a TOS (FAT) partition or USB stick
+.SH SYNOPSIS
+.B mount \-F pcfs
+.RB [ \-r ]
+.RB [ \-o
+.IR options ]
+.I special mountpoint
+.SH DESCRIPTION
+pcfs is a FAT12, FAT16 and FAT32 filesystem in the kernel.
+It lets Unix read and write the partitions TOS uses, and FAT
+USB sticks and floppy images.
+.B mount \-F pcfs
+runs the program described here, installed as
+.B /usr/lib/fs/pcfs/mount
+and
+.BR /etc/fs/pcfs/mount .
+.PP
+.I special
+is a block device, normally a whole disk (slice f, such as
+/dev/dsk/c1d0sf, or /dev/dsk/usb0 for a USB stick).
+The partition is found from the Atari partition table
+(GEM, BGM and F32 partitions, also inside an XGM chain),
+otherwise from a PC partition table;
+a device that starts with a FAT boot sector is mounted as it is.
+.PP
+A mount is read-only unless
+.B \-o rw
+is given.
+The mount is recorded in /etc/mnttab.
+.SH OPTIONS
+.TP
+.B \-r
+Read-only.
+It wins over
+.BR "\-o rw" .
+.TP
+.BI \-o " options"
+A list separated by commas:
+.RS
+.TP
+.B ro
+Read-only (the default).
+.TP
+.B rw
+Files and folders can be made, changed, renamed and removed.
+.TP
+.B force
+With
+.BR rw :
+write even though the volume was not unmounted cleanly.
+.TP
+.BI part= N
+The
+.IR N th
+FAT partition of the disk, counted from 1 (default 1).
+.RE
+.SH DIAGNOSTICS
+The messages follow "mount:
+.I special
+on
+.IR mountpoint :".
+.TP
+"no FAT partition N there"
+The disk has fewer FAT partitions.
+.TP
+"not a FAT filesystem (or pcfs is not in the kernel)"
+.TP
+"already mounted, or the mount point is busy"
+.TP
+"the partition is larger than 64 GB"
+.TP
+"the disk cannot be written; mount it without \-o rw"
+.TP
+"the volume was not unmounted cleanly: ..."
+Check it with
+.BR fsck_pcfs (1),
+mount it read-only, or add
+.BR "\-o force" .
+.TP
+"not a block device (use /dev/dsk/...)"
+.PP
+Exit status is 0 when mounted, 1 when the mount failed, 2 for a wrong
+option.
+.SH FILES
+.TP
+.B /tos
+A mount point the patcher's pcfs feature makes.
+.TP
+.B /boot/PCFS
+The filesystem's kernel part.
+.SH EXAMPLES
+.nf
+.RS
+mount \-F pcfs /dev/dsk/c1d0sf /tos
+mount \-F pcfs \-o rw,part=2 /dev/dsk/c1d0sf /tos
+umount /tos
+.RE
+.fi
+.SH NOTES
+Unmount, or shut the system down properly, before going back to TOS.
+.PP
+Names are case-sensitive and shown as stored: what TOS wrote is in
+upper case (/tos/AUTO).
+A name that fits TOS's 8.3 form is stored as TOS would store it;
+other names are stored as long names with a short alias
+(such as LONGFI~1.TXT), which is what plain TOS shows.
+Two names in one folder cannot differ in case only.
+The characters " * / : < > ? \e | and control characters cannot be
+used in a name, and a name cannot end in a space or a dot.
+.PP
+Files belong to root and only root can change anything.
+.B chmod
+sets or clears the FAT read-only mark;
+.B chown
+does nothing.
+There are no links, devices or pipes.
+File times are local time, as TOS writes them.
+.PP
+A program on a pcfs volume cannot be run from there: copy it off
+first.
+.PP
+A file ends below 2 GB and a volume at 64 GB.
+The root folder of a FAT12 or FAT16 volume has a fixed size and can be
+full while the volume has room.
+.PP
+When two partitions of one disk are mounted, both lines in /etc/mnttab
+name the same device, and the system's
+.B df
+and
+.B umount
+can show or remove the wrong line.
+.PP
+FAT has no journal.
+After a crash in the middle of a change, run
+.BR fsck_pcfs (1).
+.SH SEE ALSO
+.BR sp1 (1),
+.BR fsck_pcfs (1),
+.BR ubtool (1),
+.BR idestat (1),
+.BR acsistat (1)

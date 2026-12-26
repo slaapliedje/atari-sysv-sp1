@@ -1,0 +1,82 @@
+.TH TOSGEM 1 "December 2026" "sp1" "Atari System V add-ons"
+.SH NAME
+tosgem \- run an Atari GEM program in X windows
+.SH SYNOPSIS
+.B tosrun
+.RB [ \-m
+.IR KB ]
+.RB [ \-v ]
+.RB [ \-G ]
+.I PROGRAM.PRG
+.RI [ FILES ...]
+.SH DESCRIPTION
+.B tosgem
+is the half of
+.BR tosrun (1)
+that runs GEM programs.
+It is not meant to be started by hand:
+.B tosrun
+starts it by itself when the program's name ends in .PRG, .APP or .GTP,
+or when the program contains an AES/VDI call.
+It takes the same arguments and options as
+.BR tosrun .
+.PP
+The program's GEM calls are answered on the X display.
+Each GEM window is an X window of its own, beside the windows of Unix
+programs; menus and dialogs are X windows too.
+.PP
+The program starts in its own directory, as it would from the TOS
+desktop.
+Files named as arguments are passed with their whole path in TOS form.
+.PP
+A program that uses GDOS fonts sees the X server's typefaces at any
+size: Helvetica, Times, Courier and Charter.
+For sizes the server has no bitmaps of, Courier and Charter come from
+the outline fonts in /opt/sp1/lib/fonts/Speedo, which
+.B tosgem
+adds to the font path of an X server on the same machine.
+.SH OPTIONS
+As for
+.BR tosrun (1),
+with these differences:
+.TP
+.BI \-m " KB"
+The default is 2048 KB.
+.TP
+.B \-G
+Run the program as on a system without GDOS.
+.SH DIAGNOSTICS
+.TP
+"... is a GEM program and needs X: no display ..."
+Start it from an X session, or set DISPLAY.
+.TP
+"the X server is gone"
+.SH FILES
+.TP
+.B /opt/sp1/bin/tosgem
+The program.
+.TP
+.B /opt/sp1/lib/fonts/Speedo
+Bitstream Courier and Charter outline fonts.
+.TP
+.B /usr/x11r6/lib/libX11.so.6.1
+The X library it needs (the patcher's x11 feature).
+.SH EXAMPLES
+In an X session, with your own copy of the program:
+.PP
+.nf
+.RS
+cd $HOME/WORKS; tosrun WORKS.PRG
+.RE
+.fi
+.SH NOTES
+It was made and tried with AtariWorks 1.207, which is not included.
+Other GEM programs, and two at once, have not been tried.
+.PP
+Not there yet: printing, the program's own mouse shapes, rubber-band
+and drag boxes, starting other programs, the X clipboard.
+Bold and italic keep the plain letters' widths.
+Characters outside Latin-1 and kerning are not supported.
+.SH SEE ALSO
+.BR sp1 (1),
+.BR tosrun (1)

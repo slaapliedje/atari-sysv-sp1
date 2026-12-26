@@ -1,0 +1,52 @@
+KTT(1)                      Atari System V add-ons                      KTT(1)
+
+NAME
+     ktt - run the kernel's code from TT-RAM (boot script and module)
+
+SYNOPSIS
+     /etc/init.d/ktt start
+     /sbin/modadmin -l ktt
+     /sbin/modadmin -U ktt
+
+DESCRIPTION
+     The  kernel  is  loaded  into  ST-RAM  and runs there.  A TT reads ST-RAM
+     several times slower than TT-RAM, so every system call is  paid  at  that
+     rate.   The  ktt  module copies the kernel's code to TT-RAM when it loads
+     and has the processor  fetch  the  code  from  the  copy.   Nothing  else
+     changes, and unloading the module puts everything back.
+
+     The  boot  script /etc/init.d/ktt (linked as /etc/rc2.d/S99ktt) loads the
+     module at the end of every boot, unless ktt(4) says KTT=no.  Linked  from
+     /etc/rc2.d  it  acts  only  at  boot;  any argument other than start does
+     nothing.
+
+     The module needs a TT with TT-RAM, and a kernel  that  hands  out  TT-RAM
+     first  (the  patcher's tuning feature, option ttram_first).  Where one of
+     these is missing the module says so on the console, changes  nothing  and
+     does not load.
+
+     Measured  on  one real TT (32 MHz, 256 MB TT-RAM): 60 program starts took
+     10.1 seconds instead of 14.5, and 2.6 MB  through  a  pipe  23.5  seconds
+     instead of 30.1.
+
+FILES
+     /etc/opt/sp1/ktt
+            The setting: see ktt(4).
+
+     /etc/conf/mod.d/ktt
+            The module.
+
+EXAMPLES
+     To see whether it is loaded:
+
+     /sbin/modadmin -s
+
+SEE ALSO
+     sp1(1), modadmin(1), ktt(4)
+
+NOTES
+     Anything  that  writes into the kernel's code while the module is loaded,
+     such as a kernel debugger's breakpoint, writes the original, which is  no
+     longer what runs.  Unload the module first.
+
+sp1                              December 2026                          KTT(1)

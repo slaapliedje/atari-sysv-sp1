@@ -1,0 +1,63 @@
+IDESTAT(1)                  Atari System V add-ons                  IDESTAT(1)
+
+NAME
+     idestat - show the IDE disks the system found
+
+SYNOPSIS
+     idestat [unit]
+
+DESCRIPTION
+     idestat  prints  what the ide driver found on an IDE interface at address
+     0xF00000 (where an IDE adapter for the TT puts it).  For  each  drive  it
+     shows  the  model,  the  size  in  MB  and  sectors, whether the drive is
+     addressed by LBA or CHS, the System V slices if the disk has a  System  V
+     label,  and  how many sectors were read and written and how many requests
+     failed since the driver was loaded.
+
+     With no argument it shows both drives, 0 (master) and  1  (slave).   With
+     unit (0 or 1) it shows that drive only.  There are no options.
+
+     A  disk  without  a  System  V  label  shows the line "no System V label:
+     /dev/dsk/ide0sf (the whole disk) only".  Such a  disk,  a  TOS  disk  for
+     example, is used through slice f.
+
+     Run it as root: the disk devices are readable by root only.
+
+DIAGNOSTICS
+     "idestat: no IDE drive (or the ide module is not loaded)"
+            Nothing  was  found.   The  driver loads at boot only where an IDE
+            interface and a drive answer.  Exit status 1.
+
+     "no such drive (or the ide module is not loaded)"
+            The unit asked for is not there.
+
+FILES
+     /dev/dsk/ide0s0 to ide0sf, /dev/rdsk/ide0s0 to ide0sf
+            The master's slices, block and raw.  Slice f is the whole disk.
+
+     /dev/dsk/ide1s0 to ide1sf, /dev/rdsk/ide1s0 to ide1sf
+            The slave's.
+
+     /etc/conf/mod.d/ide
+            The driver module, tried at every boot (/etc/conf/mod_try).
+
+EXAMPLES
+            idestat
+            mount -F ufs /dev/dsk/ide0s6 /mnt
+            mount -F pcfs /dev/dsk/ide0sf /tos
+
+NOTES
+     The IDE driver has been tried in the Hatari emulator  only,  not  yet  on
+     real hardware.
+
+     The first 2 GB of a slice or disk can be reached.  A disk cannot be given
+     a  System  V  label  from  this  driver; slices exist only where the disk
+     already has one.  Loaded as a module,  the  driver  comes  too  late  for
+     /etc/vfstab's mounts at boot: mount by hand or from a boot script.  ATAPI
+     devices  are  not supported.  Data is in Atari byte order; a disk written
+     on a PC adapter appears byte-swapped.
+
+SEE ALSO
+     sp1(1), acsistat(1), mount_pcfs(1), rootdisk(1), asvboot(1), modadmin(1)
+
+sp1                              December 2026                      IDESTAT(1)

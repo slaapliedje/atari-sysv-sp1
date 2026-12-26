@@ -1,0 +1,110 @@
+XATW(1)                     Atari System V add-ons                     XATW(1)
+
+NAME
+     Xatw - X11R6.3 server for the ATW800/2 graphics card
+
+SYNOPSIS
+     /usr/x11r6/bin/Xatw   [:display]   [-mode  WxH]  [-depth  8|32]  [-vt  N]
+     [-noaccel] [-fboffset B] [-datalimit MB]
+     /usr/x11r6/bin/Xatw -listmodes
+
+DESCRIPTION
+     Xatw is the X server for a TT with an ATW800/2 card in its VME slot.  The
+     owner does not normally start it by hand: xdm starts it from the line  in
+     its Xservers file, and atwconf(1) changes the mode on that line.
+
+     This page lists only the options that are Xatw's own.  The usual X server
+     options  (such  as  -ac)  work  as  in  any  X11R6.3  server;  see  the X
+     documentation.
+
+     Programs reach the server over TCP, so the display is named with a  host:
+     localhost:0.
+
+   Modes
+     The  built-in  modes,  all  at  60  Hz,  are  640x480, 800x600, 1024x768,
+     1280x1024,  1280x800,  1440x900,  1680x1050,   1280x720,   1360x768   and
+     1600x900.  All are offered in 256 colours (depth 8).  Those that fit in 4
+     MB  of  video  memory  are also offered in 24-bit true colour (depth 32).
+     The wide modes (16:10 and 16:9) have not been tried on a real card.
+
+     A mode that needs more memory than the card has is  refused:  the  server
+     stops  with  "needs more than the card's ... MB".  The card has 4 MB only
+     with its jumpers A0 and A1 closed.
+
+   Keyboard
+     With -vt, Ctrl+Alt+F10 lends the keyboard and mouse to the console  login
+     on  the TT's own screen.  The card goes on showing X.  The keyboard comes
+     back when the console user logs out, when  nobody  has  logged  in  there
+     within a minute, or when someone runs atwkbd(1).
+
+OPTIONS
+     -mode WxH
+            The screen size.  The default is 640x480.
+
+     -depth N
+            Bits per pixel: 8 (the default) or 32.
+
+     -listmodes
+            Print  the  modes  and  exit.   Modes  that need the 4 MB card are
+            marked.  It does not touch the card, so it is safe  while  another
+            server runs.
+
+     -vt N  Make  this  server  number  N (1 to 9) of several on the one card.
+            Ctrl+Alt+F1  to  F9  then  switch   between   the   servers,   and
+            Ctrl+Alt+F10 lends the keyboard to the console.
+
+     -fboffset B
+            The  server's  screen  starts  B  bytes into video memory, so that
+            switchable servers each have their own.  It is rounded down  to  a
+            multiple of 64.
+
+     -noaccel
+            Do not use the card's 2D engine; the CPU draws everything.
+
+     -datalimit MB
+            Raise  the server's data and address-space limits to MB megabytes.
+            The default is 128.
+
+FILES
+     /usr/x11r6/lib/X11/xdm/Xservers
+            The line xdm starts the server with.
+
+     /dev/ikbd
+            The keyboard and mouse.
+
+     /dev/mem
+            Used to reach the card.
+
+     /tmp/.atwkbd
+            The marker atwkbd(1) touches.
+
+     /tmp/.atwvt, /tmp/.atwvtN
+            Which switchable server is on show,  and  the  process  number  of
+            server N.
+
+     /etc/opt/sp1/going-down
+            While  it exists, the server leaves its last picture on the screen
+            when it exits (the "Shutting down" picture).
+
+EXAMPLES
+     The line the x11 feature puts in Xservers:
+
+          localhost:0 local /usr/x11r6/bin/Xatw :0 -mode 1024x768 -vt 1
+
+     List the modes:
+
+          Xatw -listmodes
+
+NOTES
+     16 bits per pixel is not offered.
+
+     1920x1080 is not offered: its pixel clock is beyond what the card's clock
+     generator reaches.
+
+     Each  switch  between  two  servers  blanks  the  screen  for  a  moment.
+     Switching between servers has been tested in the Hatari emulator.
+
+SEE ALSO
+     atwconf(1), atwkbd(1), Xnova(1), x11boot(1), sp1(1)
+
+sp1                              December 2026                         XATW(1)

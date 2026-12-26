@@ -1,0 +1,112 @@
+.TH TOSRUN 1 "December 2026" "sp1" "Atari System V add-ons"
+.SH NAME
+tosrun \- run an Atari TOS or GEM program on Unix
+.SH SYNOPSIS
+.B tosrun
+.RB [ \-m
+.IR KB ]
+.RB [ \-v ]
+.I PROGRAM
+.RI [ ARGUMENTS ...]
+.SH DESCRIPTION
+.B tosrun
+runs an Atari TOS program (.TOS, .TTP, .PRG) as an ordinary Unix
+process.
+The TT's processor runs the program's own code;
+.B tosrun
+loads it and carries out its GEMDOS, BIOS and XBIOS calls with Unix
+ones.
+.PP
+What the program gets:
+.TP
+Console
+The terminal.
+While the program reads keys, the terminal is in raw mode.
+.TP
+Files
+Unix files.
+A TOS path loses its drive letter and its backslashes become slashes,
+so C:\eDIR\eFILE.TXT is /DIR/FILE.TXT.
+A name that does not exist as written is looked for without regard to
+case, so HELLO.TXT finds hello.txt.
+New files keep the name as the program wrote it.
+.TP
+Arguments
+Passed whole, whatever their length (the Atari ARGV convention), and
+also in the TOS command line as far as they fit.
+.TP
+Environment
+PATH, TERM and HOME.
+.TP
+Memory
+The program's own size plus 1024 KB, or what
+.B \-m
+says.
+.TP
+Exit
+The program's exit code becomes the exit status of
+.BR tosrun .
+.PP
+A GEM program is handed to
+.BR tosgem (1):
+one whose name ends in .PRG, .APP or .GTP, or one that contains an
+AES/VDI call.
+This happens only when tosgem and X11R6.3 (the patcher's x11 feature)
+are installed.
+.SH OPTIONS
+.TP
+.BI \-m " KB"
+Memory for the program beyond its own size, in KB (default 1024;
+2048 for a GEM program).
+.TP
+.B \-v
+Report calls that are not supported and other details on standard
+error.
+Give it twice
+.RB ( \-vv )
+to trace every call.
+.TP
+.B \-G
+For a GEM program: run it as on a system without GDOS fonts.
+See
+.BR tosgem (1).
+.SH DIAGNOSTICS
+Messages start with "tosrun:".
+.TP
+"... is not a TOS program"
+The file has no TOS program header.
+.TP
+"the program uses GEM (AES/VDI), which tosrun does not do yet"
+A GEM program where tosgem or X11R6.3 is not installed.
+.TP
+"the program stopped: signal N at pc ..., address ..."
+The program touched the hardware or memory that is not there, or used
+a privileged instruction.
+.PP
+A call that is not supported answers the program with TOS's
+"invalid function" error;
+.B \-v
+names such calls.
+.SH FILES
+.TP
+.B /opt/sp1/bin/tosrun
+The program.
+.TP
+.B /opt/sp1/bin/tosgem
+Runs GEM programs.
+.SH EXAMPLES
+.nf
+.RS
+tosrun LHARC.TTP x archive.lzh
+tosrun \-m 4096 big.ttp
+.RE
+.fi
+.SH NOTES
+Programs that touch the hardware do not run.
+A program cannot start another program; it can only load one as an
+overlay.
+.PP
+Programs built with gcc and mintlib run.
+.SH SEE ALSO
+.BR sp1 (1),
+.BR tosgem (1)

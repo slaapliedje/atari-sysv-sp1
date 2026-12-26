@@ -1,0 +1,43 @@
+CLOCK(4)                    Atari System V add-ons                    CLOCK(4)
+
+NAME
+     clock - time server and clock chip settings
+
+SYNOPSIS
+     /etc/opt/sp1/clock
+
+DESCRIPTION
+     The   patcher's   clock  feature  writes  this  file.   The  boot  script
+     /etc/init.d/ttntp and the hourly line in root's crontab read it.  It is a
+     shell file with two settings; lines starting with # are comments.
+
+     SERVER
+            The NTP time server or servers to ask,  separated  by  spaces  and
+            inside  double  quotes.  A name such as pool.ntp.org or an address
+            such as your router's.  Empty: no time from the network; the clock
+            is the chip's.
+
+     CHIP   tos means the TT's clock chip keeps local time, as TOS  keeps  it,
+            so  TOS and System V show the same time.  gmt means the chip keeps
+            GMT, as stock System V expects; TOS then shows GMT.
+
+     There is no command to change this file; edit it as root.
+
+EXAMPLES
+     SERVER="192.168.1.1"
+     CHIP=tos
+
+SEE ALSO
+     sp1(1), ttntp(1), tzyear(1), tzyears(4), asvcheck(1)
+
+NOTES
+     A change is used at the next hourly run  and  at  the  next  start.   Run
+     /etc/init.d/ttntp start to use it at once.
+
+     The  time  zone  is  not in this file.  It is in /etc/TIMEZONE, made from
+     tzyears(4).
+
+     An  update  with  the  patcher  keeps  your  copy  of  this   file;   see
+     asvsettings(1).
+
+sp1                              December 2026                        CLOCK(4)

@@ -1,0 +1,93 @@
+.TH TMOD 1 "December 2026" "sp1" "Atari System V add-ons"
+.SH NAME
+tmod \- play ProTracker MOD music files
+.SH SYNOPSIS
+.B tmod
+.RB [ \-r
+.IR rate ]
+.RB [ \-m ]
+.RB [ \-s
+.IR sep ]
+.RB [ \-l ]
+.RB [ \-q ]
+.RB [ \-b ]
+.RB [ \-o
+.IR out.wav ]
+.IR file.mod " | " \-
+.SH DESCRIPTION
+.B tmod
+plays a ProTracker module through /dev/audio, the TT's 8-bit sound
+output.
+It reads 4-channel modules (M.K., M!K!, FLT4, 4CHN),
+6- and 8-channel ones (6CHN, 8CHN, FLT8, OKTA, CD81)
+and 15-sample Soundtracker files, and plays ProTracker 2's effects.
+.PP
+While it plays it prints the song's title, channels and rate, and a
+line with the position, pattern and row.
+Interrupt (^C) stops it.
+.PP
+Run as root,
+.B tmod
+puts itself in the system's real-time class so that other busy
+programs do not interrupt the sound.
+Run as another user it says
+"not in the real-time class (root only): other busy programs may make
+the sound chop" and plays anyway.
+.PP
+If the machine could not keep up, it says at the end
+"the sound ran dry N times: try \-r 12517 or \-m".
+.SH OPTIONS
+.TP
+.BI \-r " rate"
+The output rate in Hz: 6258, 12517, 25033 (the default) or 50066.
+Another number is taken to the nearest of these.
+A busy 8-channel module may want 12517 on a TT.
+.TP
+.B \-m
+Mono.
+.TP
+.BI \-s " sep"
+Stereo separation, 0 to 100 (default 70).
+100 is the Amiga's hard left and right.
+The value is taken to the nearest of 100, 75, 50 and 25.
+.TP
+.B \-l
+Loop: play the song again from where it loops, until interrupted.
+.TP
+.B \-q
+Quiet: no title and no position line.
+.TP
+.B \-b
+Benchmark: mix the whole song without playing it and print the CPU
+time it took against the song's length.
+.TP
+.BI \-o " out.wav"
+Write an 8-bit WAV file instead of playing.
+.TP
+.B \-
+Read the module from standard input.
+.SH FILES
+.TP
+.B /dev/audio
+The sound device (the snd driver of the patcher's drivers feature).
+.TP
+.B /opt/sp1/bin/tmod
+The program.
+.SH EXAMPLES
+.nf
+.RS
+tmod song.mod
+tmod \-r 12517 \-m \-l song.mod
+tmod \-b song.mod
+.RE
+.fi
+.SH NOTES
+At most 8 channels are mixed.
+.PP
+The effect Fxx with a value of 0x20 and above sets the tempo, as in
+ProTracker; a few older modules mean it as a speed and play wrong.
+.PP
+The patcher's feature notes give a measurement on a real TT:
+4 channels at 25 kHz stereo take about 40% of the CPU.
+.SH SEE ALSO
+.BR sp1 (1)

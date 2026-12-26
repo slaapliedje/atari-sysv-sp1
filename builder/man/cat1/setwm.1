@@ -1,0 +1,54 @@
+SETWM(1)                    Atari System V add-ons                    SETWM(1)
+
+NAME
+     setwm - choose the window manager X sessions start
+
+SYNOPSIS
+     setwm
+     setwm NAME
+     setwm -d NAME
+     setwm -u
+
+DESCRIPTION
+     setwm  shows or sets which window manager an X session starts.  The names
+     come from /etc/X11/wms; only those whose program is installed count.
+
+     With no argument it prints the names installed, everyone's  default,  and
+     your own choice if you have one.
+
+     With  a  NAME  it makes that window manager yours from the next login on.
+     The choice is kept in ~/.wm.  The chooser on the login  screen  sets  the
+     same file.
+
+OPTIONS
+     -d NAME
+            Set  everyone's  default,  used  by users who have no ~/.wm.  This
+            writes /etc/X11/wm and so needs root.
+
+     -u     Forget your own choice: you get the default again.
+
+FILES
+     /etc/X11/wms
+            The window managers that can be chosen.
+
+     /etc/X11/wm
+            Everyone's default.  When it is  missing  or  empty,  setwm  shows
+            olvwm as the default.
+
+     ~/.wm  Your own choice.
+
+EXAMPLES
+          setwm
+          setwm twm
+          setwm -d olvwm-panel
+
+NOTES
+     A  name  that is not installed is refused: "no window manager NAME (setwm
+     lists them)".
+
+     A change counts from the next login; the running session is not touched.
+
+SEE ALSO
+     wmchooser(1), wms(4), mwmcolour(1), sp1(1)
+
+sp1                              December 2026                        SETWM(1)

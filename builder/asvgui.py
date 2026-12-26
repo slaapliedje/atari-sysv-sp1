@@ -399,7 +399,10 @@ class Patcher(QMainWindow):
             else:
                 w = QLineEdit(v)
                 w.textChanged.connect(lambda t, n=n, k=k: self.set_value(n, k, t))
-            w.setToolTip("%s.%s" % (n, k))
+            # what the option does (feature.json "help"), then its name for
+            # --set on the command line
+            tip = f.get("help", {}).get(k, "")
+            w.setToolTip((tip + "\n\n" if tip else "") + "On the command line: --set %s.%s=VALUE" % (n, k))
             label = labels.get(k, k.replace("_", " ")) + ":"
             if k in adv:
                 if self.adv_box.isChecked():
@@ -779,9 +782,16 @@ class LiveDialog(QDialog):
         bl = QHBoxLayout()
         self.reboot = QCheckBox("Reboot the system when a feature needs it, and carry on")
         self.reboot.setChecked(True)
+        self.reboot.setToolTip("Some features need a restart before the next one can go in, or to take effect. "
+                               "Ticked: the patcher restarts the system and carries on. Not ticked: it stops "
+                               "and tells you to restart it yourself.")
         self.status = QLabel("")
         bl.addWidget(self.reboot); bl.addWidget(self.status, 1)
         self.go = QPushButton("Install / update"); self.go.clicked.connect(self.install); self.go.setEnabled(False)
+        self.go.setToolTip("Installs the ticked features on the running system. You are asked first whether "
+                           "settings changed there since (host name, network address, screen mode, window "
+                           "manager, time server) are kept or set to the patcher's; both versions stay on the "
+                           "system, and the command asvsettings there switches between them.")
         self.stop_btn = QPushButton("Stop"); self.stop_btn.clicked.connect(self.stop); self.stop_btn.setEnabled(False)
         bl.addWidget(self.go); bl.addWidget(self.stop_btn)
         top.addLayout(bl)

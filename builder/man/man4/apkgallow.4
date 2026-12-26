@@ -1,0 +1,50 @@
+.TH APKGALLOW 4 "December 2026" "sp1" "Atari System V add-ons"
+.SH NAME
+apkg.allow \- paths outside /opt/amix that AMIX packages may install
+.SH SYNOPSIS
+.I /etc/apkg.allow
+.SH DESCRIPTION
+.BR apkg\-pkgadd (1)
+refuses an AMIX package that would install a file outside /opt/amix.
+This file lists the exceptions.
+The patcher's apkg feature installs it with the few paths that the
+shared X11R6.3, Motif and CDE packages need.
+.PP
+One entry a line.
+An entry is either a full path, which allows exactly that path, or a
+directory name ending in a slash, which allows that directory and
+everything under it.
+Empty lines and lines starting with # are skipped.
+An entry must match the whole line: no spaces before or after it.
+.PP
+The file as installed:
+.PP
+.nf
+/usr/X11R6
+/usr/dt
+/usr/lib/libamixrt.so.1
+/usr/lib/libstdc++.so.6
+/etc/profile.d/
+/etc/init.d/cde\-rpc
+/etc/rc0.d/K38cde\-rpc
+/etc/rc1.d/K38cde\-rpc
+/etc/rc2.d/S78cde\-rpc
+/usr/share/lib/terminfo/d/dtterm
+/var/spool/calendar/
+/var/opt/
+.fi
+.PP
+Without this file there are no exceptions.
+.SH SEE ALSO
+.BR sp1 (1),
+.BR apkg\-pkgadd (1),
+.BR apkg\-pkgrm (1),
+.BR amixify (1)
+.SH NOTES
+Add an entry only for a path that does not belong to Atari System V
+itself: a package allowed to write there replaces what is there.
+.PP
+Installing the apkg feature again writes the file anew, without entries
+you added.
+.PP
+The file is not read when a package is removed.

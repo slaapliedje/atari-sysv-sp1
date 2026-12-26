@@ -1,0 +1,117 @@
+.TH MODADMIN 1 "December 2026" "sp1" "Atari System V add-ons"
+.SH NAME
+modadmin \- load, unload and list loadable kernel modules (drivers)
+.SH SYNOPSIS
+.B /sbin/modadmin \-l
+.IR name | path " ..."
+.br
+.B /sbin/modadmin \-u
+.IR id " ..."
+.br
+.B /sbin/modadmin \-U
+.IR name " ..."
+.br
+.B /sbin/modadmin \-q
+.IR id " ..."
+.br
+.B /sbin/modadmin \-Q
+.IR name " ..."
+.br
+.B /sbin/modadmin \-s
+|
+.B \-S
+.br
+.B /sbin/modadmin \-d
+.IR dir [: dir ]
+.br
+.B /sbin/modadmin \-D
+.br
+.B /sbin/modadmin \-r
+.BR cdev | sdev
+.I name major
+\&...
+.SH DESCRIPTION
+The patcher's drivers feature puts a module loader into the kernel.
+A driver is then a file in
+.I /etc/conf/mod.d
+that is loaded into the running kernel when it is needed, and only where
+its hardware answers.
+.B modadmin
+is the command that loads, unloads and lists these modules.
+.PP
+You seldom need it: the boot script /etc/init.d/dlm and the other boot
+scripts load the modules.
+Its common use is
+.B modadmin \-s
+to see what is loaded.
+Run it as root.
+.PP
+Exactly one option is given, as the first argument.
+.SH OPTIONS
+.TP
+.BI \-l " name|path ..."
+Load each module, by name (looked for in the module search path) or by
+path.
+Prints "NAME: loaded, id N" for each.
+.TP
+.BI \-u " id ..."
+Unload the module with that id.
+Id 0 unloads every module that is not in use.
+.TP
+.BI \-U " name ..."
+Unload by name.
+.TP
+.BI \-q " id ..."
+Print the full status of a loaded module: name, id, path, size, address,
+reference count and what it provides.
+.TP
+.BI \-Q " name ..."
+The same, by name.
+It fails (exit status 1) when the module is not loaded; the boot scripts
+use this to ask "is it loaded?".
+.TP
+.B \-s
+One line for each loaded module: id, reference count, dependents,
+address, size, name.
+.TP
+.B \-S
+The full status of every loaded module.
+.TP
+.BI \-d " dir[:dir]"
+Put directories in front of the module search path.
+.TP
+.B \-D
+Set the search path back to its default, /etc/conf/mod.d.
+.TP
+.BI \-r " cdev|sdev name major ..."
+Register one or more major device numbers (1 to 255) for a character
+driver (cdev) or a STREAMS driver (sdev).
+The first open of a device with that major then loads module
+.IR name .
+.SH FILES
+.TP
+.I /etc/conf/mod.d
+Where modules are looked for.
+.TP
+.I /etc/conf/mod_register, /etc/conf/mod_load, /etc/conf/mod_try
+What is registered, loaded and tried at boot: see
+.BR modregister (4).
+.SH EXAMPLES
+.nf
+modadmin \-s
+modadmin \-l ktt
+modadmin \-U ktt
+.fi
+.SH SEE ALSO
+.BR sp1 (1),
+.BR mkksym (1),
+.BR ktt (1),
+.BR modregister (4)
+.SH NOTES
+Exit status: 0, 1 if any operand failed, 2 for wrong usage (a usage
+message is printed).
+.PP
+The loader and this command come from the DLM module loader, a separate
+open-source project included with sp1; they are not written by sp1.
+.PP
+/sbin is not on an ordinary user's PATH: type /sbin/modadmin.

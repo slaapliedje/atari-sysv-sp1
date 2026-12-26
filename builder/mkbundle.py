@@ -157,6 +157,10 @@ def main():
     for f in BUILDER_FILES:
         os.makedirs(bld, exist_ok=True); shutil.copy2(os.path.join(HERE, f), bld)
     shutil.copytree(os.path.join(HERE, "guest"), os.path.join(bld, "guest"))
+    if os.path.isdir(os.path.join(HERE, "man")):       # the manual pages for the system
+        shutil.copytree(os.path.join(HERE, "man"), os.path.join(bld, "man"))
+    if os.path.isfile(os.path.join(HERE, "FEATURES.md")):
+        shutil.copy(os.path.join(HERE, "FEATURES.md"), os.path.join(bld, "FEATURES.md"))
     shutil.copytree(os.path.join(HERE, "features"), os.path.join(bld, "features"),
                     ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     for f in SP1_FILES + ["xserver-r6/xdm/" + f for f in feature_module("x11").XDM_FILES]:

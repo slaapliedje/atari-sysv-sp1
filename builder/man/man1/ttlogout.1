@@ -1,0 +1,89 @@
+.TH TTLOGOUT 1 "December 2026" "sp1" "Atari System V add-ons"
+.SH NAME
+ttlogout \- log out of the X session, restart or shut down
+.SH SYNOPSIS
+.B ttlogout
+.br
+.B ttlogout \-wait
+.BR off | reboot
+.SH DESCRIPTION
+.B ttlogout
+opens a small dialog, "End this session?", with four buttons:
+.BR "Log out" ,
+.BR Restart ,
+.B "Shut down"
+and
+.BR Cancel .
+Return means Log out, Escape means Cancel.
+The front panel's Log out button starts it, and so do the menus of
+twm and JWM.
+.PP
+.B "Log out"
+ends the session by ending its window manager.
+The session script puts the window manager's process number in the
+environment variable TTPANEL_WM_PID for this.
+.PP
+.B Restart
+and
+.B "Shut down"
+first write the word
+.B reboot
+or
+.B off
+to
+.I ~/.ttlogout
+and then log out.
+When the session is over, xdm runs its
+.I Xreset
+script as root; that script reads the word, shows a "Shutting down"
+or "Restarting" picture and runs
+.B shutdown
+all the way down (run level 0 or 6).
+Both buttons are offered only on the machine's own screen, not in a
+remote login.
+.PP
+A plain
+.B shutdown
+stops in single-user mode with / and /var still mounted, and switching
+off then leads to a file system check at the next start.
+Shut down from this dialog avoids that.
+.SH OPTIONS
+.TP
+.BR "\-wait off" | reboot
+Paint the words for shutting down
+.RB ( off )
+or restarting
+.RB ( reboot )
+on the screen background and exit.
+.I Xreset
+uses this; it is not meant to be run by hand.
+.SH FILES
+.TP
+.I ~/.ttlogout
+The word left for
+.IR Xreset :
+.B off
+or
+.BR reboot .
+It is removed when read, and at the next login.
+.TP
+.I /usr/x11r6/lib/X11/xdm/Xreset
+Run by xdm as root at the end of a session.
+.TP
+.I /etc/opt/sp1/going\-down
+Made by
+.I Xreset
+while the system stops: the X server then leaves the picture on the
+screen when it exits.
+.SH NOTES
+After "Shut down" the screen says to wait two minutes before switching
+off.
+The TT's own screen, if one is connected, shows
+"System secured for powering down" when it is done.
+.PP
+If the dialog says "Cannot find this session's window manager: use its
+own menu", the session was not started by sp1's session script.
+.SH SEE ALSO
+.BR ttpanel (1),
+.BR x11boot (1),
+.BR sp1 (1)

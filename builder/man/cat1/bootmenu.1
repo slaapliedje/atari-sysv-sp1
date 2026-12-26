@@ -1,0 +1,59 @@
+BOOTMENU(1)                 Atari System V add-ons                 BOOTMENU(1)
+
+NAME
+     bootmenu - the menu shown when the TT starts from the System V disk
+
+SYNOPSIS
+     Atari System V:  1 System V   2 TOS
+
+DESCRIPTION
+     The  patcher's  bootmenu feature puts a small menu in the first sector of
+     the disk.  It is not a command: the TT's ROM runs  it  when  the  machine
+     starts  from this disk.  It shows the line above and a countdown, such as
+     "(System V in 5 s)".
+
+     1      Start System V, whatever the TT's boot preference says.
+
+     2      Hand back to the ROM, which goes on to the next disk (a TOS  disk,
+            for example) or to the TOS desktop.
+
+     Return
+            Take the default at once.
+
+     No key
+            The default is taken when the countdown ends.
+
+     Other keys are ignored.
+
+     The  default  is  System  V, unless the boot preference in the TT's NVRAM
+     names another system: then it is TOS.   So  the  programs  that  set  the
+     preference still decide what happens without a key.
+
+     Holding Alternate at power-up skips the disk; no menu is shown.
+
+OPTIONS
+     These  are  set when the disk image is built, as options of the patcher's
+     bootmenu feature.
+
+     seconds
+            The countdown, 0 to 9 (default 5).  With 0 no menu  is  shown  and
+            the default is taken at once.
+
+     default
+            nvram  (the  default)  follows  the  NVRAM preference as described
+            above.   system-v  makes  System  V  the  default   whatever   the
+            preference  says.   This  is needed on an ST with a PAK68/3, which
+            has no NVRAM and always reports TOS.
+
+NOTES
+     The menu needs TOS 2.0 or later (TT, Falcon030, Mega STE).   EmuTOS  does
+     not run a disk's first sector and shows no menu.
+
+     The  partition  table in the same sector is not changed.  The menu cannot
+     be added to a running system; it is written when  a  new  disk  image  is
+     built.
+
+SEE ALSO
+     sp1(1), asvboot(1)
+
+sp1                              December 2026                     BOOTMENU(1)

@@ -1,0 +1,65 @@
+.TH AMIXIFY 1 "December 2026" "sp1" "Atari System V add-ons"
+.SH NAME
+amixify \- make an Amiga UNIX (AMIX) program use AMIX's own C library
+.SH SYNOPSIS
+.B /usr/amx/bin/amixify
+.RB [ \-q ]
+.IR FILE " ..."
+.SH DESCRIPTION
+Programs made for Amiga UNIX run on this system through the amx kernel
+module, but they must use AMIX's C library, which the patcher's amx
+feature keeps in /usr/amx, and not the system's own in /usr/lib.
+.B amixify
+changes each
+.I FILE
+so that it does:
+.IP \- 2
+the name /usr/lib/libc.so.1 inside the program becomes /usr/amx/libc.so.1;
+.IP \- 2
+in files named libc.so.1 and ld.so.1, the default library directory
+/usr/lib becomes /usr/amx;
+.IP \- 2
+the login record files /var/adm/utmp, utmpx, wtmp and wtmpx become
+/var/amx/utmp and so on, because AMIX's records have another size and
+would damage the system's own.
+.PP
+The new names have the same length as the old, so a file is changed in
+place: its owner and permissions stay.
+A file that is already done is left alone, so running
+.B amixify
+twice does no harm.
+Only 68000-family ELF files are touched.
+.PP
+For each file it prints how many names it rewrote.
+.PP
+Packages installed with apkg are treated automatically by
+.BR apkg\-pkgadd (1).
+Use
+.B amixify
+by hand for an AMIX program you copied over yourself.
+.SH OPTIONS
+.TP
+.B \-q
+Quiet: skip files that are not ELF files without a message, and print
+nothing for files that need no change.
+This lets it be run over everything in a directory.
+.SH EXAMPLES
+.nf
+/usr/amx/bin/amixify /opt/amix/bin/myprog
+/usr/amx/bin/amixify \-q /opt/amix/bin/*
+.fi
+.SH SEE ALSO
+.BR sp1 (1),
+.BR apkg\-pkgadd (1),
+.BR apkgallow (4)
+.SH NOTES
+Exit status: 0 when every file was handled, 1 if one could not be read or
+written (without
+.BR \-q ,
+also if one is not a 68000-family ELF file), 2 for wrong usage
+("usage: amixify [\-q] FILE...").
+.PP
+/usr/amx is a link to /opt/sp1/amx.
+The program is not on the PATH.
+.PP
+There is no way back: keep a copy if you need the unchanged file.

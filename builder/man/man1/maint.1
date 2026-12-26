@@ -1,0 +1,58 @@
+.TH MAINT 1 "December 2026" "sp1" "Atari System V add-ons"
+.SH NAME
+maint \- System Maintenance Mode with a shell that is there
+.SH SYNOPSIS
+.B /etc/opt/sp1/boot/maint
+.br
+.B /etc/opt/sp1/boot/maint restore
+.SH DESCRIPTION
+System Maintenance Mode (the Delete key at the start of the system) has
+only the root filesystem mounted.
+If root's shell in /etc/passwd is a program on another filesystem, for
+example a shell installed under /opt, the stock system answers
+"No shell" there and there is no way in.
+.PP
+The patcher's users feature installs
+.B maint
+and changes /etc/sysinit to run it in place of /etc/sulogin.
+You do not run it yourself.
+.PP
+.B maint
+looks at root's shell.
+If it is set and is not there, it says so, gives root the stock /sbin/sh
+for this one session by emptying the shell field in /etc/passwd, runs
+/etc/sulogin, and puts root's shell back afterwards.
+If root's shell is there, it just runs /etc/sulogin.
+.PP
+.B maint restore
+puts root's shell back and does nothing else.
+/etc/sysinit runs it at every start, in case the last maintenance session
+ended in a reset before the shell was put back.
+.SH FILES
+.TP
+.I /etc/opt/sp1/boot/maint
+The script.
+.TP
+.I /etc/opt/sp1/rootshell.maint
+Root's real shell, kept while a maintenance session runs.
+.TP
+.I /etc/sysinit
+Changed to call maint.
+.TP
+.I /etc/sysinit.pre\-sp1
+The stock /etc/sysinit, kept.
+.SH SEE ALSO
+.BR sp1 (1),
+.BR asvcheck (1)
+.SH NOTES
+If /etc/sysinit was not the stock one when the feature was installed, it
+was left alone and
+.B maint
+is not used.
+.B asvcheck system
+says whether root's shell is safe.
+.PP
+croot and kroot are the stock logins for root with another shell.
+.PP
+.B maint
+has no usage message.

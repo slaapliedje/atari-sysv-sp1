@@ -1,0 +1,73 @@
+.TH MKKSYM 1 "December 2026" "sp1" "Atari System V add-ons"
+.SH NAME
+mkksym \- fill the kernel's symbol table after the kernel is rebuilt
+.SH SYNOPSIS
+.B /sbin/mkksym
+.RB [ \-l ]
+.I image
+.br
+.B /sbin/mkksym \-c
+.RB [ \-l ]
+.I image
+.br
+.B /sbin/mkksym \-x
+.I image
+.br
+.B /sbin/mkksym \-o
+.I block
+.RB [ \-l ]
+.I image
+.SH DESCRIPTION
+The module loader (see
+.BR modadmin (1))
+connects a driver module to the kernel by the names of the kernel's
+functions and variables.
+The table of those names is inside the kernel file itself and is empty
+when the kernel has just been linked.
+.B mkksym
+fills it in, in place, in the kernel file
+.I image
+(for example /stand/unix).
+.PP
+You do not normally run it.
+The drivers feature adds a line to the system's own kernel build command,
+buildsys, so that every kernel it makes is filled in at once.
+The originals are kept as /sbin/buildsys.pre\-dlm and
+/etc/buildsys.pre\-dlm.
+.SH OPTIONS
+.TP
+.B \-c
+Check a filled image instead of filling it: every name must be found
+again with the right value.
+Prints "IMAGE: N symbols resolve, block X of Y bytes" on success.
+.TP
+.B \-x
+Print the names the image exports, one a line, and change nothing.
+.TP
+.BI \-o " block"
+Write the table to the file
+.I block
+only; the image is not changed.
+.TP
+.B \-l
+Include local symbols too (for debugging kernels; the table must have
+been given more room when the loader was built).
+.SH EXAMPLES
+.nf
+/sbin/mkksym \-c /stand/unix
+.fi
+.SH SEE ALSO
+.BR sp1 (1),
+.BR modadmin (1),
+.BR modregister (4)
+.SH NOTES
+Wrong usage prints "usage: mkksym [\-c|\-x|\-o block] [\-l] image".
+.PP
+If you rebuild the kernel by a way other than buildsys, run
+.B mkksym
+on the new kernel, and check it with
+.BR \-c ,
+before you start it.
+.PP
+This command comes from the DLM module loader, a separate open-source
+project included with sp1; it is not written by sp1.

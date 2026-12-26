@@ -1,0 +1,48 @@
+WMCHOOSER(1)                Atari System V add-ons                WMCHOOSER(1)
+
+NAME
+     wmchooser - pick the window manager on the login screen
+
+SYNOPSIS
+     /usr/x11r6/lib/X11/xdm/wmchooser -o FILE [-l LIST]
+
+DESCRIPTION
+     wmchooser puts a button labelled "Window manager:" under the login box of
+     xdm.   A  click  on it drops a list of the window managers installed, and
+     Usual for the one the user had last time.
+
+     A pick writes the window manager's name to FILE; Usual removes the  file.
+     The  session  script  reads  the name after the login, starts that window
+     manager and keeps the name in the user's ~/.wm for the next time.
+
+     xdm's set-up script (Xsetup_0) starts  wmchooser  on  the  machine's  own
+     screen  and  its  start-up script (Xstartup) ends it at login.  It is not
+     meant to be run by hand.
+
+     It works with clicks only: xdm holds the keyboard while its login box  is
+     up.
+
+OPTIONS
+     -o FILE
+            Where  the  pick  is  written.   Needed.   The  login  screen uses
+            /usr/x11r6/lib/X11/xdm/wmpick.0.
+
+     -l LIST
+            The list of window managers.  The default is /etc/X11/wms.
+
+FILES
+     /etc/X11/wms
+            The window managers: see wms(4).
+
+     /usr/x11r6/lib/X11/xdm/wmpick.0
+            The pick for the next session on display 0.
+
+NOTES
+     Entries whose program is not installed are left out.  With fewer than two
+     left there is nothing to choose, and no button  is  shown.   At  most  12
+     window managers are listed.
+
+SEE ALSO
+     setwm(1), wms(4), x11boot(1), sp1(1)
+
+sp1                              December 2026                    WMCHOOSER(1)

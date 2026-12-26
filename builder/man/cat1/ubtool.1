@@ -1,0 +1,139 @@
+UBTOOL(1)                   Atari System V add-ons                   UBTOOL(1)
+
+NAME
+     ubtool - look at and control USB (sticks, keyboards, mice, joysticks)
+
+SYNOPSIS
+     ubtool command [arguments]
+
+DESCRIPTION
+     ubtool talks to the USB driver (ub) through its control device, /dev/ub0.
+     The  driver  works  with  the  USB  chip  on a Lightning VME card or on a
+     NetUSBee cartridge.  One of the two runs at a time.  When both are in the
+     machine the driver picks the Lightning, unless ub(4) names the other.
+
+     With no arguments ubtool prints a one-line list of its commands and exits
+     with status 2.  Most commands need root, because /dev/ub0 is readable and
+     writable by root only.
+
+     The same program is also the USB daemon.  The boot script  /etc/init.d/ub
+     starts  ubtool  daemon at every boot when a USB card answers.  The daemon
+     finds the devices on the bus, serves the USB  disk  devices  and  notices
+     devices  that  are  plugged  in or pulled out.  Without it, opening a USB
+     disk fails.
+
+COMMANDS
+     status
+            Print the driver's state and the card it runs on (Lightning VME or
+            NetUSBee).  Exit status 1 means there  is  no  USB  card,  or  the
+            driver  is  not  loaded; the message is then "no USB driver loaded
+            (no host controller?)".  Any word that is not one of the  commands
+            below is taken as status.
+
+     start [lightning|netusbee]
+            Start  USB,  on  the  named  card  if  one  is given, and list the
+            devices.  With a card name, USB is  first  stopped  on  the  other
+            card.
+
+     stop   Stop  USB.   All  devices  are  gone  until  the next start or the
+            daemon's next turn.
+
+     poll [N]
+            Look for new and removed devices N times (default 1),  one  second
+            apart, then list the devices.
+
+     devs   List  the  devices:  number,  address, vendor and product numbers,
+            class, and the maker's, product's and  serial  names.   A  hub  is
+            marked "(hub)".
+
+     stor   List  the  USB  disks:  unit number, names, size in blocks and MB,
+            "removable" and "not ready" where they apply.
+
+     stats  Print counters of the disk traffic since the  last  ubtool  stats:
+            commands,  bytes,  resends,  the  time  spent sending, waiting and
+            copying, and how often the read-ahead helped.
+
+     read UNIT LBA N
+            Read N 512-byte blocks starting at block LBA of USB disk UNIT  and
+            print  them  in hexadecimal.  Numbers may be decimal or start with
+            0x.
+
+     dd UNIT LBA N
+            The same, but the blocks go to standard output as they are.
+
+     hid    List the USB keyboards and mice, with counters.   Prints  "no  USB
+            keyboard or mouse" when there is none.
+
+     joy    List  the  USB joysticks: vendor and product, name, and the number
+            of axes, hats and buttons.  Prints "no USB joystick" when there is
+            none.
+
+     joy N [SECONDS]
+            Watch joystick N (0 to 3) for SECONDS  (default  10).   It  prints
+            where  each  axis  stands,  then a line whenever a button or a hat
+            changes or an axis moves between low, middle and high.
+
+     joy N SECONDS raw
+            Print every changed report of joystick N as numbers: the axes, the
+            hats and the buttons.
+
+     ikbd HH ...
+            Hand the given bytes to the  system  as  if  they  came  from  the
+            keyboard controller.  For testing; root only.
+
+     daemon
+            Run  as the USB daemon (see above).  It does not return.  If there
+            is no USB card it prints "ubtool daemon: no USB  host  controller"
+            and exits with status 1.
+
+FILES
+     /dev/ub0
+            The control device (root only).
+
+     /dev/dsk/usb0 to usb3, /dev/rdsk/usb0 to usb3
+            USB disks, each the whole stick (no slices).
+
+     /dev/joy0 to /dev/joy3
+            Joysticks, readable by everyone.
+
+     /etc/init.d/ub
+            The boot script (linked as /etc/rc2.d/S75ub and /etc/rc0.d/K75ub).
+            /etc/init.d/ub   start   starts   the   daemon   if   none   runs;
+            /etc/init.d/ub stop stops it.
+
+     /etc/opt/sp1/ub
+            Which card USB starts on; see ub(4).
+
+     /etc/conf/mod.d/ub
+            The driver, loaded by the  boot  script  only  where  a  USB  card
+            answers.
+
+EXAMPLES
+     See what is plugged in:
+
+            ubtool devs
+            ubtool stor
+
+     Mount a stick with a FAT filesystem, read-only (see mount_pcfs(1)):
+
+            mount -F pcfs /dev/dsk/usb0 /mnt
+
+     Try the second joystick for 20 seconds:
+
+            ubtool joy 1 20
+
+NOTES
+     Read  as a plain device, a USB disk can be reached up to 2 GB.  A mounted
+     stick has no such limit.
+
+     On a NetUSBee, plug and unplug devices at a hub, not at  the  card's  own
+     sockets:  the  card  sits loosely in the cartridge port and loses contact
+     when bumped.  If devices are missing afterwards, ubtool stop followed  by
+     ubtool start netusbee finds them again.
+
+     USB keyboards are read with a US layout.
+
+SEE ALSO
+     sp1(1), ub(4), usbconf(1), mount_pcfs(1), fsck_pcfs(1), modadmin(1)
+
+sp1                              December 2026                       UBTOOL(1)

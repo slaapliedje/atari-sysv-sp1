@@ -1,0 +1,29 @@
+ATWKBD(1)                   Atari System V add-ons                   ATWKBD(1)
+
+NAME
+     atwkbd - give the keyboard and mouse back to X
+
+SYNOPSIS
+     atwkbd
+
+DESCRIPTION
+     On  a TT with a graphics card, X runs on the card and the TT's own screen
+     keeps a console login.  Ctrl+Alt+F10 on the X screen lends  the  keyboard
+     and  mouse  to  that console.  atwkbd gives them back to X.  Any user may
+     run it.  It takes no arguments.
+
+     Run it on the console, or from a network login.
+
+     The X server also takes the keyboard back by itself when the console user
+     logs out, and when nobody has logged in at the console within a minute of
+     Ctrl+Alt+F10.
+
+FILES
+     /tmp/.atwkbd
+            A marker file.  atwkbd sets its time to now; the  X  server  looks
+            only at that time.
+
+SEE ALSO
+     Xatw(1), Xnova(1), x11boot(1), sp1(1)
+
+sp1                              December 2026                       ATWKBD(1)

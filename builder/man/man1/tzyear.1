@@ -1,0 +1,66 @@
+.TH TZYEAR 1 "December 2026" "sp1" "Atari System V add-ons"
+.SH NAME
+tzyear \- put this year's daylight-time rule into /etc/TIMEZONE
+.SH SYNOPSIS
+.B /opt/sp1/bin/tzyear
+.SH DESCRIPTION
+The time zone setting TZ on this system can hold the days on which
+daylight time starts and ends only as days of one year.
+The patcher therefore writes a table,
+.IR /etc/opt/sp1/tzyears ,
+with the right TZ value for every year.
+.B tzyear
+looks up the line for the current year and writes it to
+.I /etc/TIMEZONE
+as
+.PP
+.nf
+TZ='VALUE'
+export TZ
+.fi
+.PP
+with a comment line saying where it came from.
+A value with no daylight-time part (no ";" in it) is written without the
+quotes.
+.I /etc/TIMEZONE
+is rewritten only when its contents would change.
+.PP
+.B tzyear
+takes no arguments and prints nothing.
+It is run for you: by the boot script /etc/init.d/ttntp at every start
+and from root's crontab every hour, so a new year's rule is in place
+within the hour.
+.PP
+If the table does not exist, or has no line for the current year,
+.B tzyear
+does nothing and
+.I /etc/TIMEZONE
+stays as it is.
+.SH FILES
+.TP
+.I /etc/opt/sp1/tzyears
+The table: see
+.BR tzyears (4).
+.TP
+.I /etc/TIMEZONE
+The system's time zone, read at login.
+.SH SEE ALSO
+.BR sp1 (1),
+.BR ttntp (1),
+.BR tzyears (4),
+.BR clock (4)
+.SH NOTES
+Do not edit
+.I /etc/TIMEZONE
+by hand while a table exists:
+.B tzyear
+writes it over within the hour.
+Change or remove the table instead.
+.PP
+A login that is already running keeps the TZ it started with.
+.PP
+Because TZ holds one year's rule, a date from another year can show an
+hour off in the few days around a change.
+.PP
+.B tzyear
+has no usage message.

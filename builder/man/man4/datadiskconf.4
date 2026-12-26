@@ -1,0 +1,59 @@
+.TH DATADISKCONF 4 "December 2026" "sp1" "Atari System V add-ons"
+.SH NAME
+datadisk.conf \- the data disk's filesystems (/etc/opt/sp1/datadisk.conf)
+.SH SYNOPSIS
+.B /etc/opt/sp1/datadisk.conf
+.SH DESCRIPTION
+The file lists the filesystems the boot script
+.BR datadisk (1)
+mounts at boot and unmounts at shutdown.
+The patcher's
+.B datadisk
+feature writes it when the disk image is built.
+.PP
+Each line has three fields separated by spaces:
+.TP
+1.
+The block device, for example /dev/dsk/c1d0s0.
+.TP
+2.
+The raw device of the same slice, for example /dev/rdsk/c1d0s0.
+.TP
+3.
+The mount point, for example /data.
+.PP
+The device names carry the disk's SCSI ID: c1d0 is ID 1.
+The first filesystem is slice 0 and is mounted at /data,
+the next is slice 1 at /data2, then /data3 and so on.
+.PP
+There are no comment lines: every line is taken as a filesystem.
+The mount point must exist as a directory or the line is skipped.
+.SH FILES
+.TP
+.B /etc/opt/sp1/datadisk.conf
+The file.
+.TP
+.B /etc/datadisk.conf
+Its place on older installs; read if the file above is missing.
+.TP
+.B /etc/vfstab
+Holds a matching line for each filesystem.
+.SH EXAMPLES
+A 4 GB data disk at SCSI ID 1:
+.PP
+.nf
+.RS
+/dev/dsk/c1d0s0 /dev/rdsk/c1d0s0 /data
+/dev/dsk/c1d0s1 /dev/rdsk/c1d0s1 /data2
+.RE
+.fi
+.SH NOTES
+.\" from features/datadisk/install.sh: nodes are made for c${id}d0 only (mknod loop), and the same
+.\" device names go into /etc/vfstab and datadisk.conf; datadisk.init mounts by the names in the file
+If the disk is moved to another SCSI ID, change the names both here
+and in /etc/vfstab.
+The device nodes for the new ID may have to be made first; the
+patcher makes them only for the ID chosen when the image was built.
+.SH SEE ALSO
+.BR sp1 (1),
+.BR datadisk (1)

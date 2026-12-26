@@ -1,0 +1,37 @@
+XMATRIX(1)                  Atari System V add-ons                  XMATRIX(1)
+
+NAME
+     xmatrix - a screen saver for X: falling green characters
+
+SYNOPSIS
+     xmatrix [-now]
+
+DESCRIPTION
+     xmatrix  waits for the X server's screen saver and, while it is on, draws
+     falling green characters instead of a blank screen.  The first key  press
+     or mouse move ends it, as with the blank screen.
+
+     The   X  session  starts  xmatrix  by  itself  when  the  first  line  of
+     /etc/X11/saver is matrix.  Any other word there leaves the server's plain
+     blank screen.
+
+     The idle time before the saver starts is the X server's own.   Change  it
+     with xset s SECONDS.
+
+OPTIONS
+     -now   Show the saver at once, until a key, a click or a mouse move.
+
+FILES
+     /etc/X11/saver
+            One  word: matrix or blank.  The patcher's x11 option saver writes
+            it.  It is read at each login.
+
+EXAMPLES
+     Start the saver after five minutes without input:
+
+          xset s 300
+
+SEE ALSO
+     ttpanel(1), wms(4), sp1(1)
+
+sp1                              December 2026                      XMATRIX(1)

@@ -1,0 +1,148 @@
+.TH TTNTP 1 "December 2026" "sp1" "Atari System V add-ons"
+.SH NAME
+ttntp \- set the clock from a network time server, or from the TT's clock chip
+.SH SYNOPSIS
+.B ttntp
+.RB [ \-n ]
+.RB [ \-q ]
+.RB [ \-z ]
+.RI [ server " ...]"
+.br
+.B ttntp
+.RB [ \-q ]
+.BR \-b " | " \-g
+.br
+.B ttntp
+.RB [ \-n ]
+.RB [ \-q ]
+.B \-u
+.SH DESCRIPTION
+.B ttntp
+asks an NTP time server for the time and sets the system clock by it.
+Without a
+.I server
+it asks pool.ntp.org.
+A server is a name or an address of four numbers.
+Names are looked up by
+.B ttntp
+itself, at the first name server in
+.IR /etc/resolv.conf .
+Each address a name has is tried in turn, and each server in turn, until
+one answers.
+.PP
+It prints how far off the clock was, for example
+.PP
+.nf
+pool.ntp.org (192.0.2.10): clock slow by 2.413 s (round trip 0.051 s)
+.fi
+.PP
+and then "clock stepped, and the rest slewed" or "clock slewed".
+An error under half a second is not corrected by a jump; the clock is
+made to run slightly faster or slower until it is right.
+.PP
+With
+.B \-b
+or
+.B \-g
+it uses no network: it reads the TT's clock chip and sets the system
+clock from it.
+This is for the start of the system, before the network is up.
+.PP
+Setting the clock needs root.
+.B ttntp \-n
+works for every user.
+.SS At boot and every hour
+The patcher's clock feature runs
+.B ttntp
+for you.
+The boot script
+.I /etc/init.d/ttntp
+(linked as /etc/rc2.d/S99ttntp) first sets the clock from the chip
+.RB ( "ttntp \-q \-b" ,
+or
+.B \-g
+when the chip keeps GMT).
+Then, if a time server is set, it asks it; if there is no answer it tries
+again every 15 seconds for about ten minutes, in the background.
+A line in root's crontab asks the server again at 23 minutes past every
+hour.
+Both read the server and the chip setting from
+.BR clock (4).
+Run
+.B /etc/init.d/ttntp start
+by hand to do the boot's steps again.
+.SH OPTIONS
+.TP
+.B \-n
+Only print how far off the clock is.  Change nothing.
+.TP
+.B \-q
+Quiet: print only errors.
+.TP
+.B \-z
+Once the clock is right, make the clock chip keep local time, as TOS
+keeps it, and write the time to the chip.
+TOS and System V then show the same time.
+The chip is written only after a time server has answered.
+.TP
+.B \-b
+Set the clock from the chip, taking the chip to keep local time.
+The chip itself is not changed.
+The login records of this boot (utmp, wtmp) are moved with the clock when
+the clock moved by a minute or more, so that uptime and who \-b are right.
+.TP
+.B \-g
+As
+.BR \-b ,
+for a chip that keeps GMT.
+.TP
+.B \-u
+Correct this boot's login records only, on a system that is already
+running with the right time.
+With
+.B \-n
+it shows what it would do.
+.SH FILES
+.TP
+.I /opt/sp1/bin/ttntp
+The program.
+.TP
+.I /etc/init.d/ttntp
+The boot script.
+.TP
+.I /etc/opt/sp1/clock
+Time server and chip setting: see
+.BR clock (4).
+.TP
+.I /etc/TIMEZONE
+The time zone, which decides what local time is.
+.TP
+.I /etc/resolv.conf
+The name server used to look a server's name up.
+.TP
+.I /etc/defaultrouter
+If present and no default route is set, the boot script adds a default
+route to the address in it before asking the server.
+.SH EXAMPLES
+.nf
+ttntp \-n
+ttntp \-z 192.168.1.1
+.fi
+.SH SEE ALSO
+.BR sp1 (1),
+.BR tzyear (1),
+.BR asvcheck (1),
+.BR clock (4),
+.BR tzyears (4)
+.SH NOTES
+Exit status: 0 when the clock was set or checked, 1 when no time server
+answered or the clock could not be set, 2 for a wrong option.
+.PP
+.B \-b
+and
+.B \-g
+leave the clock alone when the chip cannot be read or says a year before
+2020 ("ttntp: the clock chip is not set").
+.PP
+Messages: "ttntp: no nameserver in /etc/resolv.conf for NAME",
+"ttntp: cannot look up NAME", "ttntp: no time server answered".

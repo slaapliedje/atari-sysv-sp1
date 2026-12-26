@@ -1,0 +1,102 @@
+DHCPC(1)                    Atari System V add-ons                    DHCPC(1)
+
+NAME
+     dhcpc - get the network address from a DHCP server
+
+SYNOPSIS
+     /etc/opt/sp1/boot/dhcpc [-n | -w] [-t SECS] [-v] [DEVICE]
+
+DESCRIPTION
+     Atari  System  V's own network software has no DHCP client.  dhcpc asks a
+     DHCP server (usually the router) for an address on  the  Ethernet  device
+     DEVICE  and  prints  what it was given, or with -w writes it to the files
+     the network start reads.  Without DEVICE it uses /dev/en0.
+
+     The devices  are  /dev/dp0  (DaynaPORT),  /dev/nu0  (NetUSBee),  /dev/en0
+     (Riebl)  and  /dev/md0  (the  WiFi of a SidecarTridge running MD/Net).  A
+     device whose name ends in md0 is a special case: the cartridge holds  the
+     lease  itself,  so  dhcpc  asks  no server and reads the address from the
+     cartridge.
+
+     dhcpc must run while IP is not yet linked to the device, that  is  before
+     the  network is started at boot.  You do not normally run it by hand: the
+     boot script /etc/init.d/dhcpc does, when netsetup(1) has turned DHCP  on.
+     The  script  is linked twice.  As S68dhcpc, before the network starts, it
+     runs dhcpc -w on the device named in /etc/inet/dhcpc.dev.   As  S71dhcpc,
+     after  the  network  has  started,  it  runs  /etc/inet/dhcp.sh (netmask,
+     broadcast  address,  default  route).   Without  /etc/inet/dhcpc.dev  the
+     script does nothing.
+
+     The script waits 12 seconds for an answer, and 40 seconds for /dev/md0 or
+     when  a  DaynaPORT  is  the main card (its WiFi may still be connecting).
+     /etc/inet/dhcpc.wait may hold another number of seconds.  When no  server
+     answers,  the card is left without an address, the machine's name answers
+     on loopback, and the console says:
+
+     dhcpc: ...: the network card is left without an address.
+     dhcpc: asvcheck says what to look at; netsetup gives it a fixed address.
+
+     The lease is printed on one line: address, netmask, and where the  server
+     gave them router, dns, domain, then server and the lease time in seconds.
+     The  client  sends  the  machine's  name, so the router's list of devices
+     shows it.
+
+OPTIONS
+     -n     Print the lease only and write nothing.  This is the default.
+
+     -w     Write  the  lease:  the  machine's  line  in   the   hosts   file,
+            /etc/inet/dhcp.sh  and,  when  the  server  named  a  name server,
+            /etc/resolv.conf.
+
+     -t SECS
+            Give up after SECS seconds.  The default is 30.  For  /dev/md0  it
+            is how long to wait for the cartridge's WiFi.
+
+     -v     Trace what is sent and received on standard error.
+
+FILES
+     /etc/opt/sp1/boot/dhcpc
+            The  program  (on  the  root  filesystem, so the network can start
+            whether or not /opt is mounted).
+
+     /etc/init.d/dhcpc
+            The   boot   script,    linked    as    /etc/rc2.d/S68dhcpc    and
+            /etc/rc2.d/S71dhcpc.
+
+     /etc/inet/dhcpc.dev
+            The  device  to ask on.  Written by netsetup(1) and at every start
+            by netcard(1).
+
+     /etc/inet/dhcpc.wait
+            Optional: seconds to wait for an answer at boot.
+
+     /etc/inet/hosts.net
+            The machine's line is written here where this file exists, else in
+            /etc/inet/hosts.
+
+     /etc/inet/dhcp.sh
+            Written by -w, run after the network start.
+
+     /etc/resolv.conf
+            Domain and name servers from the lease.
+
+EXAMPLES
+     To let a slow WiFi adapter have a minute at every start:
+
+     echo 60 > /etc/inet/dhcpc.wait
+
+SEE ALSO
+     sp1(1), netsetup(1), netcard(1), asvcheck(1), netcardconf(4)
+
+NOTES
+     Exit status: 0 with a lease, 1 without one, 2 for a wrong argument.
+
+     Leases are not renewed while the system runs.  The address is  asked  for
+     only at the start.
+
+     Run  by hand on a card that the network already uses, it cannot work: the
+     drivers allow one user of the device for IP.
+
+     The program is not in /opt/sp1/bin and so not on the PATH.
+
+sp1                              December 2026                        DHCPC(1)

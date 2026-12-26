@@ -1,0 +1,48 @@
+.TH CLOCK 4 "December 2026" "sp1" "Atari System V add-ons"
+.SH NAME
+clock \- time server and clock chip settings
+.SH SYNOPSIS
+.I /etc/opt/sp1/clock
+.SH DESCRIPTION
+The patcher's clock feature writes this file.
+The boot script /etc/init.d/ttntp and the hourly line in root's crontab
+read it.
+It is a shell file with two settings; lines starting with # are comments.
+.TP
+.B SERVER
+The NTP time server or servers to ask, separated by spaces and inside
+double quotes.
+A name such as pool.ntp.org or an address such as your router's.
+Empty: no time from the network; the clock is the chip's.
+.TP
+.B CHIP
+.B tos
+means the TT's clock chip keeps local time, as TOS keeps it, so TOS and
+System V show the same time.
+.B gmt
+means the chip keeps GMT, as stock System V expects; TOS then shows GMT.
+.PP
+There is no command to change this file; edit it as root.
+.SH EXAMPLES
+.nf
+SERVER="192.168.1.1"
+CHIP=tos
+.fi
+.SH SEE ALSO
+.BR sp1 (1),
+.BR ttntp (1),
+.BR tzyear (1),
+.BR tzyears (4),
+.BR asvcheck (1)
+.SH NOTES
+A change is used at the next hourly run and at the next start.
+Run
+.B /etc/init.d/ttntp start
+to use it at once.
+.PP
+The time zone is not in this file.
+It is in /etc/TIMEZONE, made from
+.BR tzyears (4).
+.PP
+An update with the patcher keeps your copy of this file; see
+.BR asvsettings (1).

@@ -1,0 +1,67 @@
+.TH USBCONF 1 "December 2026" "sp1" "Atari System V add-ons"
+.SH NAME
+usbconf \- USB devices, disks and joysticks in a window
+.SH SYNOPSIS
+.B usbconf
+.RB [ \-l ]
+.SH DESCRIPTION
+.B usbconf
+shows what the USB driver (ub) knows, on three pages:
+.TP
+.B Devices
+Everything plugged in: address, vendor and product numbers, kind,
+maker and product name.
+.TP
+.B Disks
+The USB disks, each as
+.IR /dev/dsk/usb N,
+with the buttons
+.BR "Mount read\-only" ,
+.B "Mount read\-write"
+and
+.BR Unmount .
+Mount puts the stick's first FAT partition on the directory
+.IR /usb N
+(made if it is not there) with the pcfs file system.
+Only root can mount and unmount.
+.TP
+.B Joysticks
+Each joystick live: every axis, hat and button as it moves, so the
+layout of a controller can be found by trying it.
+.PP
+The lists are read again every two seconds.
+The front panel has a USB button for
+.B usbconf
+in its System drawer.
+.SH OPTIONS
+.TP
+.B \-l
+Print the state of the driver, the devices and the disks as text, and exit.
+This works without X.
+.SH FILES
+.TP
+.I /dev/ub0
+The USB driver's control device.
+.TP
+.IR /dev/joy N
+The joysticks.
+.TP
+.IR /dev/dsk/usb N
+The USB disks (the whole stick).
+.TP
+.I /etc/mnttab
+Read to see which disks are mounted.
+.SH NOTES
+Mounting needs the pcfs feature and a FAT partition on the stick.
+.PP
+Unmount a stick mounted read-write before pulling it out.
+.PP
+Without the USB daemon
+.RB ( "ubtool daemon" ,
+started at boot) no device is ever found; the window says so.
+It also says when the ub module is not loaded
+("No USB driver") or when no USB card answers.
+.SH SEE ALSO
+.BR ubtool (1),
+.BR ttpanel (1),
+.BR sp1 (1)

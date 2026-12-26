@@ -1,0 +1,44 @@
+.TH MDSTAT 1 "December 2026" "sp1" "Atari System V add-ons"
+.SH NAME
+mdstat \- show the state of a SidecarTridge MD/Net WiFi cartridge
+.SH SYNOPSIS
+.B mdstat
+.SH DESCRIPTION
+.B mdstat
+asks the md driver (/dev/md0) what the MD/Net cartridge says and prints
+it with the driver's counters.
+It takes no arguments.
+Run it as root.
+.PP
+The first line gives the cartridge's Ethernet address and the state of
+its WiFi: starting, connecting, up, or "failed: check its settings".
+The second line gives the address, netmask, gateway and name server the
+cartridge holds.
+Then come the counters: frames in and out, bad frames, frames dropped,
+and how often the driver had to resynchronise with the cartridge or the
+cartridge restarted.
+.PP
+When the cartridge does not answer, the first line is
+.PP
+.nf
+md0: the cartridge does not answer (restarting, or pulled)
+.fi
+.PP
+and only the counters follow.
+.PP
+Opening /dev/md0 loads the md driver module where a cartridge is there.
+If it cannot be opened,
+.B mdstat
+says "/dev/md0 (no MD/Net cartridge, or the md module is not installed)"
+with the system's reason and exits with status 1.
+.SH FILES
+.TP
+.I /dev/md0
+The cartridge's network device.
+.SH SEE ALSO
+.BR sp1 (1),
+.BR netcard (1),
+.BR asvcheck (1)
+.SH NOTES
+.B mdstat
+prints no usage message; arguments are ignored.

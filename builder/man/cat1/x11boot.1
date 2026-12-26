@@ -1,0 +1,89 @@
+X11BOOT(1)                  Atari System V add-ons                  X11BOOT(1)
+
+NAME
+     x11boot - the boot scripts that choose the X server and the console login
+
+SYNOPSIS
+     /etc/init.d/atw start
+     /etc/opt/sp1/boot/xdm
+     /etc/opt/sp1/boot/console
+
+DESCRIPTION
+     The  x11 feature installs three scripts that decide, at every boot, where
+     the X login screen runs.  None of them is meant to be run  by  hand,  and
+     none  takes  options.   There  is  no  command  called x11boot; this page
+     describes the three.
+
+   /etc/init.d/atw
+     Linked as /etc/rc2.d/S06atw.  It looks for a graphics card once  at  boot
+     and writes what it found:
+
+     *  An  ATW800/2  is there when the tlk driver module loads (it loads only
+        where  the  card  answers).   The  script  writes  "yes"  or  "no"  to
+        /etc/opt/sp1/atw800  and  prints  "ATW800/2: yes" or "ATW800/2: no" on
+        the console.
+
+     *  If there is no ATW800/2, it runs Xnova -probe to look for a Nova  card
+        with  a Mach64, and writes "yes" or "no" to /etc/opt/sp1/nova.  With a
+        card it prints "Nova/Mach64: yes" on the console.
+
+     From /etc/rc2.d it acts only at boot, not at later changes of run level.
+
+   /etc/opt/sp1/boot/xdm
+     Started by init in run level 4 (the xd line of /etc/inittab).  It  starts
+     the display manager that fits the card:
+
+     *  With an ATW800/2: X11R6.3's xdm, which starts Xatw(1) from the line in
+        /usr/x11r6/lib/X11/xdm/Xservers.
+
+     *  With  a  Nova:  the  same  xdm  with Xnova(1), in the mode set on that
+        Xservers line.  If Xnova does not have that mode, 1024x768 is used.
+
+     *  With neither: the stock xdm, /usr/bin/X11/xdm, on the TT's own  screen
+        as before.
+
+     Before  that  it  reads the time zone from /etc/TIMEZONE, raises the data
+     and address-space limits to 128 MB for the sessions xdm  starts,  removes
+     /etc/opt/sp1/going-down,  and  makes  sure  the  Xservers  line names the
+     display as localhost:0.   An  older  line  with  the  machine's  name  is
+     changed; the rest of the line is kept.
+
+   /etc/opt/sp1/boot/console
+     Started  by  init  in run level 4 (the cx line of /etc/inittab).  With an
+     ATW800/2 it puts a login, "Console login:", on the TT's  own  screen  and
+     says  there  that Ctrl+Alt+F10 on the X screen brings the keyboard to it.
+     With a Nova it only says that X is on the Nova card.  Without a  card  it
+     does nothing but wait, so that init has nothing to restart.
+
+FILES
+     /etc/opt/sp1/atw800
+            "yes" or "no": was an ATW800/2 found at boot.
+
+     /etc/opt/sp1/nova
+            "yes" or "no": was a Nova/Mach64 found at boot.
+
+     /usr/x11r6/lib/X11/xdm/Xservers
+            The X server's line, with its -mode.
+
+     /usr/x11r6/lib/X11/xdm/xdm-config
+            The configuration of X11R6.3's xdm.
+
+     /usr/x11r6/lib/X11/xdm/xdm-init.out
+            What  xdm  printed  when  init  started  it.   Look  here,  and in
+            xdm-errors in the same directory, when X does not come up.
+
+     /usr/lib/X11/xdm/xdm-init.out
+            The same for the stock xdm.
+
+     /etc/inittab
+            The xd and cx lines.
+
+NOTES
+     With a Nova  the  console  script  prints  no  hint  about  Ctrl+Alt+F10,
+     although  Xnova  lends the keyboard in the same way as Xatw.  With a Nova
+     the script starts no console login on the TT's own screen.
+
+SEE ALSO
+     Xatw(1), Xnova(1), atwconf(1), atwkbd(1), wmchooser(1), sp1(1)
+
+sp1                              December 2026                      X11BOOT(1)

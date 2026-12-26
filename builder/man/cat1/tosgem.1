@@ -1,0 +1,69 @@
+TOSGEM(1)                   Atari System V add-ons                   TOSGEM(1)
+
+NAME
+     tosgem - run an Atari GEM program in X windows
+
+SYNOPSIS
+     tosrun [-m KB] [-v] [-G] PROGRAM.PRG [FILES...]
+
+DESCRIPTION
+     tosgem  is the half of tosrun(1) that runs GEM programs.  It is not meant
+     to be started by hand: tosrun starts it by itself when the program's name
+     ends in .PRG, .APP or .GTP, or when the program contains an AES/VDI call.
+     It takes the same arguments and options as tosrun.
+
+     The program's GEM calls are answered on the X display.  Each  GEM  window
+     is an X window of its own, beside the windows of Unix programs; menus and
+     dialogs are X windows too.
+
+     The  program  starts  in  its  own  directory,  as  it would from the TOS
+     desktop.  Files named as arguments are passed with their  whole  path  in
+     TOS form.
+
+     A program that uses GDOS fonts sees the X server's typefaces at any size:
+     Helvetica,  Times,  Courier  and  Charter.   For  sizes the server has no
+     bitmaps  of,  Courier  and  Charter  come  from  the  outline  fonts   in
+     /opt/sp1/lib/fonts/Speedo,  which  tosgem  adds  to the font path of an X
+     server on the same machine.
+
+OPTIONS
+     As for tosrun(1), with these differences:
+
+     -m KB  The default is 2048 KB.
+
+     -G     Run the program as on a system without GDOS.
+
+DIAGNOSTICS
+     "... is a GEM program and needs X: no display ..."
+            Start it from an X session, or set DISPLAY.
+
+     "the X server is gone"
+
+FILES
+     /opt/sp1/bin/tosgem
+            The program.
+
+     /opt/sp1/lib/fonts/Speedo
+            Bitstream Courier and Charter outline fonts.
+
+     /usr/x11r6/lib/libX11.so.6.1
+            The X library it needs (the patcher's x11 feature).
+
+EXAMPLES
+     In an X session, with your own copy of the program:
+
+            cd $HOME/WORKS; tosrun WORKS.PRG
+
+NOTES
+     It was made and tried with  AtariWorks  1.207,  which  is  not  included.
+     Other GEM programs, and two at once, have not been tried.
+
+     Not  there yet: printing, the program's own mouse shapes, rubber-band and
+     drag boxes, starting other programs, the X clipboard.   Bold  and  italic
+     keep  the  plain letters' widths.  Characters outside Latin-1 and kerning
+     are not supported.
+
+SEE ALSO
+     sp1(1), tosrun(1)
+
+sp1                              December 2026                       TOSGEM(1)

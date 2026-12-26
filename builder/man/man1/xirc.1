@@ -1,0 +1,137 @@
+.TH XIRC 1 "December 2026" "sp1" "Atari System V add-ons"
+.SH NAME
+xirc \- IRC chat in a Motif window (a front end to ircII)
+.SH SYNOPSIS
+.B xirc
+.RI [ NICK
+.RI [ SERVER [: PORT ]]]
+.RB [ \-notls ]
+.SH DESCRIPTION
+.B xirc
+is a window for IRC chat.
+The list of channels and private chats is on the left, the
+conversation in the middle with the channel's topic above it, the
+people in the channel on the right, and a line to type in at the
+bottom.
+The ircII program
+.RB ( irc )
+does the IRC itself;
+.B xirc
+starts it and shows what it says.
+.PP
+Started with no arguments,
+.B xirc
+opens the Connect dialog (also under Server, Connect...).
+It asks for the nickname, the server and port, TLS on or off, a real
+name, and channels to join once connected.
+The answers are kept in
+.IR ~/.xircrc ;
+see
+.BR xircrc (4).
+The server filled in at first is irc.libera.chat, port 6697, with TLS.
+.PP
+Started with arguments, it connects at once.
+.PP
+The front panel has an "IRC chat" button for
+.B xirc
+in its Internet drawer.
+.SS Typing
+What you type goes to the channel or chat on screen.
+A line that starts with / is a command:
+.TP
+.BI /join " #channel"
+Join a channel (also Channel, Join...).
+.TP
+.BI /msg " nick text"
+Send a private message; the chat opens on the left.
+.TP
+.BI /query " nick"
+Open a private chat.
+A double click on a nick does the same.
+.TP
+.BI /me " text"
+An action.
+.TP
+.BR /part " [\fI#channel\fP] [\fIwhy\fP]"
+Leave the channel (also Channel, Leave).
+.TP
+.B /close
+Leave, and close the buffer.
+.TP
+.BR /topic " [\fItext\fP]"
+Show or set the topic.
+.TP
+.BR /kick ", " /op ", " /deop ", " /voice ", " /devoice
+For channel operators.
+.TP
+.B /clear
+Empty the buffer on screen.
+.TP
+.BR /quit " [\fImessage\fP]"
+Disconnect.
+.PP
+Anything else goes to ircII as typed, for example /whois, /nick,
+/away, /list and /help.
+A line that starts with // is sent as text starting with one /.
+.PP
+Tab finishes a nick from the channel.
+Up and Down bring back earlier lines.
+In the list on the left, a * in front of a name means something new
+is in it, and a ! that it names you or is a private message.
+.SH OPTIONS
+.TP
+.B \-notls
+Connect without TLS.
+If the port is still 6697 it becomes 6667.
+.B \-nossl
+means the same.
+.SH ENVIRONMENT
+.TP
+.B XIRC_IRC
+The ircII program to run instead of
+.IR /opt/ircii/bin/irc .
+.TP
+.B MANX_HOME
+Where Manx keeps its random seed, if not in
+.IR ~/.manx .
+.SH FILES
+.TP
+.I ~/.xircrc
+The settings of the Connect dialog.
+.TP
+.I /opt/ircii/bin/irc
+ircII.
+.TP
+.I ~/.manx/seed
+Manx's random seed, needed for TLS.
+.TP
+.IR /var/tmp/xirc N .irc
+The script
+.B xirc
+gives to ircII while it runs.
+.SH EXAMPLES
+.nf
+	xirc mynick
+	xirc mynick irc.example.org:6667 \-notls
+.fi
+.SH NOTES
+TLS needs Manx's random seed, made once per user: in a terminal, run
+.B "manxtrust seed"
+and type random keys until the bar is full.
+.B xirc
+says so when the seed is missing.
+.PP
+The first TLS connection also builds the certificate store, which
+takes about a minute on a 68030.
+A TLS handshake takes 10 to 20 seconds.
+.PP
+Text is sent in pieces of at most 400 bytes.
+.PP
+.B xirc
+prints no usage text.
+.SH SEE ALSO
+.BR xircrc (4),
+.BR ttpanel (1),
+.BR sp1 (1)
+.PP
+ircII and Manx have their own documentation.

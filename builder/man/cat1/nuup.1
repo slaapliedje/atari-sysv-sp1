@@ -1,0 +1,39 @@
+NUUP(1)                     Atari System V add-ons                     NUUP(1)
+
+NAME
+     nuup - bring the NetUSBee's Ethernet up by hand
+
+SYNOPSIS
+     sh /etc/opt/sp1/netusbee/nuup.sh ADDR [NETMASK]
+
+DESCRIPTION
+     nuup.sh  links  the  NetUSBee's interface, nu0, under IP (needed once per
+     boot) and gives it the address ADDR.  Then it shows  the  interface  with
+     ifconfig.  Run it as root.
+
+     It  is  for trying the card by hand.  On a system set up by the patcher's
+     network feature, the boot script netcard(1) brings  the  NetUSBee  up  by
+     itself and this script is not needed.
+
+     Without  NETMASK  the  netmask  is 255.255.255.0.  Without ADDR it prints
+     "usage: nuup.sh ADDR [NETMASK]" and stops.  If the  link  step  fails  it
+     prints "slink failed".
+
+FILES
+     /etc/opt/sp1/netusbee/nuup.sh
+            The script.
+
+     /etc/opt/sp1/netusbee/strcf.nu
+            The link description it hands to slink.
+
+EXAMPLES
+     sh /etc/opt/sp1/netusbee/nuup.sh 192.168.1.50 255.255.255.0
+
+SEE ALSO
+     sp1(1), netcard(1), netsetup(1)
+
+NOTES
+     The  script  is  not  on  the PATH.  It sets no default route and no name
+     server.
+
+sp1                              December 2026                         NUUP(1)

@@ -1,0 +1,101 @@
+TTNTP(1)                    Atari System V add-ons                    TTNTP(1)
+
+NAME
+     ttntp  - set the clock from a network time server, or from the TT's clock
+     chip
+
+SYNOPSIS
+     ttntp [-n] [-q] [-z] [server ...]
+     ttntp [-q] -b | -g
+     ttntp [-n] [-q] -u
+
+DESCRIPTION
+     ttntp asks an NTP time server for the time and sets the system  clock  by
+     it.   Without  a  server  it asks pool.ntp.org.  A server is a name or an
+     address of four numbers.  Names are looked up by  ttntp  itself,  at  the
+     first  name server in /etc/resolv.conf.  Each address a name has is tried
+     in turn, and each server in turn, until one answers.
+
+     It prints how far off the clock was, for example
+
+     pool.ntp.org (192.0.2.10): clock slow by 2.413 s (round trip 0.051 s)
+
+     and then "clock stepped, and the rest  slewed"  or  "clock  slewed".   An
+     error  under  half a second is not corrected by a jump; the clock is made
+     to run slightly faster or slower until it is right.
+
+     With -b or -g it uses no network: it reads the TT's clock chip  and  sets
+     the  system  clock  from it.  This is for the start of the system, before
+     the network is up.
+
+     Setting the clock needs root.  ttntp -n works for every user.
+
+   At boot and every hour
+     The patcher's  clock  feature  runs  ttntp  for  you.   The  boot  script
+     /etc/init.d/ttntp  (linked  as  /etc/rc2.d/S99ttntp) first sets the clock
+     from the chip (ttntp -q -b, or -g when the chip keeps GMT).  Then,  if  a
+     time  server  is  set,  it  asks it; if there is no answer it tries again
+     every 15 seconds for about ten minutes, in the  background.   A  line  in
+     root's crontab asks the server again at 23 minutes past every hour.  Both
+     read   the   server   and   the   chip   setting   from   clock(4).   Run
+     /etc/init.d/ttntp start by hand to do the boot's steps again.
+
+OPTIONS
+     -n     Only print how far off the clock is.  Change nothing.
+
+     -q     Quiet: print only errors.
+
+     -z     Once the clock is right, make the clock chip keep local  time,  as
+            TOS  keeps  it,  and write the time to the chip.  TOS and System V
+            then show the same time.  The chip is written only  after  a  time
+            server has answered.
+
+     -b     Set  the  clock from the chip, taking the chip to keep local time.
+            The chip itself is not changed.  The login records  of  this  boot
+            (utmp,  wtmp)  are  moved with the clock when the clock moved by a
+            minute or more, so that uptime and who -b are right.
+
+     -g     As -b, for a chip that keeps GMT.
+
+     -u     Correct this boot's login  records  only,  on  a  system  that  is
+            already  running  with  the  right time.  With -n it shows what it
+            would do.
+
+FILES
+     /opt/sp1/bin/ttntp
+            The program.
+
+     /etc/init.d/ttntp
+            The boot script.
+
+     /etc/opt/sp1/clock
+            Time server and chip setting: see clock(4).
+
+     /etc/TIMEZONE
+            The time zone, which decides what local time is.
+
+     /etc/resolv.conf
+            The name server used to look a server's name up.
+
+     /etc/defaultrouter
+            If present and no default route is set, the  boot  script  adds  a
+            default route to the address in it before asking the server.
+
+EXAMPLES
+     ttntp -n
+     ttntp -z 192.168.1.1
+
+SEE ALSO
+     sp1(1), tzyear(1), asvcheck(1), clock(4), tzyears(4)
+
+NOTES
+     Exit  status:  0 when the clock was set or checked, 1 when no time server
+     answered or the clock could not be set, 2 for a wrong option.
+
+     -b and -g leave the clock alone when the chip cannot be read  or  says  a
+     year before 2020 ("ttntp: the clock chip is not set").
+
+     Messages:  "ttntp:  no  nameserver in /etc/resolv.conf for NAME", "ttntp:
+     cannot look up NAME", "ttntp: no time server answered".
+
+sp1                              December 2026                        TTNTP(1)

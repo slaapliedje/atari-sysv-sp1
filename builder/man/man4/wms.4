@@ -1,0 +1,118 @@
+.TH WMS 4 "December 2026" "sp1" "Atari System V add-ons"
+.SH NAME
+wms, wm \- the window managers an X session can start, and the default
+.SH SYNOPSIS
+.I /etc/X11/wms
+.br
+.I /etc/X11/wm
+.br
+.I ~/.wm
+.SH DESCRIPTION
+.SS /etc/X11/wms
+The list of window managers.
+Each line has three parts, separated by spaces or tabs:
+.PP
+.nf
+	name	program	label
+.fi
+.PP
+.I name
+is the short name used by
+.BR setwm (1)
+and stored in
+.I ~/.wm
+and
+.IR /etc/X11/wm .
+.I program
+is the full path of the program the session starts.
+.I label
+is the rest of the line: the text shown in the chooser on the login
+screen.
+Lines that start with # are comments.
+.PP
+A line whose program is not installed is left out everywhere.
+.PP
+A name that ends in
+.B \-panel
+also gets the front panel,
+.BR ttpanel (1),
+in its session.
+.PP
+The x11 feature installs these lines:
+.PP
+.nf
+	olvwm\-panel	/usr/openwin/bin/olvwm	OpenLook + panel
+	olvwm	/usr/openwin/bin/olvwm	OpenLook
+	twm	/usr/x11r6/bin/twm	twm
+	jwm	/usr/x11r6/bin/jwm	JWM
+	mwm	/opt/sp1/lib/mwm	Motif
+.fi
+.PP
+With the x11 option panel=no the first line is left out.
+The cde feature adds:
+.PP
+.nf
+	dtwm	/opt/sp1/lib/dtwm	CDE
+.fi
+.PP
+.I /opt/sp1/lib/mwm
+and
+.I /opt/sp1/lib/dtwm
+are small start scripts.
+The first runs Motif 2.3.8's mwm when the motif feature is installed,
+else the stock mwm.
+The second starts the CDE session manager (dtsession), or dtwm alone
+if that fails.
+.PP
+When the x11 feature is installed again it writes its own lines anew
+and keeps lines with other names, such as CDE's.
+.SS /etc/X11/wm
+One line: the name of the window manager for every user who has not
+chosen one.
+The x11 option
+.B default_wm
+writes it, and
+.B "setwm \-d"
+changes it.
+.SS ~/.wm
+One line: the user's own choice.
+.B setwm
+writes it, and so does a pick in the chooser on the login screen.
+.SS How a session chooses
+The session script
+.RI ( /usr/x11r6/lib/X11/xdm/Xsession )
+takes, in this order: the pick made on the login screen (which it
+also saves in
+.IR ~/.wm ),
+the name in
+.IR ~/.wm ,
+the name in
+.IR /etc/X11/wm .
+It looks the name up in
+.I /etc/X11/wms
+and starts the program.
+If the name is not found or the program is not there, it starts olvwm,
+else olwm, else twm.
+.PP
+A user with an executable
+.I ~/.xsession
+gets that instead, and none of this applies.
+.SH EXAMPLES
+To add a window manager of your own, add a line as root:
+.PP
+.nf
+	fvwm	/usr/local/bin/fvwm	FVWM
+.fi
+.PP
+It is then offered on the login screen and by setwm.
+.SH NOTES
+The chooser on the login screen shows at most 12 window managers.
+.PP
+The pick on the login screen is used on the machine's own screen
+only, not for a remote login.
+.SH SEE ALSO
+.BR setwm (1),
+.BR wmchooser (1),
+.BR ttpanel (1),
+.BR mwmcolour (1),
+.BR sp1 (1)
