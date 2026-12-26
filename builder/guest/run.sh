@@ -85,6 +85,62 @@ if [ -z "$LIVE" ]; then
 else
 	FLUSH=
 fi
+# asvsettings, and what it works on.  On a running system a feature that
+# was installed before comes with "settings": the files its install.sh
+# writes that an owner changes afterwards (by hand, or with netsetup,
+# atwconf, setwm).  They are copied before install.sh runs; the ones that
+# differ afterwards are kept as the owner had them, with the patcher's
+# beside them (SETTINGS=defaults: the other way round), as dpkg does with
+# a package's configuration files.
+SETD=/etc/opt/sp1/settings
+if [ -f $REL/asvsettings ]; then
+	rm -f /opt/sp1/bin/asvsettings
+	/usr/bin/cp $REL/asvsettings /opt/sp1/bin/asvsettings && chmod 755 /opt/sp1/bin/asvsettings
+fi
+flat() { echo "$1" | sed 's|/|%|g'; }
+snap() {
+	[ -n "$LIVE" -a -f $FEAT/settings ] || return 0
+	rm -rf $SETD/$f
+	mkdir -p $SETD/$f || return 0
+	for p in `cat $FEAT/settings`
+	do	n=`flat $p`
+		if [ -f $p ]; then /usr/bin/cp $p $SETD/$f/$n.yours; else : > $SETD/$f/$n.yours.absent; fi
+	done
+}
+settle() {
+	[ -n "$LIVE" -a -f $FEAT/settings -a -d $SETD/$f ] || return 0
+	changed=
+	for p in `cat $FEAT/settings`
+	do	n=`flat $p`
+		if [ -f $p ]; then
+			if [ -f $SETD/$f/$n.yours ] && cmp -s $p $SETD/$f/$n.yours; then
+				rm -f $SETD/$f/$n.yours; continue
+			fi
+			/usr/bin/cp $p $SETD/$f/$n.new
+		else
+			if [ -f $SETD/$f/$n.yours.absent ]; then
+				rm -f $SETD/$f/$n.yours.absent; continue
+			fi
+			: > $SETD/$f/$n.new.absent
+		fi
+		echo $p >> $SETD/$f/list
+		changed="$changed $p"
+	done
+	if [ -z "$changed" ]; then
+		rm -rf $SETD/$f
+		return 0
+	fi
+	chmod -R go-rwx $SETD/$f
+	echo "== $f: settings on this system differ from the patcher's:$changed"
+	/opt/sp1/bin/asvsettings diff $f
+	if [ "$SETTINGS" = defaults ]; then
+		echo new > $SETD/$f/now
+		echo "== $f: the patcher's settings are in (asvsettings keep $f puts yours back)"
+	else
+		/opt/sp1/bin/asvsettings keep $f > /dev/null
+		echo "== $f: your settings are kept (asvsettings defaults $f puts the patcher's in)"
+	fi
+}
 [ -d $STATE ] || mkdir $STATE
 echo "== asvbuild boot `cat $STATE/boots 2>/dev/null || echo 0` `date`"
 expr `cat $STATE/boots 2>/dev/null || echo 0` + 1 > $STATE/boots
@@ -108,9 +164,18 @@ for f in `cat $REL/features.list`; do
 	fi
 	if [ -f $FEAT/install.sh ]; then
 		say "== feature $f"
+		snap
 		if sh $FEAT/install.sh; then
+			settle
+			# the options it was installed with, for a later update
+			if [ -f $FEAT/options.used ]; then
+				[ -d /etc/opt/sp1/options ] || mkdir /etc/opt/sp1/options
+				/usr/bin/cp $FEAT/options.used /etc/opt/sp1/options/$f && chmod 644 /etc/opt/sp1/options/$f
+			fi
 			say "== feature $f done"
 		else
+			# what was the owner's stays the owner's after a failure too
+			SETTINGS= settle
 			echo "== feature $f FAILED"
 			[ -n "$FLUSH" ] && kill $FLUSH
 			echo "BUILD FAILED $f"
@@ -171,7 +236,7 @@ cp /tmp/asvfeatures.new $M && chmod 644 $M
 rm -f /tmp/asvfeatures.new
 echo "== $M"; cat $M
 if [ -n "$LIVE" ]; then
-	rm -rf $STATE $REL/features $REL/features.list $REL/features.new $REL/bin
+	rm -rf $STATE $REL/features $REL/features.list $REL/features.new $REL/bin $REL/asvsettings
 	sync
 	if [ -n "$LIVEBOOT" ]; then echo "LIVE DONE REBOOT"; else echo "LIVE DONE"; fi
 	exit 0
@@ -179,7 +244,7 @@ fi
 echo "== all features done; restoring /etc/rc2.d/S75rpc and halting"
 cp $REL/S75rpc.orig /etc/rc2.d/S75rpc
 chmod 744 /etc/rc2.d/S75rpc
-rm -rf $STATE $REL/features $REL/run.sh $REL/features.list $REL/S75rpc.orig
+rm -rf $STATE $REL/features $REL/run.sh $REL/features.list $REL/S75rpc.orig $REL/asvsettings
 kill $FLUSH
 echo "BUILD DONE"
 cat $REL/log > /dev/dsk/c3d0sf

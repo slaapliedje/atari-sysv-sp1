@@ -390,10 +390,12 @@ def main():
                  "from http://osarchive.ftp.sh/os/asv/diskimages/" % why)
     log("features:", ", ".join(order) or "(none)")
     extras = []                 # what host steps returned: more disks, more output files
+    used = {}                   # every feature's options as used: recorded on the system
     def host_step(n):
         f = features[n]
         o = dict(f.get("options", {}))
         o.update(opts.get(n, {}))
+        used[n] = o
         if f.get("host"):
             log("== %s: host step" % n)
             spec_path = os.path.join(f["dir"], f["host"])
@@ -416,7 +418,7 @@ def main():
         for r in extras:
             more.update(r.get("guest_disks", {}))
         guestrun.run_guest(img, features, order, work, log, a.hatari, a.tos,
-                           display=a.display, extra_disks=more, release=release,
+                           display=a.display, extra_disks=more, release=release, used=used,
                            deadline=a.deadline + sum(r.get("guest_seconds", 0) for r in extras))
     for n in order:             # host steps that must not be in the way of the in-ASV boots
         if features[n].get("host_after_guest"):

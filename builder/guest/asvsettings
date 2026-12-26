@@ -1,0 +1,71 @@
+#!/sbin/sh
+# asvsettings - settings an update of the ASV patcher found changed on
+# this system.  An update keeps them as they were ("yours") and puts
+# the ones it would have written ("the patcher's") beside them, under
+# /etc/opt/sp1/settings/FEATURE; this shows both and switches between
+# them, a feature at a time (its files belong together).
+#
+#   asvsettings                 what was kept, by feature
+#   asvsettings diff [FEATURE]  the differences: < yours, > the patcher's
+#   asvsettings defaults FEATURE  put the patcher's in
+#   asvsettings keep FEATURE      put yours back
+#   asvsettings forget FEATURE    remove both copies (the files stay as they are)
+# Most of these files are read when the system starts: reboot after a change.
+PATH=/sbin:/usr/sbin:/usr/bin; export PATH
+D=/etc/opt/sp1/settings
+flat() { echo "$1" | sed 's|/|%|g'; }
+feats() { [ -d $D ] && ls $D 2>/dev/null; }
+have() { [ -n "$1" -a -f $D/$1/list ] && return 0; echo "asvsettings: nothing is kept for \"$1\""; return 1; }
+put() {	# put FEATURE yours|new
+	for p in `cat $D/$1/list`
+	do	n=`flat $p`
+		if [ -f $D/$1/$n.$2 ]; then
+			cp $D/$1/$n.$2 $p || return 1
+		elif [ -f $D/$1/$n.$2.absent ]; then
+			rm -f $p
+		fi
+	done
+	echo $2 > $D/$1/now
+}
+case "$1" in
+""|list)
+	any=
+	for f in `feats`
+	do	[ -f $D/$f/list ] || continue
+		any=1
+		now=`cat $D/$f/now 2>/dev/null`
+		case "$now" in new) now="the patcher's are in use" ;; *) now="yours are in use" ;; esac
+		echo "$f ($now):"
+		sed 's/^/    /' $D/$f/list
+	done
+	if [ -n "$any" ]; then
+		echo "asvsettings diff FEATURE shows the differences; defaults FEATURE or keep FEATURE chooses."
+	else
+		echo "No settings differ from the patcher's."
+	fi
+	;;
+diff)
+	fl=$2; [ -n "$fl" ] || fl=`feats`
+	for f in $fl
+	do	have $f || continue
+		for p in `cat $D/$f/list`
+		do	n=`flat $p`
+			a=$D/$f/$n.yours; b=$D/$f/$n.new
+			echo "--- $p   (< yours, > the patcher's)"
+			[ -f $a ] || { a=/dev/null; echo "    (yours: no such file)"; }
+			[ -f $b ] || { b=/dev/null; echo "    (the patcher's: no such file)"; }
+			diff $a $b
+		done
+	done
+	;;
+keep)	have "$2" || exit 1
+	put $2 yours || exit 1
+	echo "$2: your settings are in place" ;;
+defaults) have "$2" || exit 1
+	put $2 new || exit 1
+	echo "$2: the patcher's settings are in place (asvsettings keep $2 puts yours back)" ;;
+forget)	have "$2" || exit 1
+	rm -rf $D/$2 ;;
+*)	sed -n '2,13p' $0 | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac
+exit 0

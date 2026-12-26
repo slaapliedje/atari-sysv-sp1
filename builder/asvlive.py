@@ -108,6 +108,10 @@ def main():
     ap.add_argument("--json", action="store_true", help="with --list: as JSON")
     ap.add_argument("--features", default="", help="features to add or update")
     ap.add_argument("--set", action="append", default=[], metavar="FEATURE.OPTION=VALUE")
+    ap.add_argument("--settings", choices=("ask", "keep", "defaults"), default=None,
+                    help="settings changed on the system since a feature was installed: keep them "
+                         "(the patcher's are put beside them), set the patcher's defaults, or ask "
+                         "after the update (default: ask at a terminal, else keep)")
     ap.add_argument("--reboot", action="store_true",
                     help="reboot the system when a feature needs it, and carry on")
     ap.add_argument("--work", help="scratch directory (default: a temporary one)")
@@ -177,6 +181,29 @@ def main():
             ev = asvbuild.secret_env(n, k)
             if os.environ.get(ev) and k not in opts.get(n, {}):
                 opts.setdefault(n, {})[k] = os.environ[ev]
+    if a.settings is None:
+        a.settings = "ask" if sys.stdin.isatty() else "keep"
+    # the options each feature was last installed with on this system (the
+    # runner records them): an update starts from those, not from the
+    # patcher's defaults, for every option not given here
+    rc, out = tn.run("cd /etc/opt/sp1/options 2>/dev/null && for f in *; do echo \"== $f\"; cat $f; done")
+    stored = {}; cur = None
+    for l in out.splitlines():
+        if l.startswith("== "):
+            cur = stored.setdefault(l[3:].strip(), {})
+        elif cur is not None and "=" in l:
+            k, v = l.split("=", 1); cur[k] = v
+    for n in order:
+        f = features[n]
+        skip = set(f.get("secret", [])) | set(f.get("bundle", {}))
+        took = {k: v for k, v in stored.get(n, {}).items()
+                if k in f.get("options", {}) and k not in skip and k not in opts.get(n, {})}
+        if took:
+            for k, v in took.items():
+                opts.setdefault(n, {})[k] = v
+            diff = {k: v for k, v in took.items() if str(f["options"][k]) != v}
+            if diff:
+                log("%s: as last installed here: %s" % (n, ", ".join("%s=%s" % kv for kv in sorted(diff.items()))))
     work = a.work or tempfile.mkdtemp(prefix="asv-live-")
     os.makedirs(work, exist_ok=True)
     ftp = asvremote.Ftp(a.host, a.ftp_port, "root", pw, log=log, telnet=tn)
@@ -187,6 +214,7 @@ def main():
         # where that feature is installed already and not in this run, its
         # host step runs for its output alone; its payload is not sent
         extra = []
+        used = {n: dict(features[n].get("options", {}), **opts.get(n, {})) for n in order}
         for n in order:
             for u in features[n].get("host_uses", []):
                 if u not in order and u not in extra:
@@ -203,6 +231,8 @@ def main():
             mod = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(mod)
             o = dict(f.get("options", {})); o.update(opts.get(n, {}))
+            if n in order:
+                used[n] = o
             fw = os.path.join(work, n); os.makedirs(fw, exist_ok=True)
             r = mod.run(img, fw, log, **o)
             if isinstance(r, dict) and (r.get("guest_disks") or r.get("outputs")):
@@ -213,7 +243,7 @@ def main():
             m = json.load(open(os.path.join(asvbuild.bundle_dir(), "MANIFEST.json")))
             release = re.sub(r"[^A-Za-z0-9._-]", "_", m.get("name", "bundle"))
         tar = os.path.join(work, "payload.tar")
-        guestrun.payload_tar(tar, features, order, work, release)
+        guestrun.payload_tar(tar, features, order, work, release, used=used, keep=set(have))
         size = os.path.getsize(tar)
         log("payload %d KB" % (size >> 10))
 
@@ -258,6 +288,10 @@ def main():
                 tn.run("/sbin/init 3")
                 time.sleep(30)
         result = run_live(a, tn, log, pw)
+        if isinstance(result, asvremote.Telnet):
+            settings(a, result, log, order)
+        elif result is None and a.settings != "defaults":
+            log("settings that were kept, if any: asvsettings on the system lists them")
         if level == "4" and result is not None:
             log("starting X again (init 4)")
             tn = result if isinstance(result, asvremote.Telnet) else tn
@@ -268,8 +302,42 @@ def main():
             shutil.rmtree(work, ignore_errors=True)
 
 
-def start(tn):
-    tn.run("(cd /; LIVE=1 REL=%s nohup sh %s/run.sh > %s/log 2>&1 < /dev/null &)" % (REL, REL, UPD))
+def start(tn, settings="keep"):
+    tn.run("(cd /; LIVE=1 SETTINGS=%s REL=%s nohup sh %s/run.sh > %s/log 2>&1 < /dev/null &)" % (
+        "defaults" if settings == "defaults" else "keep", REL, REL, UPD))
+
+
+def settings(a, tn, log, order):
+    """after the run: the features whose settings were kept, and, when
+    asked for, the choice between the system's and the patcher's"""
+    rc, out = tn.run("ls /etc/opt/sp1/settings 2>/dev/null")
+    kept = [n for n in out.split() if n in order]
+    if not kept:
+        return
+    rc, out = tn.run("/opt/sp1/bin/asvsettings list")
+    log("settings that differ from the patcher's (asvsettings on the system shows and changes them):")
+    print(out.rstrip())
+    if a.settings != "ask":
+        return
+    for n in kept:
+        while True:
+            try:
+                c = input("%s: [K]eep the system's settings (default), use the patcher's [D]efaults, "
+                          "[S]how the differences? " % n).strip().lower()[:1]
+            except EOFError:
+                c = "k"
+            if c == "s":
+                rc, out = tn.run("/opt/sp1/bin/asvsettings diff %s" % n)
+                print(out.rstrip())
+                continue
+            if c == "d":
+                rc, out = tn.run("/opt/sp1/bin/asvsettings defaults %s" % n)
+                log(out.strip() + " (they take effect at the next start)")
+            elif c in ("", "k"):
+                log("%s: kept" % n)
+            else:
+                continue
+            break
 
 
 def watch(tn, log, deadline):
@@ -304,7 +372,7 @@ def wait_up(a, log, pw):
 
 
 def run_live(a, tn, log, pw):
-    start(tn)
+    start(tn, a.settings)
     while True:
         how = watch(tn, log, a.deadline)
         if how == "LIVE DONE":
@@ -329,7 +397,7 @@ def run_live(a, tn, log, pw):
             tn = wait_up(a, log, pw)
             log("back up; carrying on")
             tn.run(": > %s/log" % UPD)
-            start(tn)
+            start(tn, a.settings)
             continue
         if how == "BUILD FAILED":
             sys.exit("a feature failed: the log above, and %s/log on the system" % UPD)

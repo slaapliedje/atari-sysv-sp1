@@ -917,14 +917,28 @@ class LiveDialog(QDialog):
         p = self.picked()
         if not p:
             return
-        if QMessageBox.question(self, "Install?", "Install or update on %s:\n\n%s\n\nUsers logged in to it "
-                                "may be interrupted%s." % (self.host.text(), "\n".join(
-                                    self.main.features[n]["title"] for n in p),
-                                    ", and it may reboot" if self.reboot.isChecked() else "")) != QMessageBox.Yes:
+        # as a package update asks about a changed configuration file: what
+        # the owner changed on the system stays unless they say otherwise
+        box = QMessageBox(QMessageBox.Question, "Install?", "Install or update on %s:\n\n%s\n\nUsers logged in "
+                          "to it may be interrupted%s." % (self.host.text(), "\n".join(
+                              self.main.features[n]["title"] for n in p),
+                              ", and it may reboot" if self.reboot.isChecked() else ""), parent=self)
+        box.setInformativeText(
+            "Settings changed on that system since these were installed (its name, network address, "
+            "screen mode, window manager, time server...) can be kept or set to the patcher's.\n\n"
+            "Either way the log shows the differences, both versions stay on the system, and "
+            "the command asvsettings there switches between them.")
+        keep = box.addButton("Keep its settings", QMessageBox.AcceptRole)
+        dflt = box.addButton("Use the patcher's", QMessageBox.DestructiveRole)
+        box.addButton(QMessageBox.Cancel)
+        box.setDefaultButton(keep)
+        box.exec()
+        if box.clickedButton() not in (keep, dflt):
             return
         import asvbuild
         order = asvbuild.resolve(self.main.features, p)
         args = self.base_args() + ["--features", ",".join(p)] + self.main.live_sets(order)
+        args += ["--settings", "defaults" if box.clickedButton() is dflt else "keep"]
         if self.reboot.isChecked():
             args.append("--reboot")
         self.log.clear()

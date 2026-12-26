@@ -19,7 +19,7 @@ RUN = os.path.join(HERE, "guest", "run.sh")
 RC_HOOK = "/etc/rc2.d/S75rpc"
 
 
-def payload_tar(path, features, order, work, release="source"):
+def payload_tar(path, features, order, work, release="source", used=None, keep=()):
     """rel/run.sh, rel/features.list, rel/S75rpc.orig and
     rel/features/<name>/ (install.sh + payload/*) as a root-owned ustar"""
     def add(tf, arc, data=None, src=None, mode=0o644):
@@ -37,6 +37,7 @@ def payload_tar(path, features, order, work, release="source"):
         tf.addfile(ti, io.BytesIO(data))
     with tarfile.open(path, "w", format=tarfile.USTAR_FORMAT) as tf:
         add(tf, "rel/run.sh", src=RUN)
+        add(tf, "rel/asvsettings", src=os.path.join(HERE, "guest", "asvsettings"), mode=0o755)
         add(tf, "rel/features.list", ("\n".join(order) + "\n").encode())
         # what this build installs, for /etc/asvfeatures: a later patcher
         # reads it to know what the system has (name version patcher date)
@@ -51,6 +52,17 @@ def payload_tar(path, features, order, work, release="source"):
             add(tf, "rel/features/%s/install.sh" % n, src=os.path.join(f["dir"], f["guest"]))
             if f.get("final"):              # runs after every feature's install.sh
                 add(tf, "rel/features/%s/final.sh" % n, src=os.path.join(f["dir"], f["final"]))
+            # the options it is installed with (no secrets, no paths on
+            # this PC), kept on the system for a later update to start from
+            if used is not None:
+                skip = set(f.get("secret", [])) | set(f.get("bundle", {})) | set(f.get("host_paths", []))
+                keepo = {k: v for k, v in used.get(n, {}).items() if k not in skip and "\n" not in str(v)
+                         and not str(f.get("options", {}).get(k, "")).startswith("~")}
+                add(tf, "rel/features/%s/options.used" % n,
+                    "".join("%s=%s\n" % kv for kv in sorted(keepo.items())).encode())
+            # a feature the system has already: its settings files are the owner's
+            if n in keep and f.get("settings"):
+                add(tf, "rel/features/%s/settings" % n, ("\n".join(f["settings"]) + "\n").encode())
             if f.get("boot") == "any":     # runs with a reboot still pending
                 add(tf, "rel/features/%s/anyboot" % n, b"")
             pay = os.path.join(f["dir"], "payload")
@@ -146,7 +158,7 @@ def exchange_text(path):
 
 
 def run_guest(img, features, order, work, log, hatari, tos, display="auto", deadline=3600, ttram=32,
-              extra_disks=None, release="source"):
+              extra_disks=None, release="source", used=None):
     """install the guest parts of ORDER's features on IMG (asvlib.Image)"""
     gw = os.path.join(work, "guest"); os.makedirs(gw, exist_ok=True)
     orig = img.root.read(RC_HOOK)
@@ -154,7 +166,7 @@ def run_guest(img, features, order, work, log, hatari, tos, display="auto", dead
     hook = open(HOOK, "rb").read()
     if len(hook) > len(orig):
         raise SystemExit("hook.sh is longer than %s (%d > %d bytes)" % (RC_HOOK, len(hook), len(orig)))
-    tar = os.path.join(gw, "payload.tar"); payload_tar(tar, features, order, work, release)
+    tar = os.path.join(gw, "payload.tar"); payload_tar(tar, features, order, work, release, used=used)
     pay = os.path.join(gw, "payload.img"); raw_disk(tar, pay)
     ex = os.path.join(gw, "exchange.img")
     with open(ex, "wb") as f:
