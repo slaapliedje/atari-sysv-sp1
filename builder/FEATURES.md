@@ -45,6 +45,7 @@ How to read the sections:
 | pcfs | TOS (FAT) partitions, read and write | - | yes |
 | rsync | rsync | net | yes |
 | ssh | SSH server (Dropbear) | net, amx | yes |
+| startup | A quicker boot: no needless work in the stock boot scripts | - | yes |
 | tmod | MOD player | drivers | yes |
 | tosrun | TOS and GEM programs on Unix | - | yes |
 | tuning | A faster system | - | no |
@@ -709,6 +710,39 @@ users feature installs public keys.
 **Tried on** The description says: a key login takes about 25 s on a
 32 MHz 68030; password logins are not tried yet; `dbclient` on ASV does
 not work yet; logins are not in utmp.
+
+## startup - a quicker boot (version 1)
+
+Leaves out work the stock boot scripts do for nothing. Measured in Hatari at
+the TT's speed on an all-features system, the boot scripts finish in 75 s
+after the kernel starts where they took 94 s (this feature together with the
+`net` feature's quicker card detection).
+
+**Installs** Nothing new. Two stock scripts are changed, and each is kept
+beside itself as `NAME.pre-sp1`. A script that is not the stock one is left
+alone.
+
+- `/etc/init.d/sysetup`: no longer deletes `/etc/ps_data` at every boot. `ps`
+  makes that file again by itself when `/dev` or `/etc/passwd` is newer than
+  it; making it takes 5.7 s.
+- `/etc/init.d/nfs` (S22nfs in run levels 3 and 4): starts the four `nfsd`,
+  four `biod`, `mountd`, `statd` and `lockd` only when `/etc/dfs/dfstab`
+  shares something or `/etc/vfstab` has an `nfs` line. `sh /etc/init.d/nfs up`
+  starts them by hand at any time.
+
+**Options**
+
+| Option | Default | Meaning |
+|---|---|---|
+| `ps_cache` | `keep` | `keep`: `/etc/ps_data` stays from one boot to the next. `rebuild`: deleted at every boot, as stock. |
+| `nfs` | `auto` | `auto`: the NFS processes start only when NFS is used. `always`: at every boot, as stock. |
+
+**Needs** nothing. **Live update** yes. **Settings** none; to go back, set the
+options to `rebuild` and `always`, or copy the `.pre-sp1` files back.
+
+**Tried on** Hatari: an all-features image, by live update, three timed
+boots; the network still came up. Not run on a real TT, and not on a system
+that shares or mounts over NFS.
 
 ## tmod - MOD player (version 2)
 

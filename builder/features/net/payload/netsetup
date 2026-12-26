@@ -170,7 +170,9 @@ ask() {		# ask "question" default -> $ans
 	[ "$ans" = - ] && ans=
 	return 0
 }
-later() { echo "This takes effect at the next start (shutdown -y -i6 -g0)."; }
+# (netcard.sig is /etc/init.d/netcard's note that nothing changed since it
+# last made strcf and rc.inet: gone, it makes them again at the next start)
+later() { rm -f $D/netcard.sig; echo "This takes effect at the next start (shutdown -y -i6 -g0)."; }
 
 case "$1" in
 show)	show; bye 0 ;;

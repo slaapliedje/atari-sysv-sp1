@@ -60,6 +60,7 @@ S=/etc/inet/strcf
 [ -f /etc/inet/rc.inet.net ] || exit 1
 [ -f /etc/inet/netcard.conf ] || echo auto > /etc/inet/netcard.conf
 cp $FEAT/payload/netcard.init /etc/init.d/netcard && chmod 744 /etc/init.d/netcard || exit 1
+rm -f /etc/inet/netcard.sig
 # in.rwhod (rc.inet) stopped before K69inet, or it keeps /var busy at umountall
 cp $FEAT/payload/rwhod.init /etc/init.d/rwhod && chmod 744 /etc/init.d/rwhod || exit 1
 rm -f /etc/rc0.d/K68rwhod; ln /etc/init.d/rwhod /etc/rc0.d/K68rwhod || exit 1

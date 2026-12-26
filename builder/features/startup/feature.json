@@ -1,0 +1,34 @@
+{
+  "title": "Start-up: a quicker boot",
+  "version": 1,
+  "changes": {
+    "1": "New in patcher 1.8: the ps cache is kept over a boot, NFS starts only when used."
+  },
+  "help": {
+    "ps_cache": "keep (the default): the list of terminal names that ps uses is kept from one boot to the next, which saves about 5 seconds of work at every start; ps still makes it again by itself when /dev or /etc/passwd changes. rebuild: deleted and made again at every boot, as stock.",
+    "nfs": "auto (the default): the eleven NFS server and lock processes start only when /etc/dfs/dfstab shares something or /etc/vfstab mounts something over NFS, which saves about 8 seconds and their memory on a system that uses neither. always: started at every boot, as stock."
+  },
+  "description": "Leaves out work the stock boot scripts do for nothing, measured on an all-features system. The ps cache: /etc/init.d/sysetup deletes /etc/ps_data at every boot and ps then makes it again, 5.7 s of work that runs under the boot scripts after it; ps makes the file again by itself when /dev or /etc/passwd is newer, so the delete is commented out. NFS: /etc/init.d/nfs (run levels 3 and 4) starts four nfsd, four biod, mountd, statd and lockd, then shares and mounts, about 8 s; with nfs=auto it does so only when /etc/dfs/dfstab shares something or /etc/vfstab has an nfs line, and 'sh /etc/init.d/nfs up' starts them by hand. Both stock scripts are kept beside themselves as NAME.pre-sp1, and a script that is not the stock one is left alone. Times are from Hatari at the TT's speed; a real TT starts a process about a third faster.",
+  "requires": [],
+  "boot": "any",
+  "host": "host.py",
+  "guest": "install.sh",
+  "options": {
+    "ps_cache": "keep",
+    "nfs": "auto"
+  },
+  "choices": {
+    "ps_cache": [
+      "keep",
+      "rebuild"
+    ],
+    "nfs": [
+      "auto",
+      "always"
+    ]
+  },
+  "labels": {
+    "ps_cache": "The ps cache over a boot",
+    "nfs": "NFS server processes"
+  }
+}

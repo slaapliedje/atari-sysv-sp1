@@ -39,6 +39,55 @@ umask 022
 D=/etc/inet
 T=/tmp/netcard.$$
 say() { echo "netcard: $*" > /dev/console; }
+node=`uname -n`
+# (no pipes or programs where the shell can do it: every program started
+# costs a TT a tenth of a second, and this runs at every boot)
+devs=`prtconf 2>/dev/null | awk 'NF == 1 && $1 ~ /^[A-Z]+$/ { print $1 }'`
+set -- $devs; devs=" $* "
+have() { case "$devs" in *" $1 "*) return 0 ;; esac; return 1; }
+present() {
+	case $1 in
+	la)	have LA ;;
+	*)	case $1 in md) have MD;; nu) have NU;; dp) have DP;; *) false;; esac && return 0
+		[ -f /etc/conf/mod.d/$1 -a -x /sbin/modadmin ] || return 1
+		{ /sbin/modadmin -Q $1 || /sbin/modadmin -l $1; } > /dev/null 2>&1 ;;
+	esac
+}
+conf=`cat $D/netcard.conf 2>/dev/null`
+case "$conf" in
+static)	want= ;;
+""|auto) want="md nu dp la" ;;
+*)	want=$conf ;;
+esac
+cards=
+for c in $want
+do
+	case $c in
+	md|nu|dp|la) ;;
+	*) say "netcard.conf: no card \"$c\" (md, nu, dp or la)"; continue ;;
+	esac
+	# the SidecarTridge and the NetUSBee are both in the cartridge port:
+	# the first of the two only
+	case $c in
+	md|nu)	case " $cards " in *" md "*|*" nu "*) continue ;; esac ;;
+	esac
+	present $c && cards="$cards $c"
+done
+
+# Nothing changed since the last start: the same name, the same cards and
+# the same files in and out as when strcf and rc.inet were last made (their
+# checksums, kept in netcard.sig).  They are right as they are.
+# With two cards on DHCP the main one depends on who answers: never here.
+H=$D/hosts; [ -f $D/hosts.net ] && H=$D/hosts.net
+sigof() { echo "$node|$conf|$cards|`sum $H $D/strcf.net $D/rc.inet.net $D/strcf $D/rc.inet $D/dhcpc.mode /etc/net/ticlts/hosts /etc/net/ticots/hosts /etc/net/ticotsord/hosts 2>/dev/null`"; }
+set -- $cards
+if [ -n "$cards" -a "$conf" != static -a -f $D/netcard.sig ] && [ ! -f $D/dhcpc.mode -o $# -lt 2 ] &&
+   [ "`sigof`" = "`cat $D/netcard.sig`" ]
+then
+	say "`cat $D/netcard.said 2>/dev/null`"
+	exit 0
+fi
+rm -f $D/netcard.sig
 # The node's name must have a line in hosts: without one "ifconfig IF
 # `uname -n`" fails, and X, xdm and every login wait on a name server for
 # the machine's own name.  A name changed with setuname or in
@@ -46,8 +95,6 @@ say() { echo "netcard: $*" > /dev/console; }
 # nodename.last); a name never seen answers on loopback, and the card
 # then has no address of its own unless DHCP gives one.
 noaddr=
-node=`uname -n`
-H=$D/hosts; [ -f $D/hosts.net ] && H=$D/hosts.net
 inhosts() { awk '$1 !~ /^#/ { for (i = 2; i <= NF; i++) if ($i == "'$1'") f = 1 } END { if (f) print "yes" }' $H 2>/dev/null; }
 if [ -n "$node" -a -f $H -a -z "`inhosts $node`" ]
 then
@@ -77,16 +124,6 @@ then
 fi
 [ -n "$node" ] && { echo $node > $D/nodename.last; chmod 644 $D/nodename.last; }
 [ -f $D/strcf.net -a -f $D/rc.inet.net ] || { say "no $D/strcf.net or rc.inet.net: left as it is"; exit 0; }
-devs=`prtconf 2>/dev/null | awk 'NF == 1 && $1 ~ /^[A-Z]+$/ { print $1 }'`
-have() { echo "$devs" | grep "^$1\$" > /dev/null; }
-present() {
-	case $1 in
-	la)	have LA ;;
-	*)	have `echo $1 | tr '[a-z]' '[A-Z]'` && return 0
-		[ -f /etc/conf/mod.d/$1 -a -x /sbin/modadmin ] || return 1
-		{ /sbin/modadmin -Q $1 || /sbin/modadmin -l $1; } > /dev/null 2>&1 ;;
-	esac
-}
 ifof() { case $1 in nu) echo nu0;; md) echo md0;; dp) echo dp0;; *) echo en0;; esac; }
 nameof() { case $1 in md) echo "SidecarTridge WiFi";; nu) echo NetUSBee;; dp) echo DaynaPORT;; la) echo Riebl;; esac; }
 # the card's device node, should it be gone or an older patcher's
@@ -114,26 +151,7 @@ lease() {
 	return 0
 }
 
-conf=`cat $D/netcard.conf 2>/dev/null`
-case "$conf" in
-static)	echo static > $D/netcard; exit 0 ;;
-""|auto) want="md nu dp la" ;;
-*)	want=$conf ;;
-esac
-cards=
-for c in $want
-do
-	case $c in
-	md|nu|dp|la) ;;
-	*) say "netcard.conf: no card \"$c\" (md, nu, dp or la)"; continue ;;
-	esac
-	# the SidecarTridge and the NetUSBee are both in the cartridge port:
-	# the first of the two only
-	case $c in
-	md|nu)	case " $cards " in *" md "*|*" nu "*) continue ;; esac ;;
-	esac
-	present $c && cards="$cards $c"
-done
+[ "$conf" = static ] && { echo static > $D/netcard; exit 0; }
 
 # the main card: in DHCP mode the first with a lease, else the first there
 main= asked=
@@ -233,5 +251,9 @@ else
 	say "could not make strcf and rc.inet: they are left as they were"
 fi
 chmod 644 $D/strcf $D/netcard; chmod 744 $D/rc.inet
+if [ -n "$main" -a -z "$noaddr" ]
+then
+	echo "$said" > $D/netcard.said; sigof > $D/netcard.sig; chmod 644 $D/netcard.sig $D/netcard.said
+fi
 rm -f $T.strcf $T.rc $T.rc0 $T.cards $T.cenet $T.if
 exit 0
