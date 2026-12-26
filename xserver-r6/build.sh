@@ -50,6 +50,7 @@ if [ ! -d xc ]; then
 	chmod -R u+w xc
 	(cd xc && patch -p1 < "$HERE/patches/x11r6.3-asv.patch")
 	(cd xc && patch -p1 < "$HERE/patches/xnova-server.patch")
+	(cd xc && patch -p1 < "$HERE/patches/font-speed.patch")
 	sed "s|@ASV_CROSS@|$CROSS|g; s|@ASV_SYSROOT@|$SYSROOT|g" \
 		"$HERE/config/asv.cf" > xc/config/cf/asv.cf
 fi

@@ -1,0 +1,185 @@
+--- a/lib/font/util/fontxlfd.c	2026-12-26 03:34:28.251578820 -0700
++++ b/lib/font/util/fontxlfd.c	2026-12-26 03:39:50.356968058 -0700
+@@ -215,9 +215,48 @@
+        a binary machine?  Let printf() do it for you.  */
+     char formatbuf[40], buffer[40];
+ 
+-    sprintf(formatbuf, "%%.%dlg", XLFD_NDIGITS);
+-    sprintf(buffer, formatbuf, x);
+-    return atof(buffer);
++    /* ASV: a server reads some 470 font names at every start, eight of
++       these each, and the C library's sprintf and atof take most of a
++       millisecond on a 68030.  Nearly all the numbers are zero, a whole
++       number or one with a single decimal, which three digits hold as
++       they are: those come back at once, the same value printf and atof
++       would give. */
++    if (XLFD_NDIGITS >= 3 && x > -1000.0 && x < 1000.0)
++    {
++	long n = (long)x;
++
++	if ((double)n == x)
++	    return x;
++	if (x > -100.0 && x < 100.0)
++	{
++	    volatile double t;	/* a double, not the FPU's longer register */
++
++	    n = (long)(x * 10.0 + (x < 0 ? -0.5 : 0.5));
++	    t = (double)n / 10.0;
++	    if (t == x)
++		return x;
++	}
++    }
++    /* the others (12 points at 75 dpi are 12.453 pixels, for every
++       scalable name): the last few answers are kept */
++    {
++	static double in[4], out[4];
++	static int have, next;
++	int i;
++
++	for (i = 0; i < have; i++)
++	    if (in[i] == x)
++		return out[i];
++	sprintf(formatbuf, "%%.%dlg", XLFD_NDIGITS);
++	sprintf(buffer, formatbuf, x);
++	in[next] = x;
++	out[next] = atof(buffer);
++	i = next;
++	next = (next + 1) & 3;
++	if (have < 4)
++	    have++;
++	return out[i];
++    }
+ }
+ 
+ static char *
+@@ -466,21 +505,19 @@
+ 	    tmpvals.width = -vals->width;
+ 
+ 
++	/* ASV: weight, slant, setwidth and add_style copied as they are,
++	   up to and without the fourth dash (four sprintfs before) */
+ 	p = ptr1 + 1;				/* weight field */
+-	l = strchr(p, '-') - p;
+-	sprintf(tmpBuf, "%*.*s", l, l, p);
++	{
++	    char *e = p;
++	    int k;
+ 
+-	p += l + 1;				/* slant field */
+-	l = strchr(p, '-') - p;
+-	sprintf(tmpBuf + strlen(tmpBuf), "-%*.*s", l, l, p);
+-
+-	p += l + 1;				/* setwidth_name */
+-	l = strchr(p, '-') - p;
+-	sprintf(tmpBuf + strlen(tmpBuf), "-%*.*s", l, l, p);
+-
+-	p += l + 1;				/* add_style_name field */
+-	l = strchr(p, '-') - p;
+-	sprintf(tmpBuf + strlen(tmpBuf), "-%*.*s", l, l, p);
++	    for (k = 0; k < 4; k++)
++		e = strchr(e, '-') + 1;
++	    l = (e - 1) - p;
++	    memmove(tmpBuf, p, l);
++	    tmpBuf[l] = '\0';
++	}
+ 
+ 	strcat(tmpBuf, "-");
+ 	if ((tmpvals.values_supplied & PIXELSIZE_MASK) == PIXELSIZE_ARRAY)
+--- a/lib/font/fontfile/dirfile.c	2026-12-26 03:34:28.252559090 -0700
++++ b/lib/font/fontfile/dirfile.c	2026-12-26 03:39:50.358548021 -0700
+@@ -86,7 +86,40 @@
+ 	    return BadFontPath;
+ 	}
+ 	dir->dir_mtime = statb.st_mtime;
+-	while ((count = fscanf(file, "%s %[^\n]\n", file_name, font_name)) != EOF) {
++	/* ASV: the lines are taken apart by hand.  fscanf("%s %[^\n]\n")
++	   needed 2.6 ms a line on a 68030, over a second for the fonts a
++	   server reads at each start.  As before: a file name, white
++	   space, the font name up to the end of the line; a line without
++	   the second is a bad directory, an empty one is skipped. */
++	for (;;) {
++	    char line[2 * MAXFONTNAMELEN + 2];
++	    char *p, *q;
++	    int n;
++
++	    if (!fgets(line, sizeof(line), file))
++		break;
++	    for (p = line; *p == ' ' || *p == '\t' || *p == '\n' || *p == '\r'; p++)
++		;
++	    if (!*p)
++		continue;
++	    for (q = p; *q && *q != ' ' && *q != '\t' && *q != '\n' && *q != '\r'; q++)
++		;
++	    n = q - p;
++	    count = 1;
++	    if (n < MAXFONTNAMELEN) {
++		memmove(file_name, p, n);
++		file_name[n] = '\0';
++		for (p = q; *p == ' ' || *p == '\t'; p++)
++		    ;
++		for (q = p; *q && *q != '\n'; q++)
++		    ;
++		n = q - p;
++		if (n > 0 && n < MAXFONTNAMELEN) {
++		    memmove(font_name, p, n);
++		    font_name[n] = '\0';
++		    count = 2;
++		}
++	    }
+ 	    if (count != 2) {
+ 		FontFileFreeDir (dir);
+ 		fclose(file);
+--- a/lib/font/fontfile/fontdir.c	2026-12-26 03:39:50.097902319 -0700
++++ b/lib/font/fontfile/fontdir.c	2026-12-26 03:47:20.082153958 -0700
+@@ -188,8 +188,49 @@
+     FontTablePtr    table;
+ {
+     if (!table->sorted) {
+-	qsort((char *) table->entries, table->used, sizeof(FontEntryRec),
+-	      FontFileNameCompare);
++	/* ASV: the C library's qsort moves the entries themselves about
++	   and took two seconds for a server's fonts on a 68030.  Here the
++	   names' places are sorted (a merge sort: n log n string
++	   comparisons, nothing else moved) and each entry is then copied
++	   once to where it belongs.  qsort still does it when there is no
++	   memory for that. */
++	int n = table->used, w, i, j, k, lo, mid, hi;
++	FontEntryPtr e = table->entries, sorted;
++	int *a, *b, *t, *both;
++
++	a = n > 1 ? (int *) xalloc(2 * n * sizeof(int)) : (int *) 0;
++	sorted = a ? (FontEntryPtr) xalloc(n * sizeof(FontEntryRec)) : (FontEntryPtr) 0;
++	if (sorted) {
++	    both = a;
++	    b = a + n;
++	    for (i = 0; i < n; i++)
++		a[i] = i;
++	    for (w = 1; w < n; w *= 2) {
++		for (lo = 0; lo < n; lo += 2 * w) {
++		    mid = lo + w < n ? lo + w : n;
++		    hi = lo + 2 * w < n ? lo + 2 * w : n;
++		    i = lo; j = mid; k = lo;
++		    while (i < mid && j < hi)
++			b[k++] = strcmp(e[a[j]].name.name, e[a[i]].name.name) < 0 ?
++				 a[j++] : a[i++];
++		    while (i < mid)
++			b[k++] = a[i++];
++		    while (j < hi)
++			b[k++] = a[j++];
++		}
++		t = a; a = b; b = t;
++	    }
++	    for (i = 0; i < n; i++)
++		sorted[i] = e[a[i]];
++	    memcpy((char *) e, (char *) sorted, n * sizeof(FontEntryRec));
++	    xfree(sorted);
++	    xfree(both);
++	} else {
++	    if (a)
++		xfree(a);
++	    qsort((char *) table->entries, table->used, sizeof(FontEntryRec),
++		  FontFileNameCompare);
++	}
+ 	table->sorted = TRUE;
+     }
+ }

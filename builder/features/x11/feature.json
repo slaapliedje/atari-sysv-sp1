@@ -1,6 +1,6 @@
 {
  "title": "X11R6.3 on the ATW800/2 (Xatw) or a Nova/Mach64 (Xnova)",
- "version": 10,
+ "version": 11,
  "changes": {
   "1": "First numbered version (patcher 1.2).",
   "2": "The front panel is its own session, \"OpenLook + panel\", next to plain OpenLook; panel=no leaves it out. Installs in /opt/X11R6 and /opt/openwin (linked from /usr/x11r6 and /usr/openwin), no longer under /home/sp1.",
