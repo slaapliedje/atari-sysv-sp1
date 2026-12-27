@@ -864,7 +864,7 @@ own `passwd`.
 
 **Tried on** Nothing stated.
 
-## x11 - X11R6.3 on the ATW800/2 or a Nova/Mach64 (version 14)
+## x11 - X11R6.3 on the ATW800/2 or a Nova/Mach64 (version 15)
 
 Installs sp1's X11R6.3 tree with the Xatw server for the ATW800/2 graphics
 card, XView/OpenWindows, xdm with a session chooser, the front panel and
@@ -896,6 +896,12 @@ before.
   `/etc/inittab` (the `xd` line is replaced, a `cx` line is added).
 - `/etc/init.d/atw`, linked as `/etc/rc2.d/S06atw`: at boot it writes
   `yes` or `no` to `/etc/opt/sp1/atw800` and `/etc/opt/sp1/nova`.
+- `/etc/init.d/xquiet`, linked as `/etc/rc0.d/K67xquiet`: at shutdown and
+  restart it ends the running programs (SIGTERM, up to 15 s, then SIGKILL)
+  before `K69inet` takes the network down. X programs here reach the server
+  over TCP, and one still running when the network goes hangs with its files
+  open: CDE's window manager did, and the next boot then checked all of
+  `/opt`.
 
 **Options**
 

@@ -171,5 +171,40 @@ exit 0
 EOT
 chmod 744 /etc/init.d/atw
 rm -f /etc/rc2.d/S06atw; ln /etc/init.d/atw /etc/rc2.d/S06atw || exit 1
+# xquiet: at shutdown, end the programs before the network goes (rc0 and
+# rc6 both run /etc/rc0.d)
+cat > /etc/init.d/xquiet <<'EOT'
+#!/sbin/sh
+# /etc/init.d/xquiet (K67xquiet in rc0.d): end the programs that are still
+# running before the network is taken down (K69inet).
+#
+# Every X program here talks to the X server over TCP.  One that is still
+# running when K69inet unlinks the network (slink -u) cannot finish: it
+# hangs in its exit with its files open, kill -9 does not end it, and the
+# disk its program is on stays in use.  CDE's window manager did that at
+# every shutdown from inside a session, and the next boot then checked all
+# of /opt, for minutes.  rc0 kills everything anyway, but only after the K
+# scripts; this does it first, and politely: SIGTERM, up to 15 seconds for
+# the programs to save and go, then SIGKILL for what is left.
+case "$1" in
+stop)
+	/usr/sbin/killall 15
+	n0=0; i=0
+	while [ $i -lt 15 ]
+	do
+		/usr/bin/sleep 1
+		n=`/usr/bin/ps -e | /usr/bin/wc -l`
+		# the same count twice: nothing more is leaving
+		[ "$n" -eq "$n0" ] && break
+		n0=$n; i=`/usr/bin/expr $i + 1`
+	done
+	/usr/sbin/killall 9
+	/usr/bin/sleep 1
+	;;
+esac
+exit 0
+EOT
+chmod 744 /etc/init.d/xquiet
+rm -f /etc/rc0.d/K67xquiet; ln /etc/init.d/xquiet /etc/rc0.d/K67xquiet || exit 1
 egrep 'xd:|cx:' /etc/inittab
 exit 0
