@@ -24,9 +24,12 @@ esac
 if test -n "$XAUTHORITY" -a -n "$HOME" -a -n "$USER"; then
 	x=/usr/x11r6/bin/xauth
 	d=`echo "$DISPLAY" | sed 's/^[^:]*:\([0-9]*\).*$/\1/'`
-	$x -f "$HOME/.Xauthority" remove "$DISPLAY" 2>/dev/null
-	$x -f "$HOME/.Xauthority" remove "`uname -n`/unix:$d" 2>/dev/null
-	$x -f "$XAUTHORITY" nlist | $x -f "$HOME/.Xauthority" nmerge -
+	# (one xauth, not four: each start takes a second on a TT)
+	$x -f "$HOME/.Xauthority" > /dev/null 2>&1 <<E
+remove $DISPLAY
+remove $n/unix:$d
+merge $XAUTHORITY
+E
 	chown "$USER" "$HOME/.Xauthority"
 fi
 # a word left by an earlier session's log out dialog (see Xreset)

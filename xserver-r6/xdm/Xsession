@@ -80,9 +80,13 @@ fi
 TTPANEL_WM_PID=$$; export TTPANEL_WM_PID
 # a terminal. JWM starts the terminal itself
 # once it manages windows (its StartupCommand): an xterm still starting up
-# when JWM takes it over comes out at its smallest size
+# when JWM takes it over comes out at its smallest size.  CDE brings back
+# the programs of the last session itself, the xterm among them: one more
+# from here at every login, and they added up
 case "$prog" in
 */jwm)	;;
+*/dtwm)	test -f $HOME/.dt/sessions/current/dtsession.db -o -f $HOME/.dt/sessions/home/dtsession.db ||
+		xterm -geometry 80x24+30+30 & ;;
 *)	xterm -geometry 80x24+30+30 & ;;
 esac
 # the front panel along the bottom, in the sessions named for it in

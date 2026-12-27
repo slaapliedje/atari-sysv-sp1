@@ -36,11 +36,22 @@ d=$1
 test -d $d || mkdir -p $d || exit 1
 (for t in $F; do cat $t/*/fonts.dir; done 2>/dev/null |
 	tr '[A-Z]' '[a-z]' | sed -n 's/^[^ ]* *//p' | cut -d- -f2,3,14,15 | sort -u | sed 's/^/K"/'
+ # Latin-1 and CDE's symbols only (184 of the 1016 usable aliases: the server
+ # takes 3 s over them, 10 s over all), unless a locale here could use the
+ # Japanese, Korean, Chinese or Hebrew ones
+ ls -d /usr/lib/locale/* /usr/dt/lib/nls/msg/* 2>/dev/null |
+	egrep -i '/(ja|ko|zh|he|iw)[_.]|/(ja|ko|zh|he|iw)$|japan|korea|chin|taiwan|hebrew' > /dev/null && echo 'L"'
  tr '[A-Z]' '[a-z]' < $A/fonts.alias) | awk -F'"' '
 $1 == "K" { have[$2] = 1; next }
+$1 == "L" { wide = 1; next }
 NF < 5 { print; next }
 { n = split($4, f, "-")
-  if (n != 15 || have[f[2] "-" f[3] "-" f[14] "-" f[15]] == 1) print }' > $d/fonts.alias.$$ || exit 1
+  if (n == 15 && have[f[2] "-" f[3] "-" f[14] "-" f[15]] != 1) next
+  if (wide != 1) {
+	m = split($2, g, "-")
+	if (m == 15 && g[14] "-" g[15] != "iso8859-1" && g[14] != "dtsymbol") next
+  }
+  print }' > $d/fonts.alias.$$ || exit 1
 test -s $d/fonts.alias.$$ || { rm -f $d/fonts.alias.$$; exit 1; }
 echo 0 > $d/fonts.dir
 mv $d/fonts.alias.$$ $d/fonts.alias

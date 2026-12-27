@@ -1,6 +1,6 @@
 {
   "title": "CDE on X11 (dtwm in the window-manager chooser)",
-  "version": 7,
+  "version": 8,
   "changes": {
     "1": "First numbered version (patcher 1.2).",
     "2": "The session's start script is in /opt/sp1/lib, no longer /usr/local/lib/sp1.",
@@ -8,7 +8,8 @@
     "4": "CDE's own font names (-dt-interface ...) resolve: the session puts CDE's font aliases on the X server's font path, so the missing-font warnings at login are gone.",
     "5": "No more \"cde-rpc: ... not started\" at every boot: that script cannot work on System V, and CDE does not need it.",
     "6": "Logging in takes about half the time: CDE's database of file types and actions is built once and kept in ~/.dt/dbcache, instead of by every CDE program at every login.",
-    "7": "Logging in is another 30 seconds quicker, and programs that look CDE's fonts up by pattern find them: of the 3168 font aliases in CDE's package only the third that this system has fonts for is given to the X server (the others cut such searches short). The list is made at installation, and again for a user when fonts have been added or removed. dtsearchpath, 14 seconds, runs only when a folder of types has come or gone."
+    "7": "Logging in is another 30 seconds quicker, and programs that look CDE's fonts up by pattern find them: of the 3168 font aliases in CDE's package only the third that this system has fonts for is given to the X server (the others cut such searches short). The list is made at installation, and again for a user when fonts have been added or removed. dtsearchpath, 14 seconds, runs only when a folder of types has come or gone.",
+    "8": "The session starts 7 seconds sooner: the X server is given CDE's font aliases for Latin-1 and its symbols only (184 of them), unless a Japanese, Korean, Chinese or Hebrew locale is installed."
   },
   "description": "The CDE 2.5 packages from pkg.amigaux.org (Motif comes from the motif feature; with X11R6.3's shared libraries and what else they need, about 75 MB downloaded during the build) installed by apkg into /opt/amix, and the CDE desktop as a choice on the xdm login screen: the session manager (dtsession) with ToolTalk, the window manager and front panel, the File Manager, and Log out from the workspace menu. xdm stays the login screen (CDE's dtlogin is not used).",
   "requires": [
