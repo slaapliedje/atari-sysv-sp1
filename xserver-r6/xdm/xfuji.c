@@ -2,7 +2,13 @@
  * xfuji - show the Atari Fuji from the TOS boot screen on the root window,
  * for xdm's login screen (Xsetup_0 starts it, Xstartup stops it).
  *
- *   xfuji [-file fuji.xbm] [-scale n] [-fg color] [-y y]
+ *   xfuji [-file fuji.xbm] [-scale n] [-fg color] [-y y] [-root color]
+ *         [-repeat]
+ *
+ * -root colours the root window and -repeat turns the keys' repeat on (the
+ * server starts with it off), both at once after connecting: Xsetup_0 ran
+ * xsetroot and xset for these, and each more program costs over a second
+ * of a TT's time before the login box.
  *
  * The bitmap is fuji-from-tos.py's extract from the user's own TOS ROM.
  * The window is shaped to the logo (SHAPE extension), so only the logo is
@@ -59,7 +65,8 @@ main(argc, argv)
     int argc;
     char **argv;
 {
-    char *file = DEFAULT_FILE, *fg = "white";
+    char *file = DEFAULT_FILE, *fg = "white", *root = (char *)0;
+    int repeat = 0;
     int scale = 2, y = -1, i, cx, gap = 0;
     Display *dpy;
     int scr;
@@ -83,8 +90,12 @@ main(argc, argv)
 	    fg = argv[++i];
 	else if (!strcmp(argv[i], "-y") && i + 1 < argc)
 	    y = atoi(argv[++i]);
+	else if (!strcmp(argv[i], "-root") && i + 1 < argc)
+	    root = argv[++i];
+	else if (!strcmp(argv[i], "-repeat"))
+	    repeat = 1;
 	else {
-	    fprintf(stderr, "usage: xfuji [-file xbm] [-scale n] [-fg color] [-y y]\n");
+	    fprintf(stderr, "usage: xfuji [-file xbm] [-scale n] [-fg color] [-y y] [-root color] [-repeat]\n");
 	    return 2;
 	}
     }
@@ -95,6 +106,17 @@ main(argc, argv)
 	return 1;
     }
     scr = DefaultScreen(dpy);
+    /* the colour stays ours while xfuji runs, which is as long as the login
+     * screen is up; the session colours the root itself */
+    if (root && XAllocNamedColor(dpy, DefaultColormap(dpy, scr), root, &col,
+				 &exact)) {
+	XSetWindowBackground(dpy, RootWindow(dpy, scr), col.pixel);
+	XClearWindow(dpy, RootWindow(dpy, scr));
+    }
+    if (repeat)
+	XAutoRepeatOn(dpy);
+    if (root || repeat)
+	XFlush(dpy);
     cx = DisplayWidth(dpy, scr) / 2;
     if (y < 0) {
 	/* wait for the login box, then use the space above it */

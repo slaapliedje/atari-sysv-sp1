@@ -1,10 +1,10 @@
 # startup: a quicker boot, by leaving out work the stock boot scripts do
 # for nothing.  Options come in $FEAT/payload/options: ps (keep or
-# rebuild), nfs (auto or always).  Each stock script changed is kept
+# rebuild), nfs (auto or always), lp (auto or always), maint (seconds).  Each stock script changed is kept
 # beside itself as NAME.pre-sp1; the rc?.d names are links to the same
 # files, so cp (which writes into the file) changes them all.
 . $FEAT/payload/options
-echo "ps=$ps nfs=$nfs"
+echo "ps=$ps nfs=$nfs lp=${lp:=auto} maint=${maint:=2}"
 T=/tmp/startup.$$
 
 # 1. /etc/init.d/sysetup deletes /etc/ps_data at every boot, and the next
@@ -65,6 +65,59 @@ EOT
 		fi
 	else
 		echo "startup: $F starts NFS at every boot"
+	fi
+fi
+
+# 3. /etc/init.d/lp (S80lp) starts the print scheduler, lpsched: 2 to 4 s
+# on a TT, with no printer to schedule for.  auto: only when
+# /etc/lp/printers has a printer.  /usr/lib/lpsched starts it by hand.
+F=/etc/init.d/lp
+if [ -f $F ]; then
+	if grep '^# sp1 startup: begin' $F > /dev/null; then
+		sed '/^# sp1 startup: begin/,/^# sp1 startup: end/d' $F > $T && cp $T $F || exit 1
+	fi
+	if [ "$lp" = auto ]; then
+		if grep '^	\[ -f /usr/lib/lpsched \] && /usr/lib/lpsched$' $F > /dev/null; then
+			[ -f $F.pre-sp1 ] || cp $F $F.pre-sp1
+			cat > $T.b <<'EOT'
+# sp1 startup: begin (the patcher's startup feature, lp=auto)
+	# no printer in /etc/lp/printers: the print scheduler is not started.
+	# /usr/lib/lpsched starts it by hand.
+	lpany=no
+	for p in /etc/lp/printers/*; do [ -d "$p" ] && lpany=yes; done
+	[ $lpany = yes ] || exit
+# sp1 startup: end
+EOT
+			awk 'FILENAME == "'$T.b'" { b[++n] = $0; next }
+			     /^	\[ -f \/usr\/lib\/lpsched \] && \/usr\/lib\/lpsched$/ { for (i = 1; i <= n; i++) print b[i] }
+			     { print }' $T.b $F > $T &&
+				grep '^# sp1 startup: end' $T > /dev/null && cp $T $F ||
+				{ echo "startup: $F not changed"; rm -f $T $T.b; exit 1; }
+			echo "startup: $F starts the print scheduler only when there is a printer"
+		else
+			echo "startup: $F is not the stock one: left as it is"
+		fi
+	else
+		echo "startup: $F starts the print scheduler at every boot"
+	fi
+fi
+
+# 4. /etc/sysinit waits 5 s at "Press <Delete> to enter System Maintenance
+# Mode".  $maint seconds instead (5 is stock).
+F=/etc/sysinit
+if [ -f $F ]; then
+	if grep '^	sleep [0-9][0-9]* < /dev/console$' $F > /dev/null; then
+		if grep "^	sleep $maint < /dev/console\$" $F > /dev/null; then
+			echo "startup: $F waits $maint s for <Delete> already"
+		else
+			[ -f $F.pre-sp1 ] || cp $F $F.pre-sp1
+			sed "s|^	sleep [0-9][0-9]* < /dev/console\$|	sleep $maint < /dev/console|" $F > $T &&
+				grep "^	sleep $maint < /dev/console\$" $T > /dev/null && cp $T $F ||
+				{ echo "startup: $F not changed"; rm -f $T; exit 1; }
+			echo "startup: $F waits $maint s for <Delete>"
+		fi
+	else
+		echo "startup: $F is not the stock one: left as it is"
 	fi
 fi
 rm -f $T $T.b

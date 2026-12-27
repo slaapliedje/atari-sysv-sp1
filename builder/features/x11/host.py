@@ -41,6 +41,12 @@ def run(img, work, log, rel="~/dev/asv-release", default_wm="olvwm-panel", mwm_c
     # Xnova, the Nova/Mach64's server: in release directories from 2026-12-10 on
     if os.path.exists(os.path.join(rel, "Xnova")):
         shutil.copy(os.path.join(rel, "Xnova"), pay)
+    # xfuji with -root and -repeat (Xsetup_0 uses them): from 2026-12-26 on;
+    # the one in xtrees.cpio is older
+    src = os.path.join(rel, "xfuji")
+    if not os.path.exists(src):
+        raise SystemExit("x11: %s is missing (xserver-r6/build.sh makes it: work/xc/programs/xfuji)" % src)
+    shutil.copy(src, pay)
     # usbconf, USB in a window: in release directories from 2026-12-21 on
     if os.path.exists(os.path.join(rel, "usbconf")):
         shutil.copy(os.path.join(rel, "usbconf"), pay)

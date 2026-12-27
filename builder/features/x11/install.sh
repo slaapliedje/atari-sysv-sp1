@@ -49,6 +49,10 @@ cp $P/ttpanel $X/bin/ttpanel && chmod 755 $X/bin/ttpanel || exit 1
 cp $P/ttlogout $X/bin/ttlogout && chmod 755 $X/bin/ttlogout || exit 1
 cp $P/Xreset $X/lib/X11/xdm/Xreset && chmod 775 $X/lib/X11/xdm/Xreset || exit 1
 cp $P/Xsetup_0 $X/lib/X11/xdm/Xsetup_0 && chmod 775 $X/lib/X11/xdm/Xsetup_0 || exit 1
+# xfuji: Xsetup_0 has it colour the root and turn key repeat on (the copy
+# in the X trees knows neither option)
+rm -f $X/lib/X11/xdm/xfuji	# (it runs while the login screen is up)
+cp $P/xfuji $X/lib/X11/xdm/xfuji && chmod 755 $X/lib/X11/xdm/xfuji || exit 1
 cp $P/Xatw $X/bin/Xatw && chmod 755 $X/bin/Xatw || exit 1
 if [ -f $P/Xnova ]; then cp $P/Xnova $X/bin/Xnova && chmod 755 $X/bin/Xnova || exit 1; fi
 # usbconf: USB in a window, in the panel's System drawer

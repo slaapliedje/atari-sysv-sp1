@@ -38,7 +38,7 @@ SP1_FILES = ["LICENSE", "tools/ufs.py", "release/bfs.py", "release/rwhod.init", 
              "amix/apkg-pkgadd", "amix/apkg-pkgrm", "amix/apkg-setup.sh", "amix/amixify.c",
              "xserver-r6/jwm/system.jwmrc", "amix/amxtar.py", "amix/amixify.py", "xirc/xirc"]
 BUILDER_FILES = ["asvbuild.py", "asvgui.py", "asvinspect.py", "asvlib.py", "asvlive.py", "asvremote.py", "asvrun.py", "guestrun.py", "launch.py", "README.md"]
-X11_FILES = ("Xatw", "Xnova", "wmchooser", "atwconf", "ttpanel", "jwm", "usbconf", "xmatrix", "ttlogout")
+X11_FILES = ("Xatw", "Xnova", "wmchooser", "atwconf", "ttpanel", "jwm", "usbconf", "xmatrix", "ttlogout", "xfuji")
 # old test copies in the release xtrees.cpio, left out of the bundle's (the
 # tree keeps Xatw and ttpanel: install.sh checks for Xatw before it copies
 # the payload's over them)

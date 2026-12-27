@@ -168,7 +168,7 @@ setboot.
 Mega STE), and that EmuTOS never runs a disk's root sector, so there it
 changes nothing. No statement about tests on real hardware.
 
-## cde - CDE on X11 (version 5)
+## cde - CDE on X11 (version 8)
 
 Installs the CDE 2.5 packages from pkg.amigaux.org with `apkg install cde`
 and adds the CDE desktop as a choice on the xdm login screen. xdm stays the
@@ -711,14 +711,14 @@ users feature installs public keys.
 32 MHz 68030; password logins are not tried yet; `dbclient` on ASV does
 not work yet; logins are not in utmp.
 
-## startup - a quicker boot (version 1)
+## startup - a quicker boot (version 2)
 
 Leaves out work the stock boot scripts do for nothing. Measured in Hatari at
-the TT's speed on an all-features system, the boot scripts finish in 75 s
+the TT's speed on an all-features system, the boot scripts finish in 69 s
 after the kernel starts where they took 94 s (this feature together with the
 `net` feature's quicker card detection).
 
-**Installs** Nothing new. Two stock scripts are changed, and each is kept
+**Installs** Nothing new. Four stock scripts are changed, and each is kept
 beside itself as `NAME.pre-sp1`. A script that is not the stock one is left
 alone.
 
@@ -729,6 +729,11 @@ alone.
   four `biod`, `mountd`, `statd` and `lockd` only when `/etc/dfs/dfstab`
   shares something or `/etc/vfstab` has an `nfs` line. `sh /etc/init.d/nfs up`
   starts them by hand at any time.
+- `/etc/init.d/lp` (S80lp): starts the print scheduler, `lpsched`, only when
+  `/etc/lp/printers` has a printer; it takes 2 to 4 s. `/usr/lib/lpsched`
+  starts it by hand.
+- `/etc/sysinit`: waits 2 s, not 5, at "Press <Delete> to enter System
+  Maintenance Mode".
 
 **Options**
 
@@ -736,6 +741,8 @@ alone.
 |---|---|---|
 | `ps_cache` | `keep` | `keep`: `/etc/ps_data` stays from one boot to the next. `rebuild`: deleted at every boot, as stock. |
 | `nfs` | `auto` | `auto`: the NFS processes start only when NFS is used. `always`: at every boot, as stock. |
+| `lp` | `auto` | `auto`: the print scheduler starts only when a printer is set up. `always`: at every boot, as stock. |
+| `maint_wait` | `2` | Seconds the boot waits for <Delete> (System Maintenance Mode): `1`, `2`, `3` or `5` (stock). |
 
 **Needs** nothing. **Live update** yes. **Settings** none; to go back, set the
 options to `rebuild` and `always`, or copy the `.pre-sp1` files back.
@@ -857,7 +864,7 @@ own `passwd`.
 
 **Tried on** Nothing stated.
 
-## x11 - X11R6.3 on the ATW800/2 or a Nova/Mach64 (version 10)
+## x11 - X11R6.3 on the ATW800/2 or a Nova/Mach64 (version 14)
 
 Installs sp1's X11R6.3 tree with the Xatw server for the ATW800/2 graphics
 card, XView/OpenWindows, xdm with a session chooser, the front panel and
