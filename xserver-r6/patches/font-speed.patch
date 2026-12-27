@@ -1,5 +1,235 @@
---- a/lib/font/util/fontxlfd.c	2026-12-26 03:34:28.251578820 -0700
-+++ b/lib/font/util/fontxlfd.c	2026-12-26 03:39:50.356968058 -0700
+diff -u -r a/lib/font/fontfile/dirfile.c b/lib/font/fontfile/dirfile.c
+--- a/lib/font/fontfile/dirfile.c	2026-12-26 16:02:10.347910775 -0700
++++ b/lib/font/fontfile/dirfile.c	2026-12-26 16:02:17.232534347 -0700
+@@ -86,7 +86,40 @@
+ 	    return BadFontPath;
+ 	}
+ 	dir->dir_mtime = statb.st_mtime;
+-	while ((count = fscanf(file, "%s %[^\n]\n", file_name, font_name)) != EOF) {
++	/* ASV: the lines are taken apart by hand.  fscanf("%s %[^\n]\n")
++	   needed 2.6 ms a line on a 68030, over a second for the fonts a
++	   server reads at each start.  As before: a file name, white
++	   space, the font name up to the end of the line; a line without
++	   the second is a bad directory, an empty one is skipped. */
++	for (;;) {
++	    char line[2 * MAXFONTNAMELEN + 2];
++	    char *p, *q;
++	    int n;
++
++	    if (!fgets(line, sizeof(line), file))
++		break;
++	    for (p = line; *p == ' ' || *p == '\t' || *p == '\n' || *p == '\r'; p++)
++		;
++	    if (!*p)
++		continue;
++	    for (q = p; *q && *q != ' ' && *q != '\t' && *q != '\n' && *q != '\r'; q++)
++		;
++	    n = q - p;
++	    count = 1;
++	    if (n < MAXFONTNAMELEN) {
++		memmove(file_name, p, n);
++		file_name[n] = '\0';
++		for (p = q; *p == ' ' || *p == '\t'; p++)
++		    ;
++		for (q = p; *q && *q != '\n'; q++)
++		    ;
++		n = q - p;
++		if (n > 0 && n < MAXFONTNAMELEN) {
++		    memmove(font_name, p, n);
++		    font_name[n] = '\0';
++		    count = 2;
++		}
++	    }
+ 	    if (count != 2) {
+ 		FontFileFreeDir (dir);
+ 		fclose(file);
+@@ -206,6 +239,7 @@
+  */
+ 
+ static int  lexAlias(), lexc();
++static void aliasStart();
+ 
+ #define NAME		0
+ #define NEWLINE		1
+@@ -251,6 +285,7 @@
+ 	return BadFontPath;
+     }
+     dir->alias_mtime = statb.st_mtime;
++    aliasStart();
+     while (status == Successful) {
+ 	token = lexAlias(file, &lexToken);
+ 	switch (token) {
+@@ -279,9 +314,7 @@
+ 		status = AllocError;
+ 		break;
+ 	    case NAME:
+-		CopyISOLatin1Lowered((unsigned char *) alias,
+-				     (unsigned char *) alias,
+-				     strlen(alias));
++		/* ASV: FontFileAddFontAlias makes the alias lower case */
+ 		CopyISOLatin1Lowered((unsigned char *) font_name,
+ 				     (unsigned char *) lexToken,
+ 				     strlen(lexToken));
+@@ -304,6 +337,44 @@
+ 
+ static int  charClass;
+ 
++/* ASV: the alias file is read in blocks and its characters are classed by
++   a table.  getc and a switch for each character were a third of the 27 s
++   a 68030 needs for CDE's 3168 font aliases (420 KB). */
++static char aliasBuf[4096];
++static int  aliasPos, aliasLen;
++static unsigned char aliasClass[256];
++
++static int
++aliasFill(file)
++    FILE       *file;
++{
++    aliasLen = fread(aliasBuf, 1, sizeof(aliasBuf), file);
++    aliasPos = 0;
++    if (aliasLen <= 0) {
++	aliasLen = 0;
++	return EOF;
++    }
++    return (unsigned char) aliasBuf[aliasPos++];
++}
++
++#define aliasGet(f) (aliasPos < aliasLen ? \
++		     (int) (unsigned char) aliasBuf[aliasPos++] : aliasFill(f))
++
++static void
++aliasStart()
++{
++    int c;
++
++    aliasPos = aliasLen = 0;
++    for (c = 0; c < 256; c++)
++	aliasClass[c] = NORMAL;
++    aliasClass['"'] = QUOTE;
++    aliasClass[' '] = WHITE;
++    aliasClass['\t'] = WHITE;
++    aliasClass['\n'] = NL;
++    aliasClass['!'] = BANG;
++}
++
+ static int
+ lexAlias(file, lexToken)
+     FILE       *file;
+@@ -384,7 +455,8 @@
+ 	    default:
+ 		*t = '\0';
+ 		*lexToken = tokenBuf;
+-		ungetc(c, file);
++		if (c != EOF)
++		    aliasPos--;		/* ASV: was ungetc(c, file) */
+ 		return NAME;
+ 	    }
+ 	    break;
+@@ -410,34 +482,16 @@
+ {
+     int         c;
+ 
+-    c = getc(file);
+-    switch (c) {
+-    case EOF:
++    c = aliasGet(file);
++    if (c == EOF)
+ 	charClass = END;
+-	break;
+-    case '\\':
+-	c = getc(file);
++    else if (c == '\\') {
++	c = aliasGet(file);
+ 	if (c == EOF)
+ 	    charClass = END;
+ 	else
+ 	    charClass = NORMAL;
+-	break;
+-    case '"':
+-	charClass = QUOTE;
+-	break;
+-    case ' ':
+-    case '\t':
+-	charClass = WHITE;
+-	break;
+-    case '\n':
+-	charClass = NL;
+-	break;
+-    case '!':
+-	charClass = BANG;
+-	break;
+-    default:
+-	charClass = NORMAL;
+-	break;
+-    }
++    } else
++	charClass = aliasClass[c];
+     return c;
+ }
+diff -u -r a/lib/font/fontfile/fontdir.c b/lib/font/fontfile/fontdir.c
+--- a/lib/font/fontfile/fontdir.c	2026-12-26 16:02:10.348057058 -0700
++++ b/lib/font/fontfile/fontdir.c	2026-12-26 16:02:10.362113262 -0700
+@@ -188,8 +188,55 @@
+     FontTablePtr    table;
+ {
+     if (!table->sorted) {
+-	qsort((char *) table->entries, table->used, sizeof(FontEntryRec),
+-	      FontFileNameCompare);
++	/* ASV: the C library's qsort moves the entries themselves about
++	   and took two seconds for a server's fonts on a 68030.  Here the
++	   names' places are sorted (a merge sort: n log n string
++	   comparisons, nothing else moved) and each entry is then copied
++	   once to where it belongs.  qsort still does it when there is no
++	   memory for that. */
++	int n = table->used, w, i, j, k, lo, mid, hi;
++	FontEntryPtr e = table->entries, sorted;
++	int *a, *b, *t, *both;
++
++	a = n > 1 ? (int *) xalloc(2 * n * sizeof(int)) : (int *) 0;
++	sorted = a ? (FontEntryPtr) xalloc(n * sizeof(FontEntryRec)) : (FontEntryPtr) 0;
++	if (sorted) {
++	    both = a;
++	    b = a + n;
++	    for (i = 0; i < n; i++)
++		a[i] = i;
++	    for (w = 1; w < n; w *= 2) {
++		for (lo = 0; lo < n; lo += 2 * w) {
++		    mid = lo + w < n ? lo + w : n;
++		    hi = lo + 2 * w < n ? lo + 2 * w : n;
++		    i = lo; j = mid; k = lo;
++		    /* two runs already in order (names in a fonts.alias
++		       mostly come sorted) are taken as they are */
++		    if (mid < hi &&
++			strcmp(e[a[mid]].name.name, e[a[mid - 1]].name.name) >= 0)
++			j = hi, i = mid, memcpy((char *) (b + lo), (char *) (a + lo),
++						(hi - lo) * sizeof(int)), k = hi;
++		    while (i < mid && j < hi)
++			b[k++] = strcmp(e[a[j]].name.name, e[a[i]].name.name) < 0 ?
++				 a[j++] : a[i++];
++		    while (i < mid)
++			b[k++] = a[i++];
++		    while (j < hi)
++			b[k++] = a[j++];
++		}
++		t = a; a = b; b = t;
++	    }
++	    for (i = 0; i < n; i++)
++		sorted[i] = e[a[i]];
++	    memcpy((char *) e, (char *) sorted, n * sizeof(FontEntryRec));
++	    xfree(sorted);
++	    xfree(both);
++	} else {
++	    if (a)
++		xfree(a);
++	    qsort((char *) table->entries, table->used, sizeof(FontEntryRec),
++		  FontFileNameCompare);
++	}
+ 	table->sorted = TRUE;
+     }
+ }
+diff -u -r a/lib/font/util/fontxlfd.c b/lib/font/util/fontxlfd.c
+--- a/lib/font/util/fontxlfd.c	2026-12-26 16:02:10.347684693 -0700
++++ b/lib/font/util/fontxlfd.c	2026-12-26 03:39:50.106324567 -0700
 @@ -215,9 +215,48 @@
         a binary machine?  Let printf() do it for you.  */
      char formatbuf[40], buffer[40];
@@ -85,101 +315,88 @@
  
  	strcat(tmpBuf, "-");
  	if ((tmpvals.values_supplied & PIXELSIZE_MASK) == PIXELSIZE_ARRAY)
---- a/lib/font/fontfile/dirfile.c	2026-12-26 03:34:28.252559090 -0700
-+++ b/lib/font/fontfile/dirfile.c	2026-12-26 03:39:50.358548021 -0700
-@@ -86,7 +86,40 @@
- 	    return BadFontPath;
- 	}
- 	dir->dir_mtime = statb.st_mtime;
--	while ((count = fscanf(file, "%s %[^\n]\n", file_name, font_name)) != EOF) {
-+	/* ASV: the lines are taken apart by hand.  fscanf("%s %[^\n]\n")
-+	   needed 2.6 ms a line on a 68030, over a second for the fonts a
-+	   server reads at each start.  As before: a file name, white
-+	   space, the font name up to the end of the line; a line without
-+	   the second is a bad directory, an empty one is skipped. */
-+	for (;;) {
-+	    char line[2 * MAXFONTNAMELEN + 2];
-+	    char *p, *q;
-+	    int n;
-+
-+	    if (!fgets(line, sizeof(line), file))
-+		break;
-+	    for (p = line; *p == ' ' || *p == '\t' || *p == '\n' || *p == '\r'; p++)
-+		;
-+	    if (!*p)
-+		continue;
-+	    for (q = p; *q && *q != ' ' && *q != '\t' && *q != '\n' && *q != '\r'; q++)
-+		;
-+	    n = q - p;
-+	    count = 1;
-+	    if (n < MAXFONTNAMELEN) {
-+		memmove(file_name, p, n);
-+		file_name[n] = '\0';
-+		for (p = q; *p == ' ' || *p == '\t'; p++)
-+		    ;
-+		for (q = p; *q && *q != '\n'; q++)
-+		    ;
-+		n = q - p;
-+		if (n > 0 && n < MAXFONTNAMELEN) {
-+		    memmove(font_name, p, n);
-+		    font_name[n] = '\0';
-+		    count = 2;
-+		}
-+	    }
- 	    if (count != 2) {
- 		FontFileFreeDir (dir);
- 		fclose(file);
---- a/lib/font/fontfile/fontdir.c	2026-12-26 03:39:50.097902319 -0700
-+++ b/lib/font/fontfile/fontdir.c	2026-12-26 03:47:20.082153958 -0700
-@@ -188,8 +188,49 @@
-     FontTablePtr    table;
+diff -u -r a/lib/font/util/miscutil.c b/lib/font/util/miscutil.c
+--- a/lib/font/util/miscutil.c	1994-04-17 18:17:36.000000000 -0600
++++ b/lib/font/util/miscutil.c	2026-12-26 16:02:10.361404934 -0700
+@@ -73,20 +73,29 @@
+     int	    len;
  {
-     if (!table->sorted) {
--	qsort((char *) table->entries, table->used, sizeof(FontEntryRec),
--	      FontFileNameCompare);
-+	/* ASV: the C library's qsort moves the entries themselves about
-+	   and took two seconds for a server's fonts on a 68030.  Here the
-+	   names' places are sorted (a merge sort: n log n string
-+	   comparisons, nothing else moved) and each entry is then copied
-+	   once to where it belongs.  qsort still does it when there is no
-+	   memory for that. */
-+	int n = table->used, w, i, j, k, lo, mid, hi;
-+	FontEntryPtr e = table->entries, sorted;
-+	int *a, *b, *t, *both;
-+
-+	a = n > 1 ? (int *) xalloc(2 * n * sizeof(int)) : (int *) 0;
-+	sorted = a ? (FontEntryPtr) xalloc(n * sizeof(FontEntryRec)) : (FontEntryPtr) 0;
-+	if (sorted) {
-+	    both = a;
-+	    b = a + n;
-+	    for (i = 0; i < n; i++)
-+		a[i] = i;
-+	    for (w = 1; w < n; w *= 2) {
-+		for (lo = 0; lo < n; lo += 2 * w) {
-+		    mid = lo + w < n ? lo + w : n;
-+		    hi = lo + 2 * w < n ? lo + 2 * w : n;
-+		    i = lo; j = mid; k = lo;
-+		    while (i < mid && j < hi)
-+			b[k++] = strcmp(e[a[j]].name.name, e[a[i]].name.name) < 0 ?
-+				 a[j++] : a[i++];
-+		    while (i < mid)
-+			b[k++] = a[i++];
-+		    while (j < hi)
-+			b[k++] = a[j++];
-+		}
-+		t = a; a = b; b = t;
-+	    }
-+	    for (i = 0; i < n; i++)
-+		sorted[i] = e[a[i]];
-+	    memcpy((char *) e, (char *) sorted, n * sizeof(FontEntryRec));
-+	    xfree(sorted);
-+	    xfree(both);
-+	} else {
-+	    if (a)
-+		xfree(a);
-+	    qsort((char *) table->entries, table->used, sizeof(FontEntryRec),
-+		  FontFileNameCompare);
+     register unsigned char *dest, *source;
++    /* ASV: one table look-up a character.  The three range tests took a
++       fifth of the 27 s a 68030 needs for CDE's 3168 font aliases. */
++    static unsigned char low[256];
++    static int lowSet;
+ 
++    if (!lowSet) {
++	int c;
++	for (c = 0; c < 256; c++) {
++	    if ((c >= XK_A) && (c <= XK_Z))
++		low[c] = c + (XK_a - XK_A);
++	    else if ((c >= XK_Agrave) && (c <= XK_Odiaeresis))
++		low[c] = c + (XK_agrave - XK_Agrave);
++	    else if ((c >= XK_Ooblique) && (c <= XK_Thorn))
++		low[c] = c + (XK_oslash - XK_Ooblique);
++	    else
++		low[c] = c;
 +	}
- 	table->sorted = TRUE;
-     }
++	lowSet = 1;
++    }
+     for (dest = (unsigned char *)dst, source = (unsigned char *)src;
+ 	 *source && len > 0;
+-	 source++, dest++, len--)
+-    {
+-	if ((*source >= XK_A) && (*source <= XK_Z))
+-	    *dest = *source + (XK_a - XK_A);
+-	else if ((*source >= XK_Agrave) && (*source <= XK_Odiaeresis))
+-	    *dest = *source + (XK_agrave - XK_Agrave);
+-	else if ((*source >= XK_Ooblique) && (*source <= XK_Thorn))
+-	    *dest = *source + (XK_oslash - XK_Ooblique);
+-	else
+-	    *dest = *source;
+-    }
++	 len--)
++	*dest++ = low[*source++];
+     *dest = '\0';
  }
+ 
+diff -u -r a/programs/Xserver/dix/dixutils.c b/programs/Xserver/dix/dixutils.c
+--- a/programs/Xserver/dix/dixutils.c	1997-07-15 16:06:28.000000000 -0600
++++ b/programs/Xserver/dix/dixutils.c	2026-12-26 16:02:10.361130797 -0700
+@@ -158,18 +158,27 @@
+     int length;
+ {
+     register int i;
++    /* ASV: one table look-up a character.  The three range tests took a
++       fifth of the 27 s a 68030 needs for CDE's 3168 font aliases. */
++    static unsigned char low[256];
++    static int lowSet;
+ 
+-    for (i = 0; i < length; i++, source++, dest++)
+-    {
+-	if ((*source >= XK_A) && (*source <= XK_Z))
+-	    *dest = *source + (XK_a - XK_A);
+-	else if ((*source >= XK_Agrave) && (*source <= XK_Odiaeresis))
+-	    *dest = *source + (XK_agrave - XK_Agrave);
+-	else if ((*source >= XK_Ooblique) && (*source <= XK_Thorn))
+-	    *dest = *source + (XK_oslash - XK_Ooblique);
+-	else
+-	    *dest = *source;
++    if (!lowSet) {
++	int c;
++	for (c = 0; c < 256; c++) {
++	    if ((c >= XK_A) && (c <= XK_Z))
++		low[c] = c + (XK_a - XK_A);
++	    else if ((c >= XK_Agrave) && (c <= XK_Odiaeresis))
++		low[c] = c + (XK_agrave - XK_Agrave);
++	    else if ((c >= XK_Ooblique) && (c <= XK_Thorn))
++		low[c] = c + (XK_oslash - XK_Ooblique);
++	    else
++		low[c] = c;
++	}
++	lowSet = 1;
+     }
++    for (i = length; i > 0; i--)
++	*dest++ = low[*source++];
+     *dest = '\0';
+ }
+ 

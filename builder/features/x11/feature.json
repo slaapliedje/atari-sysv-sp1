@@ -1,6 +1,6 @@
 {
  "title": "X11R6.3 on the ATW800/2 (Xatw) or a Nova/Mach64 (Xnova)",
- "version": 11,
+ "version": 12,
  "changes": {
   "1": "First numbered version (patcher 1.2).",
   "2": "The front panel is its own session, \"OpenLook + panel\", next to plain OpenLook; panel=no leaves it out. Installs in /opt/X11R6 and /opt/openwin (linked from /usr/x11r6 and /usr/openwin), no longer under /home/sp1.",
@@ -11,7 +11,9 @@
   "7": "The login screen's Fuji logo and window manager chooser are back (since the display was named after the machine, xdm never ran their set-up); remote logins get the plain login box. The Matrix saver is lighter: every other column, 10 steps a second, at low priority, so it gives way to other programs. usbconf's joystick page follows the stick without lag (it redraws only when the stick moves, and waits for the X server), and the root hub is named after the card in use. USB sticks and the X-56 checked on a real TT through the Lightning VME.",
   "8": "Log out (the panel's button, twm's and JWM's menus) opens a dialog: Log out, Restart, Shut down or Cancel. Shut down goes all the way, so the next start has no file system check, and the screen of an ATW800/2 or Nova says when it is safe to switch off instead of going black. On the machine's own screen only; no root password is asked. Changing the network address no longer kills the X session (programs reach the X server as localhost, not by the machine's name). After a change of screen mode the question whether to keep it waits a minute instead of 20 seconds, and the Screen window says beforehand that Keep must be clicked.",
   "9": "The X login and its sessions use the time zone's full rule from /etc/TIMEZONE. On a Nova the Screen window no longer says that X starts in a mode the card does not have (1600x900): it says that X uses 1024x768 instead.",
-  "10": "The panel's buttons are in /etc/X11/ttpanelrc, for everyone and as the model for a ~/.ttpanelrc of your own (there was no file to start from). The X session's PATH has the rest of a login's: /sbin, /usr/sbin, /usr/ccs/bin and /usr/ucb were missing in its terminals. The Riebl probe guard moved to the drivers pack. Settings saved in ~/.Xdefaults (OpenLook's Workspace Properties: the background and window colours) are used at the next login; before, they were saved but never read."
+  "10": "The panel's buttons are in /etc/X11/ttpanelrc, for everyone and as the model for a ~/.ttpanelrc of your own (there was no file to start from). The X session's PATH has the rest of a login's: /sbin, /usr/sbin, /usr/ccs/bin and /usr/ucb were missing in its terminals. The Riebl probe guard moved to the drivers pack. Settings saved in ~/.Xdefaults (OpenLook's Workspace Properties: the background and window colours) are used at the next login; before, they were saved but never read.",
+  "11": "The X servers start about 9 seconds sooner on a TT: the font directories are read in a third less time.",
+  "12": "The X servers read a fonts.alias file about a fifth quicker (CDE's has 3168 lines)."
  },
  "settings": ["/usr/x11r6/lib/X11/xdm/Xservers", "/etc/X11/saver", "/etc/X11/wm"],
  "help": {
