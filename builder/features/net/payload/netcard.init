@@ -151,7 +151,15 @@ lease() {
 	return 0
 }
 
-[ "$conf" = static ] && { echo static > $D/netcard; exit 0; }
+if [ "$conf" = static ]
+then
+	echo static > $D/netcard
+	# a start without an address leaves the card's line commented out;
+	# with "static" nothing here puts it back
+	grep '^#/usr/sbin/ifconfig [a-z]*0 ' $D/rc.inet > /dev/null 2>&1 &&
+		say "netcard.conf says static, and $D/rc.inet has its card's ifconfig line commented out: the card stays down (netsetup static ADDRESS MASK sets it up)"
+	exit 0
+fi
 
 # the main card: in DHCP mode the first with a lease, else the first there
 main= asked=

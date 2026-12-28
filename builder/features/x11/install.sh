@@ -35,7 +35,7 @@ for l in x11r6:X11R6 openwin:openwin; do
 	[ -d $u ] || ln -s $t $u || exit 1
 done
 ls $X/bin/Xatw $X/bin/xdm $OW/bin/olwm || exit 1
-cp $P/Xstartup $X/lib/X11/xdm/Xstartup && chmod 775 $X/lib/X11/xdm/Xstartup || exit 1
+cp $P/Xstartup $X/lib/X11/xdm/Xstartup && chmod 755 $X/lib/X11/xdm/Xstartup || exit 1
 cp $P/Xservers $X/lib/X11/xdm/Xservers && chmod 644 $X/lib/X11/xdm/Xservers || exit 1
 cp $P/xdm-config $X/lib/X11/xdm/xdm-config && chmod 644 $X/lib/X11/xdm/xdm-config || exit 1
 # remote logins (x11 remote_login=yes): who may ask
@@ -47,8 +47,8 @@ fi
 cp $P/atwconf $X/bin/atwconf && chmod 755 $X/bin/atwconf || exit 1
 cp $P/ttpanel $X/bin/ttpanel && chmod 755 $X/bin/ttpanel || exit 1
 cp $P/ttlogout $X/bin/ttlogout && chmod 755 $X/bin/ttlogout || exit 1
-cp $P/Xreset $X/lib/X11/xdm/Xreset && chmod 775 $X/lib/X11/xdm/Xreset || exit 1
-cp $P/Xsetup_0 $X/lib/X11/xdm/Xsetup_0 && chmod 775 $X/lib/X11/xdm/Xsetup_0 || exit 1
+cp $P/Xreset $X/lib/X11/xdm/Xreset && chmod 755 $X/lib/X11/xdm/Xreset || exit 1
+cp $P/Xsetup_0 $X/lib/X11/xdm/Xsetup_0 && chmod 755 $X/lib/X11/xdm/Xsetup_0 || exit 1
 # xfuji: Xsetup_0 has it colour the root and turn key repeat on (the copy
 # in the X trees knows neither option)
 rm -f $X/lib/X11/xdm/xfuji	# (it runs while the login screen is up)
@@ -74,7 +74,7 @@ fi
 cp $P/saver /etc/X11/saver && chmod 644 /etc/X11/saver || exit 1
 rm -f /usr/bin/atwkbd /usr/bin/setwm /usr/bin/mwmcolour
 cp $P/atwkbd.sh /opt/sp1/bin/atwkbd && chmod 755 /opt/sp1/bin/atwkbd || exit 1
-cp $P/Xsession $X/lib/X11/xdm/Xsession && chmod 775 $X/lib/X11/xdm/Xsession || exit 1
+cp $P/Xsession $X/lib/X11/xdm/Xsession && chmod 755 $X/lib/X11/xdm/Xsession || exit 1
 cp $P/wmchooser $X/lib/X11/xdm/wmchooser && chmod 755 $X/lib/X11/xdm/wmchooser || exit 1
 [ -d /etc/X11 ] || mkdir /etc/X11
 # the panel's buttons for everyone, and the model for a ~/.ttpanelrc

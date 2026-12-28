@@ -19,7 +19,9 @@ installed.
 looks in the system's list of installed files.
 If the package
 .I PKGINST
-(the last argument) owns files outside /opt/amix and apkg's own places,
+(the last argument) owns files outside /opt/amix, apkg's own places and
+the paths /etc/apkg.allow lets packages install (see
+.BR apkgallow (4)),
 it is taken for one of the system's own packages and is not removed:
 .PP
 .nf

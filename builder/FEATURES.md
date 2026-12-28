@@ -97,7 +97,7 @@ pkg.amigaux.org and keeps it in `~/.cache/asv-patcher`.
 
 **Tried on** The repo states nothing about hardware for this feature.
 
-## apkg - the AMIX package client (version 2)
+## apkg - the AMIX package client (version 3)
 
 Installs apkg and its package engine from pkg.amigaux.org, through sp1's
 hooks. The hooks refuse a package that would put files outside `/opt/amix`,
@@ -168,7 +168,7 @@ setboot.
 Mega STE), and that EmuTOS never runs a disk's root sector, so there it
 changes nothing. No statement about tests on real hardware.
 
-## cde - CDE on X11 (version 8)
+## cde - CDE on X11 (version 9)
 
 Installs the CDE 2.5 packages from pkg.amigaux.org with `apkg install cde`
 and adds the CDE desktop as a choice on the xdm login screen. xdm stays the
@@ -184,6 +184,10 @@ the build.
   `dtsession`, and starts `dtwm` alone if `dtsession` fails.
 - A line `dtwm /opt/sp1/lib/dtwm CDE` in `/etc/X11/wms`.
 - An empty `fonts.dir` beside CDE's `fonts.alias` if there is none.
+- `/opt/sp1/lib/dtfontalias`, which writes the short alias list the session
+  uses (`/var/opt/sp1/cde/fontaliases`): the aliases this system has fonts
+  for, with the Latin-1 system font (menus, titles, labels) on Lucida Sans
+  where the package's list has the serif Lucida Bright.
 - It removes the package's `cde-rpc` boot scripts when AMIX's
   `/usr/lib/amix/rc.subr` is not there.
 
@@ -876,7 +880,7 @@ own `passwd`.
 
 **Tried on** Nothing stated.
 
-## x11 - X11R6.3 on the ATW800/2 or a Nova/Mach64 (version 16)
+## x11 - X11R6.3 on the ATW800/2 or a Nova/Mach64 (version 17)
 
 Installs sp1's X11R6.3 tree with the Xatw server for the ATW800/2 graphics
 card, XView/OpenWindows, xdm with a session chooser, the front panel and
@@ -930,9 +934,10 @@ before.
 **Needs** drivers, optfs. **Live update** yes; X is stopped while it runs.
 
 **Settings** `/usr/x11r6/lib/X11/xdm/Xservers` (change with `atwconf`),
-`/etc/X11/saver` (by hand), `/etc/X11/wm` (`setwm -d NAME`). Also
-`/etc/X11/ttpanelrc` and `~/.ttpanelrc` (by hand or from the panel's
-menu), and `mwmcolour colour|mono`.
+`/etc/X11/saver` (by hand), `/etc/X11/wm` (`setwm -d NAME`),
+`/opt/sp1/lib/app-defaults/Mwm` (`mwmcolour colour|mono`, or a file of your
+own). Also `/etc/X11/ttpanelrc` and `~/.ttpanelrc` (by hand or from the
+panel's menu).
 
 **Tried on** As the description and change text state: the wide modes are
 not yet tried on a real ATW800/2; Xnova runs on one real Nova/Mach64 card

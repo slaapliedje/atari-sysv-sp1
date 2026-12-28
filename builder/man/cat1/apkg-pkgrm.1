@@ -15,14 +15,15 @@ DESCRIPTION
      Atari System V has packages of its own with the same  names  as  some  of
      Amiga  UNIX's  (core,  lp,  man  and  others),  and  apkg  lists those as
      installed.  apkg-pkgrm looks in the system's list of installed files.  If
-     the package PKGINST (the last argument) owns files outside /opt/amix  and
-     apkg's  own  places, it is taken for one of the system's own packages and
+     the package PKGINST (the last argument)  owns  files  outside  /opt/amix,
+     apkg's  own  places  and  the paths /etc/apkg.allow lets packages install
+     (see apkgallow(4)), it is taken for one of the system's own packages  and
      is not removed:
 
      apkg-pkgrm: NAME has files outside /opt/amix; it is probably Atari System V's own package:
 
-     followed by up to eight of the paths and  "Not  removed."  Otherwise  all
-     arguments  are  handed to the real pkgrm (apkg's own /usr/apkg/bin/pkgrm,
+     followed  by  up  to  eight of the paths and "Not removed." Otherwise all
+     arguments are handed to the real pkgrm (apkg's  own  /usr/apkg/bin/pkgrm,
      or the system's /usr/sbin/pkgrm when that is missing).
 
 ENVIRONMENT

@@ -1,9 +1,10 @@
 {
   "title": "apkg: the AMIX package client",
-  "version": 2,
+  "version": 3,
   "changes": {
     "1": "First numbered version (patcher 1.2).",
-    "2": "/opt/amix and apkg's cache are on /opt, no longer on /home."
+    "2": "/opt/amix and apkg's cache are on /opt, no longer on /home.",
+    "3": "A package that was let in through /etc/apkg.allow (Motif, CDE, the shared X11R6.3) can be removed with apkg again; the removal hook used to refuse it for its files outside /opt/amix."
   },
   "help": {
     "pkgdir": "The folder with the apkg and engine package files. The patcher download already has it.",

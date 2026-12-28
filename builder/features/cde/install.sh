@@ -51,7 +51,11 @@ NF < 5 { print; next }
 	m = split($2, g, "-")
 	if (m == 15 && g[14] "-" g[15] != "iso8859-1" && g[14] != "dtsymbol") next
   }
-  print }' > $d/fonts.alias.$$ || exit 1
+  print }' |
+ # CDE's own list gives the Latin-1 system font (menus, titles, labels) a
+ # serif face, Lucida Bright, where every other character set has a sans
+ # one: Lucida Sans in the same sizes (its widths differ, so any width)
+ sed '/^"-dt-interface system-medium-r-normal-[a-z]* serif-.*-iso8859-1" /s/"-b&h-lucidabright-medium-r-normal--\([0-9]*-[0-9]*-[0-9]*-[0-9]*\)-p-[0-9]*-iso8859-1"/"-b\&h-lucida-medium-r-normal-sans-\1-p-*-iso8859-1"/' > $d/fonts.alias.$$ || exit 1
 test -s $d/fonts.alias.$$ || { rm -f $d/fonts.alias.$$; exit 1; }
 echo 0 > $d/fonts.dir
 mv $d/fonts.alias.$$ $d/fonts.alias

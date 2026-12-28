@@ -5,7 +5,9 @@
 # ASV has packages of its own with the names of AMIX's stock ones (core,
 # lp, man, sysadm...), and apkg lists those as installed. This refuses to
 # remove a package that has files outside /opt/amix and apkg's own, so
-# "apkg remove man" cannot take ASV's manual pages with it. APKG_ANYWHERE=1
+# "apkg remove man" cannot take ASV's manual pages with it. The paths
+# /etc/apkg.allow let apkg-pkgadd install are no reason to refuse (a
+# package that got in through them can go out again). APKG_ANYWHERE=1
 # removes it anyway. apkg runs: pkgrm -n -a ADMIN PKGINST
 engine=/usr/apkg/bin/pkgrm
 [ -x $engine ] || engine=/usr/sbin/pkgrm
@@ -19,7 +21,10 @@ out=${TMPDIR:-/var/tmp}/apkg-pkgrm.$$
 trap 'rm -f $out; exit 1' 1 2 15
 # The package names on a contents line start at a field that depends on
 # the entry's type; a name can carry a status mark (*, !, ~, \, +).
-nawk '/^#/ { next }
+allow=/etc/apkg.allow
+[ -f $allow ] || allow=/dev/null
+nawk 'FILENAME == afile { if ($0 != "" && $0 !~ /^#/) allow[$0] = 1; next }
+/^#/ { next }
 {
 	t = $2
 	start = 4
@@ -46,8 +51,15 @@ nawk '/^#/ { next }
 		next
 	if (t == "d" && (p == "/opt" || p == "/usr" || p == "/var" || p == "/etc"))
 		next
+	if (p in allow)
+		next
+	if (t == "d" && (p "/") in allow)	# a prefix allows its directory too
+		next
+	for (a in allow)
+		if (a ~ /\/$/ && substr(p, 1, length(a)) == a)
+			next
 	print p
-}' inst="$inst" /var/sadm/install/contents > $out ||
+}' afile=$allow inst="$inst" $allow /var/sadm/install/contents > $out ||
 	{ rm -f $out; echo "apkg-pkgrm: cannot read the installed-software database"; exit 1; }
 if [ -s $out ] && [ "$APKG_ANYWHERE" != 1 ]
 then
