@@ -196,10 +196,11 @@ version, and what is new since then; tick what you want and press
 Install / update. The options are the ones set in the main window. The
 system has to be on your network with telnet and FTP working, as every
 ASV has them; nothing else is needed on it. Some features restart the
-system when they are done, if you let them; X is stopped while X's own
-files change. A few features change the disk itself (the bigger disk
-with /opt, the data disk, the boot menu, the kernel patches): those are
-greyed out and come only with a new image.
+system when they are done, if you let them; X keeps running while X's
+own files change, and the new ones start at that restart. A few
+features change the disk itself (the bigger disk with /opt, the data
+disk, the boot menu, the kernel patches): those are greyed out and come
+only with a new image.
 
 Your settings stay yours. An update starts from the options each feature
 was installed with on that system, not from the patcher's defaults. And

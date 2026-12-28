@@ -50,9 +50,12 @@ DESCRIPTION
 
    /etc/opt/sp1/boot/console
      Started  by  init  in run level 4 (the cx line of /etc/inittab).  With an
-     ATW800/2 it puts a login, "Console login:", on the TT's  own  screen  and
-     says  there  that Ctrl+Alt+F10 on the X screen brings the keyboard to it.
-     With a Nova it only says that X is on the Nova card.  Without a  card  it
+     ATW800/2 it says on the TT's own screen that Ctrl+Alt+F10 on the X screen
+     brings the keyboard to it.  The login there,  "Console  login:",  is  the
+     system's  own co line when that covers run level 4 (co:1234, as on System
+     V 1.1-06); only where it does not does this script start one.  Two logins
+     on one screen take the keys in turn, so no password gets  through  whole.
+     With  a  Nova it only says that X is on the Nova card.  Without a card it
      does nothing but wait, so that init has nothing to restart.
 
 FILES
@@ -69,7 +72,7 @@ FILES
             The configuration of X11R6.3's xdm.
 
      /usr/x11r6/lib/X11/xdm/xdm-init.out
-            What  xdm  printed  when  init  started  it.   Look  here,  and in
+            What xdm  printed  when  init  started  it.   Look  here,  and  in
             xdm-errors in the same directory, when X does not come up.
 
      /usr/lib/X11/xdm/xdm-init.out
@@ -79,8 +82,8 @@ FILES
             The xd and cx lines.
 
 NOTES
-     With a Nova  the  console  script  prints  no  hint  about  Ctrl+Alt+F10,
-     although  Xnova  lends the keyboard in the same way as Xatw.  With a Nova
+     With  a  Nova  the  console  script  prints  no  hint about Ctrl+Alt+F10,
+     although Xnova lends the keyboard in the same way as Xatw.  With  a  Nova
      the script starts no console login on the TT's own screen.
 
 SEE ALSO

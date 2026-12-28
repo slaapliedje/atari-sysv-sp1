@@ -1,6 +1,6 @@
 {
  "title": "X11R6.3 on the ATW800/2 (Xatw) or a Nova/Mach64 (Xnova)",
- "version": 17,
+ "version": 18,
  "changes": {
   "1": "First numbered version (patcher 1.2).",
   "2": "The front panel is its own session, \"OpenLook + panel\", next to plain OpenLook; panel=no leaves it out. Installs in /opt/X11R6 and /opt/openwin (linked from /usr/x11r6 and /usr/openwin), no longer under /home/sp1.",
@@ -18,7 +18,8 @@
   "14": "The login screen comes up about 3 seconds sooner: the logo program colours the screen and turns key repeat on itself, where two more programs were started for that.",
   "15": "Shutting down or restarting from inside a CDE session no longer makes the next boot check all of /opt (minutes): programs are ended before the network is taken down, where CDE's window manager used to hang with its files open.",
   "16": "1280x768 is among the mode choices (a Nova mode; an ATW800/2 shows 1024x768 for it).",
-  "17": "The X start-up scripts (Xsession, Xsetup_0, Xstartup, Xreset) are writable by root only, no longer by their group. A live update keeps a Motif resource file of your own (/opt/sp1/lib/app-defaults/Mwm). The OpenLook and Motif root menus have \"Log out...\", which opens the Log out, Restart, Shut down dialog (Motif: in a copy of your ~/.mwmrc or of mwm's own menus, ~/.mwmrc-sp1, made at each login)."
+  "17": "The X start-up scripts (Xsession, Xsetup_0, Xstartup, Xreset) are writable by root only, no longer by their group. A live update keeps a Motif resource file of your own (/opt/sp1/lib/app-defaults/Mwm). The OpenLook and Motif root menus have \"Log out...\", which opens the Log out, Restart, Shut down dialog (Motif: in a copy of your ~/.mwmrc or of mwm's own menus, ~/.mwmrc-sp1, made at each login).",
+  "18": "One console login, not two, on the TT's own screen when X is on the ATW800/2: the system's own already runs in run level 4, and with ours beside it the two took the keys in turn, so a password never got through whole."
  },
  "settings": [
   "/usr/x11r6/lib/X11/xdm/Xservers",

@@ -100,7 +100,13 @@ is left to asvlive: with `--reboot` it reboots the system, waits for it
 and carries on; without, it says so. `cp` in the install scripts then
 replaces a program file instead of writing into it, so a running copy
 is not disturbed. Features with `"live_stop_x": true` (x11, motif, cde)
-are installed with X stopped (`init 3`, then `init 4`).
+change X's own files: X keeps running meanwhile, and in run level 4 the
+update ends with a reboot (`--reboot`) or says that one is needed. (Up to
+1.8 it went to run level 3 and back; a system whose network does not
+survive that switch was cut off in the middle.) The payload goes by FTP,
+passive then active, then through the telnet session itself; `--scp`
+sends it with scp instead, for a system with the ssh feature and your
+key, when a firewall on the PC stops FTP.
 
 **Settings are the owner's.** `guest/run.sh` records the options each
 feature was installed with (no secrets, no paths on the PC) in

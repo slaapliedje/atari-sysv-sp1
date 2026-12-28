@@ -114,6 +114,10 @@ def main():
                          "after the update (default: ask at a terminal, else keep)")
     ap.add_argument("--reboot", action="store_true",
                     help="reboot the system when a feature needs it, and carry on")
+    ap.add_argument("--scp", action="store_true",
+                    help="send the files with scp instead of FTP (root must be able to log in with your SSH "
+                         "key: the ssh feature with a root key); for networks where FTP's data connection "
+                         "does not get through. $ASVLIVE_SCP_OPTS adds scp options")
     ap.add_argument("--work", help="scratch directory (default: a temporary one)")
     ap.add_argument("--deadline", type=int, default=3600, help="seconds for the in-ASV steps")
     a = ap.parse_args()
@@ -269,9 +273,19 @@ def main():
             tn.run("rm -rf %s /opt/.sp1-update; mkdir -p /opt/.sp1-update && ln -s /opt/.sp1-update %s"
                    % (UPD, UPD))
         tn.run("rm -rf %s/rel %s/payload.tar" % (UPD, UPD))
-        log("sending the payload by FTP")
         t0 = time.time()
-        ftp.put(tar, UPD + "/payload.tar")
+        if a.scp:
+            import shlex, subprocess
+            log("sending the payload with scp")
+            cmd = (["scp", "-O", "-q", "-o", "BatchMode=yes", "-o", "ConnectTimeout=30"]
+                   + shlex.split(os.environ.get("ASVLIVE_SCP_OPTS", ""))
+                   + [tar, "root@%s:%s/payload.tar" % (a.host, UPD)])
+            r = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            if r.returncode:
+                sys.exit("scp failed: %s" % r.stdout.decode("latin1").strip())
+        else:
+            log("sending the payload by FTP")
+            ftp.put(tar, UPD + "/payload.tar")
         log("sent in %d s" % (time.time() - t0))
         rc, out = tn.run("ls -l %s/payload.tar" % UPD)
         if str(size) not in out:
@@ -279,25 +293,28 @@ def main():
         rc, out = tn.run("cd %s && tar xf payload.tar && rm payload.tar && ls rel" % UPD, timeout=600)
         if rc:
             sys.exit("unpacking the payload failed: %s" % out.strip())
-        stop_x = any(features[n].get("live_stop_x") for n in order)
-        level = None
-        if stop_x:
+        # X stays up while its files change: run.sh's cp replaces a program
+        # file, so the running copy goes on.  (Up to 1.8 this went to run
+        # level 3 and back; on a system whose network does not survive
+        # that switch the update was cut off there.)
+        x_changed = False
+        if any(features[n].get("live_stop_x") for n in order):
             rc, out = tn.run("who -r")
-            m = re.search(r"run-level\s+(\d)", out)
-            level = m.group(1) if m else None
-            if level == "4":
-                log("stopping X (init 3) while X's files change")
-                tn.run("/sbin/init 3")
-                time.sleep(30)
+            x_changed = bool(re.search(r"run-level\s+4", out))
         result = run_live(a, tn, log, pw)
         if isinstance(result, asvremote.Telnet):
             settings(a, result, log, order)
+            if x_changed and a.reboot:
+                log("rebooting so that X starts from the new files")
+                result.run("sync; sync")
+                result.send("/sbin/init 6"); time.sleep(2); result.s.close()
+                wait_up(a, log, pw).close()
+                log("back up")
+            elif x_changed:
+                log("X still runs the programs from before the update: reboot the system "
+                    "(init 6) to start the new ones")
         elif result is None and a.settings != "defaults":
             log("settings that were kept, if any: asvsettings on the system lists them")
-        if level == "4" and result is not None:
-            log("starting X again (init 4)")
-            tn = result if isinstance(result, asvremote.Telnet) else tn
-            tn.run("/sbin/init 4")
     finally:
         ftp.close()
         if not a.work:

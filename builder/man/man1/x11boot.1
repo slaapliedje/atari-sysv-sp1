@@ -70,9 +70,14 @@ Started by init in run level 4 (the
 .B cx
 line of
 .IR /etc/inittab ).
-With an ATW800/2 it puts a login, "Console login:", on the TT's own
-screen and says there that Ctrl+Alt+F10 on the X screen brings the
-keyboard to it.
+With an ATW800/2 it says on the TT's own screen that Ctrl+Alt+F10 on the
+X screen brings the keyboard to it.
+The login there, "Console login:", is the system's own
+.B co
+line when that covers run level 4 (co:1234, as on System V 1.1-06);
+only where it does not does this script start one.
+Two logins on one screen take the keys in turn, so no password gets
+through whole.
 With a Nova it only says that X is on the Nova card.
 Without a card it does nothing but wait, so that init has nothing to
 restart.

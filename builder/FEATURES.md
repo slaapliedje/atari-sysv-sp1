@@ -27,7 +27,7 @@ How to read the sections:
 | amx | Runs Amiga UNIX (AMIX 2.1) programs | drivers | yes |
 | apkg | The AMIX package client | amx, net, optfs | yes |
 | bootmenu | Menu at power-up: System V or TOS | - | no |
-| cde | The CDE desktop as an X session | motif | yes (X is stopped) |
+| cde | The CDE desktop as an X session | motif | yes (X restarts) |
 | check | asvcheck: finds what is wrong | - | yes |
 | clock | Time from the network, time zone | net | yes |
 | datadisk | A second disk, formatted and mounted | - | no |
@@ -39,7 +39,7 @@ How to read the sections:
 | kernel-ttram | Kernel uses all the TT-RAM | - | no |
 | login | X or text login, serial terminal | - | yes |
 | manx | Manx web browser and mail | amx, optfs | yes |
-| motif | Motif 2.3.8 and its mwm | apkg, x11 | yes (X is stopped) |
+| motif | Motif 2.3.8 and its mwm | apkg, x11 | yes (X restarts) |
 | net | Network set-up | drivers | yes |
 | optfs | Bigger system disk, /opt on its own filesystem | - | no |
 | pcfs | TOS (FAT) partitions, read and write | - | yes |
@@ -50,10 +50,11 @@ How to read the sections:
 | tosrun | TOS and GEM programs on Unix | - | yes |
 | tuning | A faster system | - | no |
 | users | Passwords and a user account | - | yes |
-| x11 | X11R6.3 on the ATW800/2 or a Nova/Mach64 | drivers, optfs | yes (X is stopped) |
+| x11 | X11R6.3 on the ATW800/2 or a Nova/Mach64 | drivers, optfs | yes (X restarts) |
 
-"X is stopped" (`live_stop_x`): if the system is in run level 4, a live
-update switches to run level 3 while the files change.
+"X restarts" (`live_stop_x`): X keeps running while the files change. In
+run level 4 the new programs start at the next boot: with `--reboot` (the
+window's reboot box) the update ends with one.
 
 Whatever features are chosen, the installer also makes `/opt/sp1/bin`,
 `/opt/sp1/lib`, `/etc/opt/sp1`, `/etc/opt/sp1/boot` and `/var/opt/sp1`,
@@ -196,7 +197,7 @@ the build.
 **Options** none.
 
 **Needs** motif (and through it apkg, x11, amx, net, optfs, drivers).
-**Live update** yes; X is stopped while it runs.
+**Live update** yes; the new X programs start at the next boot.
 
 **Settings** none of its own. `setwm dtwm` or the chooser on the login
 screen picks the session.
@@ -553,7 +554,7 @@ screen's Motif entry then starts its mwm instead of the stock OSF/Motif
 
 **Options** none.
 
-**Needs** apkg, x11. **Live update** yes; X is stopped while it runs.
+**Needs** apkg, x11. **Live update** yes; the new X programs start at the next boot.
 
 **Settings** `mwmcolour colour|mono` (from x11) covers this mwm too.
 
@@ -937,7 +938,7 @@ before.
 | `remote_login` | `no` | `yes` turns on XDMCP (port 177) and lets any host ask for a login box. Unencrypted. |
 | `rel` | a folder on the PC | *(advanced)* The release folder with the X trees and programs. |
 
-**Needs** drivers, optfs. **Live update** yes; X is stopped while it runs.
+**Needs** drivers, optfs. **Live update** yes; the new X programs start at the next boot.
 
 **Settings** `/usr/x11r6/lib/X11/xdm/Xservers` (change with `atwconf`),
 `/etc/X11/saver` (by hand), `/etc/X11/wm` (`setwm -d NAME`),

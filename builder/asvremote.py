@@ -116,9 +116,18 @@ class Telnet:
         sent = 0
         for i in range(0, len(lines), 64):
             block = b"\r\n".join(lines[i:i + 64]) + b"\r\n"
-            self.s.sendall(block)
+            # (not sendall: with the socket's short timeout it gives up as
+            # soon as a slow link's window is full; a real TT's is)
+            view = memoryview(block); idle = time.time()
+            while view:
+                try:
+                    k = self.s.send(view)
+                    view = view[k:]; idle = time.time()
+                except socket.timeout:
+                    if time.time() - idle > 180:
+                        raise TimeoutError("sending %s through telnet stalled" % remote)
+                self.buf += self._recv()        # keep the other way flowing
             sent += len(block)
-            self.buf += self._recv()            # keep the other way flowing
             if progress:
                 progress(min(i + 64, len(lines)), len(lines))
         time.sleep(1)

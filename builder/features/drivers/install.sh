@@ -73,7 +73,7 @@ mknod /dev/md0 c 63 47 && chmod 600 /dev/md0 || exit 1
 # boot: with a graphics card it stays parked, with none it goes back, so a
 # Riebl is found from the next boot on.  (Until patcher 1.8 this was part
 # of x11, and an image without X hung with such a card.)
-mkdir -p /etc/opt/sp1/boot
+[ -d /etc/opt/sp1/boot ] || mkdir -p /etc/opt/sp1/boot
 cp vmeok /etc/opt/sp1/boot/vmeok && chmod 755 /etc/opt/sp1/boot/vmeok || exit 1
 cat > /etc/init.d/vmecard <<'EOT'
 #!/sbin/sh
