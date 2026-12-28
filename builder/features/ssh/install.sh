@@ -28,10 +28,19 @@ then	$D/bin/dropbearkey -t ed25519 -f $k || exit 1
 fi
 chmod 600 $k
 # the service, and inetd's line for it
-grep '^ssh[ 	]' /etc/inet/services > /dev/null ||
-	echo "ssh		$port/tcp			# Secure Shell" >> /etc/inet/services
+# (a re-install with another port moves the line; other ssh lines, udp, stay)
+if grep "^ssh[ 	][ 	]*$port/tcp" /etc/inet/services > /dev/null
+then	:
+else	grep -v '^ssh[ 	][ 	]*[0-9][0-9]*/tcp' /etc/inet/services > /tmp/services.new
+	echo "ssh		$port/tcp			# Secure Shell" >> /tmp/services.new
+	cp /tmp/services.new /etc/inet/services || exit 1
+fi
+rm -f /tmp/services.new
 grep -v '^ssh[ 	]' /etc/inet/inetd.conf > /tmp/inetd.new
 echo "ssh	stream	tcp	nowait	root	$D/bin/dropbear	dropbear -i" >> /tmp/inetd.new
 cp /tmp/inetd.new /etc/inet/inetd.conf && rm -f /tmp/inetd.new || exit 1
+# a running inetd reads both files again (a live update: no restart needed)
+p=`/usr/bin/ps -e | awk '$NF == "inetd" { print $1; exit }'`
+[ -n "$p" ] && kill -1 $p
 grep '^ssh' /etc/inet/services /etc/inet/inetd.conf
 ls -l $D/bin $E

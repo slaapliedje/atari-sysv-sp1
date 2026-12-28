@@ -74,6 +74,9 @@ stays.
 Change the host name: letters, digits and \-, at most 63 characters.
 The name's line in the hosts file, /etc/nodename and the loopback
 transports' hosts files under /etc/net are changed together.
+Given the name the machine already has, it only puts back a missing
+line for that name in the hosts file (logins and X wait a long time
+without one) and says what it did.
 .TP
 .BR help ", " \-h ", " \-?
 Print a summary of the forms above.

@@ -677,7 +677,7 @@ daemon. rsync is third-party and has its own documentation.
 
 **Needs** net. **Live update** yes. **Settings** none.
 
-## ssh - SSH server (Dropbear) (version 2)
+## ssh - SSH server (Dropbear) (version 3)
 
 Installs Dropbear, started by inetd: logins with a key in
 `~/.ssh/authorized_keys`, ptys and `scp -O`. There is no `/dev/urandom`,
@@ -699,13 +699,14 @@ documentation.
 
 | Option | Default | Meaning |
 |---|---|---|
-| `port` | `22` | The port, a number. It is written to `/etc/inet/services` only when that file has no `ssh` line yet. |
+| `port` | `22` | The port, a number: the `ssh` line in `/etc/inet/services`. A re-install with another port moves the line, and a running `inetd` reads it at once. |
 | `dropbear` | a folder on the PC | *(advanced)* The Dropbear build. |
 
 **Needs** net, amx. **Live update** yes.
 
-**Settings** `/etc/inet/services` and `/etc/inet/inetd.conf`, by hand. The
-users feature installs public keys.
+**Settings** `/etc/inet/services` (the port; a live update keeps yours,
+see `asvsettings`) and `/etc/inet/inetd.conf`, by hand. The users feature
+installs public keys.
 
 **Tried on** The description says: a key login takes about 25 s on a
 32 MHz 68030; password logins are not tried yet; `dbclient` on ASV does
@@ -875,7 +876,7 @@ own `passwd`.
 
 **Tried on** Nothing stated.
 
-## x11 - X11R6.3 on the ATW800/2 or a Nova/Mach64 (version 15)
+## x11 - X11R6.3 on the ATW800/2 or a Nova/Mach64 (version 16)
 
 Installs sp1's X11R6.3 tree with the Xatw server for the ATW800/2 graphics
 card, XView/OpenWindows, xdm with a session chooser, the front panel and
@@ -921,7 +922,7 @@ before.
 | `default_wm` | `olvwm-panel` | The session a new user gets: `olvwm-panel`, `olvwm`, `twm`, `jwm` or `mwm`. Written to `/etc/X11/wm`. |
 | `panel` | `yes` | `no` leaves the "OpenLook + panel" session out of `/etc/X11/wms`; a default of `olvwm-panel` then becomes `olvwm`. |
 | `mwm_colour` | `yes` | `yes`: mwm gets sp1's colour resources. `no`: the stock monochrome file. |
-| `mode` | `1024x768` | Screen size in 256 colours, written into `Xservers`: 1024x768, 640x480, 800x600, 1280x1024, 1280x800, 1440x900, 1680x1050, 1280x720, 1360x768 or 1600x900. |
+| `mode` | `1024x768` | Screen size in 256 colours, written into `Xservers`: 1024x768, 640x480, 800x600, 1280x1024, 1280x768, 1280x800, 1440x900, 1680x1050, 1280x720, 1360x768 or 1600x900. |
 | `saver` | `matrix` | `matrix` or `blank`. Written to `/etc/X11/saver`. Becomes `blank` if the release has no xmatrix. |
 | `remote_login` | `no` | `yes` turns on XDMCP (port 177) and lets any host ask for a login box. Unencrypted. |
 | `rel` | a folder on the PC | *(advanced)* The release folder with the X trees and programs. |
@@ -937,6 +938,6 @@ menu), and `mwmcolour colour|mono`.
 not yet tried on a real ATW800/2; Xnova runs on one real Nova/Mach64 card
 so far, where a 4:3 picture can sit off-centre on a 16:9 panel, and its
 widescreen modes are untested on a real card; on a Nova a mode Xnova does
-not have becomes 1024x768; Xnova also has 1280x768, which is not among
-the `mode` choices; USB sticks and the X-56 were checked on a real
+not have becomes 1024x768, and so does 1280x768, a Nova mode, on an
+ATW800/2; USB sticks and the X-56 were checked on a real
 TT through the Lightning VME (usbconf).

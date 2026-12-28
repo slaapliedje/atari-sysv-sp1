@@ -32,6 +32,14 @@ elif grep '^[^#]*:0 local' $xs > /dev/null; then
 	rm -f $xs.new
 fi
 if [ "`cat /etc/sp1/atw800 2>/dev/null`" = yes -a -x /usr/x11r6/bin/xdm ]; then
+	# 1280x768 is a Nova mode: where this card's Xatw does not list it,
+	# 1024x768 instead of an X server that ends at once
+	l=`sed -n 's/^\([^#].*Xatw.*\) -mode 1280x768/\1 -mode 1024x768/p' $xs 2>/dev/null | sed 1q`
+	if [ -n "$l" ]; then
+		/usr/x11r6/bin/Xatw -listmodes 2>&1 | grep -- '-mode 1280x768 ' > /dev/null ||
+		exec /usr/x11r6/bin/xdm -nodaemon -config /usr/x11r6/lib/X11/xdm/xdm-config \
+			-server "$l" > /usr/x11r6/lib/X11/xdm/xdm-init.out 2>&1 < /dev/null
+	fi
 	exec /usr/x11r6/bin/xdm -nodaemon -config /usr/x11r6/lib/X11/xdm/xdm-config > /usr/x11r6/lib/X11/xdm/xdm-init.out 2>&1 < /dev/null
 fi
 # the Nova: the same set-up with Xnova in place of Xservers' Xatw line

@@ -152,7 +152,27 @@ set_dhcp() {
 
 set_name() {
 	nameok "$1" || die "a host name is letters, digits and -, not \"$1\""
-	[ "$1" = "$node" ] && { echo "The host name is $node already."; return 0; }
+	if [ "$1" = "$node" ]; then
+		# the name is set, but may have no line in hosts (set with
+		# setuname, or the line edited away): logins and X then wait
+		# on a name server for the machine's own name
+		if [ -n "`awk '$1 !~ /^#/ { for (i = 2; i <= NF; i++) if ($i == "'$node'") f = 1 } END { if (f) print "yes" }' $H 2>/dev/null`" ]; then
+			echo "The host name is $node already."; return 0
+		fi
+		last=`cat $D/nodename.last 2>/dev/null`
+		if [ -n "$last" -a "$last" != "$node" ] && grep "[ 	]$last\$" $H > /dev/null 2>&1; then
+			awk '$1 !~ /^#/ && $2 == "'$last'" { $2 = "'$node'" } { print }' $H > $T.h && cp $T.h $H && chmod 644 $H || die "cannot write $H"
+			echo "The host name $node takes over the line of $last in $H."
+		else
+			echo "127.0.0.1	$node" >> $H || die "cannot write $H"
+			echo "The host name $node had no line in $H: added on 127.0.0.1 (netsetup static gives the card an address of its own)."
+		fi
+		echo $node > $D/nodename.last
+		for t in ticlts ticots ticotsord; do
+			[ -d /etc/net/$t ] && echo "$node	$node" > /etc/net/$t/hosts
+		done
+		return 0
+	fi
 	awk '$1 !~ /^#/ && $2 == "'$node'" { $2 = "'$1'" } { print }' $H > $T.h && cp $T.h $H && chmod 644 $H || die "cannot write $H"
 	echo $1 > /etc/nodename
 	echo $1 > $D/nodename.last
