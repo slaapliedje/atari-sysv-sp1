@@ -16,7 +16,7 @@ modadmin -U ktt        # unload
 
 The patcher's `drivers` feature installs it with `/etc/init.d/ktt`
 (`/etc/rc2.d/S99ktt`), which loads it at the end of every boot;
-`KTT=no` in `/etc/default/ktt` leaves it out.
+`KTT=no` in `/etc/opt/sp1/ktt` leaves it out.
 
 ## What it needs
 

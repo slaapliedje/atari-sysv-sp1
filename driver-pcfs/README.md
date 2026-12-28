@@ -149,7 +149,7 @@ init 6
 `INCLUDE:PCFS` to `/stand/system` and relinks the kernel with
 `buildsys`, as `amx` does. pcfs is linked into the kernel like s5 and
 bfs, not loaded as a module, because the DLM loader doesn't do
-filesystem types on ASV yet. It prints `pcfs 0.2` at boot.
+filesystem types on ASV yet. It prints its version (`pcfs 0.4`) at boot.
 
 ## How it works
 

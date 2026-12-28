@@ -39,8 +39,10 @@ at the first open of a disk.
   the floppy and an ACSI disk at the same time.
 - With no disk on the port, the try at boot takes about a second and
   says nothing.
-- **Not yet:** booting from ACSI, mounting from `/etc/vfstab` at boot,
-  making a label, anything that is not a disk.
+- Booting from an ACSI disk is the patcher's `diskboot` feature
+  (`bootdev/README.md`), tried in Hatari only.
+- **Not yet:** mounting from `/etc/vfstab` at boot, making a label,
+  anything that is not a disk.
 
 ## How it is built in
 
