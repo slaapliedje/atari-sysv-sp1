@@ -186,7 +186,9 @@ def main():
     # the options each feature was last installed with on this system (the
     # runner records them): an update starts from those, not from the
     # patcher's defaults, for every option not given here
-    rc, out = tn.run("cd /etc/opt/sp1/options 2>/dev/null && for f in *; do echo \"== $f\"; cat $f; done")
+    # (no cd: where the directory is missing, on a system from before 1.8, a
+    # failed cd makes the old sh drop the rest of the line, end mark included)
+    rc, out = tn.run("for f in /etc/opt/sp1/options/*; do [ -f $f ] && echo \"== `basename $f`\" && cat $f; done")
     stored = {}; cur = None
     for l in out.splitlines():
         if l.startswith("== "):
