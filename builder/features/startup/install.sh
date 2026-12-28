@@ -1,10 +1,11 @@
 # startup: a quicker boot, by leaving out work the stock boot scripts do
 # for nothing.  Options come in $FEAT/payload/options: ps (keep or
-# rebuild), nfs (auto or always), lp (auto or always), maint (seconds).  Each stock script changed is kept
+# rebuild), nfs (auto or always), lp (auto or always), maint (seconds),
+# down (off or single).  Each stock script changed is kept
 # beside itself as NAME.pre-sp1; the rc?.d names are links to the same
 # files, so cp (which writes into the file) changes them all.
 . $FEAT/payload/options
-echo "ps=$ps nfs=$nfs lp=${lp:=auto} maint=${maint:=2}"
+echo "ps=$ps nfs=$nfs lp=${lp:=auto} maint=${maint:=2} down=${down:=off}"
 T=/tmp/startup.$$
 
 # 1. /etc/init.d/sysetup deletes /etc/ps_data at every boot, and the next
@@ -120,5 +121,31 @@ if [ -f $F ]; then
 		echo "startup: $F is not the stock one: left as it is"
 	fi
 fi
+# 5. shutdown without -i goes to single-user mode, state s.  It runs the
+# stop scripts and umountall while the system is still in its run level,
+# where init starts xdm, sac, ttymon and inetd again as soon as they are
+# killed, so /var, /home and /opt stay in use and mounted; whoever
+# switches off there gets the long disk check at the next boot.  off: no
+# -i means state 0, everything unmounted and ready to switch off, and
+# "shutdown -is" still gives single-user mode.  single: as stock.
+for F in /sbin/shutdown /usr/sbin/shutdown; do
+	[ -f $F ] || continue
+	if [ "$down" = off ]; then
+		if grep '^initstate=s$' $F > /dev/null; then
+			[ -f $F.pre-sp1 ] || cp $F $F.pre-sp1
+			sed 's|^initstate=s$|initstate=0	# sp1 startup: stock is s|' $F > $T &&
+				grep '^initstate=0	# sp1 startup: stock is s$' $T > /dev/null && cp $T $F ||
+				{ echo "startup: $F not changed"; rm -f $T; exit 1; }
+			echo "startup: $F without -i shuts down ready to switch off"
+		elif grep '^initstate=0	# sp1 startup: stock is s$' $F > /dev/null; then
+			echo "startup: $F without -i shuts down ready to switch off already"
+		else
+			echo "startup: $F is not the stock one: left as it is"
+		fi
+	elif grep '^initstate=0	# sp1 startup: stock is s$' $F > /dev/null; then
+		sed 's|^initstate=0	# sp1 startup: stock is s$|initstate=s|' $F > $T && cp $T $F || exit 1
+		echo "startup: $F without -i goes to single-user mode again"
+	fi
+done
 rm -f $T $T.b
 exit 0

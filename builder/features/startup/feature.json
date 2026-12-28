@@ -1,17 +1,19 @@
 {
-  "title": "Start-up: a quicker boot",
-  "version": 2,
+  "title": "Start-up and shutdown: a quicker boot, a clean power-off",
+  "version": 3,
   "changes": {
     "1": "New in patcher 1.8: the ps cache is kept over a boot, NFS starts only when used.",
-    "2": "The print scheduler starts only when a printer is set up, and the wait at 'Press <Delete> to enter System Maintenance Mode' is 2 seconds, not 5: about 6 seconds less at every boot."
+    "2": "The print scheduler starts only when a printer is set up, and the wait at 'Press <Delete> to enter System Maintenance Mode' is 2 seconds, not 5: about 6 seconds less at every boot.",
+    "3": "shutdown without -i now shuts down ready to switch off (state 0). Stock goes to single-user mode with /var, /home and /opt still mounted, and switching off there means the long disk check at the next boot."
   },
   "help": {
     "ps_cache": "keep (the default): the list of terminal names that ps uses is kept from one boot to the next, which saves about 5 seconds of work at every start; ps still makes it again by itself when /dev or /etc/passwd changes. rebuild: deleted and made again at every boot, as stock.",
     "nfs": "auto (the default): the eleven NFS server and lock processes start only when /etc/dfs/dfstab shares something or /etc/vfstab mounts something over NFS, which saves about 8 seconds and their memory on a system that uses neither. always: started at every boot, as stock.",
     "lp": "auto (the default): the print scheduler, lpsched, starts only when /etc/lp/printers has a printer, which saves 2 to 4 seconds on a system without one. always: started at every boot, as stock. /usr/lib/lpsched starts it by hand.",
-    "maint_wait": "How many seconds the boot waits at 'Press <Delete> to enter System Maintenance Mode'. 2 is the default; 5 is what the stock system waits."
+    "maint_wait": "How many seconds the boot waits at 'Press <Delete> to enter System Maintenance Mode'. 2 is the default; 5 is what the stock system waits.",
+    "shutdown": "off (the default): shutdown without -i takes the system all the way down, every disk unmounted, ready to switch off; 'shutdown -is' still gives single-user mode. single: as stock, shutdown without -i stops in single-user mode with the disks still mounted, and switching off there brings the disk check at the next boot."
   },
-  "description": "Leaves out work the stock boot scripts do for nothing, measured on an all-features system. The ps cache: /etc/init.d/sysetup deletes /etc/ps_data at every boot and ps then makes it again, 5.7 s of work that runs under the boot scripts after it; ps makes the file again by itself when /dev or /etc/passwd is newer, so the delete is commented out. NFS: /etc/init.d/nfs (run levels 3 and 4) starts four nfsd, four biod, mountd, statd and lockd, then shares and mounts, about 8 s; with nfs=auto it does so only when /etc/dfs/dfstab shares something or /etc/vfstab has an nfs line, and 'sh /etc/init.d/nfs up' starts them by hand. The print scheduler: /etc/init.d/lp starts lpsched, 2 to 4 s, with no printer to schedule for; with lp=auto it does so only when /etc/lp/printers has a printer. The maintenance prompt: /etc/sysinit sleeps 5 s at 'Press <Delete> to enter System Maintenance Mode'; maint_wait sets the seconds. The stock scripts are kept beside themselves as NAME.pre-sp1, and a script that is not the stock one is left alone. Times are from Hatari at the TT's speed; a real TT starts a process about a third faster.",
+  "description": "Leaves out work the stock boot scripts do for nothing, measured on an all-features system. The ps cache: /etc/init.d/sysetup deletes /etc/ps_data at every boot and ps then makes it again, 5.7 s of work that runs under the boot scripts after it; ps makes the file again by itself when /dev or /etc/passwd is newer, so the delete is commented out. NFS: /etc/init.d/nfs (run levels 3 and 4) starts four nfsd, four biod, mountd, statd and lockd, then shares and mounts, about 8 s; with nfs=auto it does so only when /etc/dfs/dfstab shares something or /etc/vfstab has an nfs line, and 'sh /etc/init.d/nfs up' starts them by hand. The print scheduler: /etc/init.d/lp starts lpsched, 2 to 4 s, with no printer to schedule for; with lp=auto it does so only when /etc/lp/printers has a printer. The maintenance prompt: /etc/sysinit sleeps 5 s at 'Press <Delete> to enter System Maintenance Mode'; maint_wait sets the seconds. The stock scripts are kept beside themselves as NAME.pre-sp1, and a script that is not the stock one is left alone. Times are from Hatari at the TT's speed; a real TT starts a process about a third faster. Shutdown: /sbin/shutdown and /usr/sbin/shutdown default to state s, single-user mode; they run the stop scripts and umountall while init still restarts xdm, sac, ttymon and inetd, so /var, /home and /opt stay mounted, and the root is in use in any case. With shutdown=off the default state is 0 instead.",
   "requires": [],
   "boot": "any",
   "host": "host.py",
@@ -20,7 +22,8 @@
     "ps_cache": "keep",
     "nfs": "auto",
     "lp": "auto",
-    "maint_wait": "2"
+    "maint_wait": "2",
+    "shutdown": "off"
   },
   "choices": {
     "ps_cache": [
@@ -40,12 +43,17 @@
       "2",
       "3",
       "5"
+    ],
+    "shutdown": [
+      "off",
+      "single"
     ]
   },
   "labels": {
     "ps_cache": "The ps cache over a boot",
     "nfs": "NFS server processes",
     "lp": "The print scheduler",
-    "maint_wait": "Seconds to wait for <Delete> at boot"
+    "maint_wait": "Seconds to wait for <Delete> at boot",
+    "shutdown": "shutdown without -i"
   }
 }

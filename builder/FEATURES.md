@@ -45,7 +45,7 @@ How to read the sections:
 | pcfs | TOS (FAT) partitions, read and write | - | yes |
 | rsync | rsync | net | yes |
 | ssh | SSH server (Dropbear) | net, amx | yes |
-| startup | A quicker boot: no needless work in the stock boot scripts | - | yes |
+| startup | A quicker boot, and `shutdown` that is safe to switch off after | - | yes |
 | tmod | MOD player | drivers | yes |
 | tosrun | TOS and GEM programs on Unix | - | yes |
 | tuning | A faster system | - | no |
@@ -711,14 +711,14 @@ users feature installs public keys.
 32 MHz 68030; password logins are not tried yet; `dbclient` on ASV does
 not work yet; logins are not in utmp.
 
-## startup - a quicker boot (version 2)
+## startup - a quicker boot, a clean power-off (version 3)
 
 Leaves out work the stock boot scripts do for nothing. Measured in Hatari at
 the TT's speed on an all-features system, the boot scripts finish in 69 s
 after the kernel starts where they took 94 s (this feature together with the
 `net` feature's quicker card detection).
 
-**Installs** Nothing new. Four stock scripts are changed, and each is kept
+**Installs** Nothing new. Five stock scripts are changed, and each is kept
 beside itself as `NAME.pre-sp1`. A script that is not the stock one is left
 alone.
 
@@ -734,6 +734,13 @@ alone.
   starts it by hand.
 - `/etc/sysinit`: waits 2 s, not 5, at "Press <Delete> to enter System
   Maintenance Mode".
+- `/sbin/shutdown` and `/usr/sbin/shutdown`: without `-i` they now take the
+  system all the way down (state 0), every disk unmounted, ready to switch
+  off. Stock stops in single-user mode: it runs the stop scripts and
+  `umountall` while `init` still restarts `xdm`, `sac`, `ttymon` and `inetd`,
+  so `/var`, `/home` and `/opt` stay mounted, and switching off there brings
+  the long disk check at the next boot. `shutdown -is` still gives
+  single-user mode.
 
 **Options**
 
@@ -743,13 +750,17 @@ alone.
 | `nfs` | `auto` | `auto`: the NFS processes start only when NFS is used. `always`: at every boot, as stock. |
 | `lp` | `auto` | `auto`: the print scheduler starts only when a printer is set up. `always`: at every boot, as stock. |
 | `maint_wait` | `2` | Seconds the boot waits for <Delete> (System Maintenance Mode): `1`, `2`, `3` or `5` (stock). |
+| `shutdown` | `off` | What `shutdown` without `-i` does. `off`: all the way down, ready to switch off. `single`: single-user mode, as stock. |
 
 **Needs** nothing. **Live update** yes. **Settings** none; to go back, set the
-options to `rebuild` and `always`, or copy the `.pre-sp1` files back.
+options to `rebuild`, `always`, `5` and `single`, or copy the `.pre-sp1`
+files back.
 
 **Tried on** Hatari: an all-features image, by live update, three timed
-boots; the network still came up. Not run on a real TT, and not on a system
-that shares or mounts over NFS.
+boots; the network still came up. Plain `shutdown -y -g0` from the login
+screen, then power off: stock, the next boot checked the disks for ten
+minutes; with `shutdown=off`, a normal boot. Not run on a real TT, and not on
+a system that shares or mounts over NFS.
 
 ## tmod - MOD player (version 2)
 
