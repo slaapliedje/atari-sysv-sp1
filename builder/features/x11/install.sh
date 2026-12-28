@@ -106,9 +106,10 @@ fi
 # packages put their panel drawer entries here (ttpanel reads it)
 [ -d /etc/X11/ttpanel.d ] || mkdir /etc/X11/ttpanel.d
 chmod 755 /etc/X11/ttpanel.d
-# other packages' lines (CDE's dtwm) are kept over a re-install
+# other packages' lines (CDE's dtwm) are kept over a re-install (nawk: the
+# system's awk is the old one, without FNR and "in")
 rm -f /tmp/wms.keep
-[ -f /etc/X11/wms ] && awk 'NR == FNR { if ($1 !~ /^#/) have[$1] = 1; next } $1 !~ /^#/ && NF && !($1 in have)' $P/wms /etc/X11/wms > /tmp/wms.keep
+[ -f /etc/X11/wms ] && nawk 'NR == FNR { if ($1 !~ /^#/) have[$1] = 1; next } $1 !~ /^#/ && NF && !($1 in have)' $P/wms /etc/X11/wms > /tmp/wms.keep
 cp $P/wms /etc/X11/wms && chmod 644 /etc/X11/wms || exit 1
 [ -s /tmp/wms.keep ] && cat /tmp/wms.keep >> /etc/X11/wms
 rm -f /tmp/wms.keep
@@ -118,7 +119,7 @@ cp $P/setwm.sh /opt/sp1/bin/setwm && chmod 755 /opt/sp1/bin/setwm || exit 1
 cp $P/system.twmrc $X/lib/X11/twm/system.twmrc && chmod 644 $X/lib/X11/twm/system.twmrc || exit 1
 # the stock template gives every new user a .twmrc of their own, which hides
 # that menu (Applications, Log out...): keep it, but out of /etc/skel
-[ -f /etc/skel/.twmrc ] && { mkdir -p /opt/sp1/lib; mv /etc/skel/.twmrc /opt/sp1/lib/twmrc.stock || exit 1; }
+[ -f /etc/skel/.twmrc ] && { [ -d /opt/sp1/lib ] || mkdir -p /opt/sp1/lib; mv /etc/skel/.twmrc /opt/sp1/lib/twmrc.stock || exit 1; }
 cp $P/jwm $X/bin/jwm && chmod 755 $X/bin/jwm || exit 1
 [ -d $X/lib/X11/jwm ] || mkdir $X/lib/X11/jwm
 cp $P/system.jwmrc $X/lib/X11/jwm/system.jwmrc && chmod 644 $X/lib/X11/jwm/system.jwmrc || exit 1
