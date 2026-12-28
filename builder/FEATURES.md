@@ -188,6 +188,8 @@ the build.
   uses (`/var/opt/sp1/cde/fontaliases`): the aliases this system has fonts
   for, with the Latin-1 system font (menus, titles, labels) on Lucida Sans
   where the package's list has the serif Lucida Bright.
+- `/etc/dt/config/C/sys.dtwmrc`, CDE's workspace menu with "Restart or
+  shut down..." (the `ttlogout` dialog) above its own "Log out...".
 - It removes the package's `cde-rpc` boot scripts when AMIX's
   `/usr/lib/amix/rc.subr` is not there.
 
@@ -897,6 +899,10 @@ before.
   `atwconf`, `ttpanel`, `ttlogout`, `usbconf` and `xmatrix` (where the
   release has them), `jwm`.
 - In `/opt/sp1/bin`: `setwm`, `atwkbd`, `mwmcolour`.
+- "Log out..." (the `ttlogout` dialog: log out, restart, shut down) in the
+  root menus: in `/usr/openwin/lib/openwin-menu` for OpenLook, in twm's and
+  JWM's menu files, and for Motif in `~/.mwmrc-sp1`, a copy of your
+  `~/.mwmrc` (or of mwm's own menus) with the entry, made at each login.
 - xdm's files in `/usr/x11r6/lib/X11/xdm`: `Xservers`, `xdm-config`,
   `Xaccess`, `Xstartup`, `Xreset`, `Xsetup_0`, `Xsession`, `wmchooser`.
 - `/etc/X11/wms` (lines other packages added are kept), `/etc/X11/wm`

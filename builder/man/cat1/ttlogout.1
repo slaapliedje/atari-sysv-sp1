@@ -10,27 +10,28 @@ SYNOPSIS
 DESCRIPTION
      ttlogout  opens  a  small dialog, "End this session?", with four buttons:
      Log out, Restart, Shut down and Cancel.  Return  means  Log  out,  Escape
-     means  Cancel.  The front panel's Log out button starts it, and so do the
-     menus of twm and JWM.
+     means  Cancel.   The  front panel's Log out button starts it, and so does
+     "Log out..." in the menus of OpenLook, twm, JWM and Motif,  and  "Restart
+     or shut down..." in CDE's workspace menu.
 
-     Log out ends the session by  ending  its  window  manager.   The  session
-     script  puts  the  window  manager's  process  number  in the environment
+     Log  out  ends  the  session  by  ending its window manager.  The session
+     script puts the  window  manager's  process  number  in  the  environment
      variable TTPANEL_WM_PID for this.
 
-     Restart and Shut down first write the word reboot or off  to  ~/.ttlogout
-     and  then  log out.  When the session is over, xdm runs its Xreset script
-     as root;  that  script  reads  the  word,  shows  a  "Shutting  down"  or
-     "Restarting"  picture  and runs shutdown all the way down (run level 0 or
-     6).  Both buttons are offered only on the machine's own screen, not in  a
+     Restart  and  Shut down first write the word reboot or off to ~/.ttlogout
+     and then log out.  When the session is over, xdm runs its  Xreset  script
+     as  root;  that  script  reads  the  word,  shows  a  "Shutting  down" or
+     "Restarting" picture and runs shutdown all the way down (run level  0  or
+     6).   Both buttons are offered only on the machine's own screen, not in a
      remote login.
 
      A plain shutdown stops in single-user mode with / and /var still mounted,
-     and  switching  off  then leads to a file system check at the next start.
+     and switching off then leads to a file system check at  the  next  start.
      Shut down from this dialog avoids that.
 
 OPTIONS
      -wait off|reboot
-            Paint the words for shutting down (off) or restarting (reboot)  on
+            Paint  the words for shutting down (off) or restarting (reboot) on
             the screen background and exit.  Xreset uses this; it is not meant
             to be run by hand.
 
@@ -43,15 +44,15 @@ FILES
             Run by xdm as root at the end of a session.
 
      /etc/opt/sp1/going-down
-            Made  by  Xreset  while the system stops: the X server then leaves
+            Made by Xreset while the system stops: the X  server  then  leaves
             the picture on the screen when it exits.
 
 NOTES
-     After "Shut down" the screen says to wait two  minutes  before  switching
+     After  "Shut  down"  the screen says to wait two minutes before switching
      off.  The TT's own screen, if one is connected, shows "System secured for
      powering down" when it is done.
 
-     If  the  dialog  says "Cannot find this session's window manager: use its
+     If the dialog says "Cannot find this session's window  manager:  use  its
      own menu", the session was not started by sp1's session script.
 
 SEE ALSO

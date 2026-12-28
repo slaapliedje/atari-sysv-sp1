@@ -122,6 +122,15 @@ cp $P/system.twmrc $X/lib/X11/twm/system.twmrc && chmod 644 $X/lib/X11/twm/syste
 cp $P/jwm $X/bin/jwm && chmod 755 $X/bin/jwm || exit 1
 [ -d $X/lib/X11/jwm ] || mkdir $X/lib/X11/jwm
 cp $P/system.jwmrc $X/lib/X11/jwm/system.jwmrc && chmod 644 $X/lib/X11/jwm/system.jwmrc || exit 1
+# OpenLook's menu: "Log out..." (the dialog: log out, restart, shut down)
+# above its own Exit
+M=/usr/openwin/lib/openwin-menu
+if [ -f $M ] && grep ttlogout $M > /dev/null; then :
+elif [ -f $M ]; then
+	sed 's|^"Exit"[ 	][ 	]*EXIT|"Log out..."	exec /usr/x11r6/bin/ttlogout\
+&|' $M > /tmp/owmenu.$$ && grep ttlogout /tmp/owmenu.$$ > /dev/null && cp /tmp/owmenu.$$ $M
+	rm -f /tmp/owmenu.$$
+fi
 # Motif's mwm: the chooser's entry (stock 1.1.1, or 2.3.8 with the motif
 # feature) and its resources, colour or the stock monochrome set
 sh $P/mwminstall.sh $P `cat $P/mwm_colour` || exit 1

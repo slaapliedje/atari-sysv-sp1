@@ -62,6 +62,15 @@ mv $d/fonts.alias.$$ $d/fonts.alias
 EOT
 chmod 755 /opt/sp1/lib/dtfontalias || exit 1
 /opt/sp1/lib/dtfontalias /var/opt/sp1/cde/fontaliases || echo "cde: the short font alias list was not made; sessions make their own"
+# the workspace menu with "Restart or shut down..." (x11's dialog) above
+# CDE's own "Log out...": dtwm reads /etc/dt before /usr/dt
+W=/usr/dt/config/C/sys.dtwmrc
+if [ -f $W ]; then
+	[ -d /etc/dt/config/C ] || mkdir -p /etc/dt/config/C
+	sed '/^Menu DtRootMenu/,/^}/s|^\([ 	]*\)"Log out\.\.\."|\1"Restart or shut down..."         f.exec "/usr/x11r6/bin/ttlogout"\
+&|' $W > /etc/dt/config/C/sys.dtwmrc && grep ttlogout /etc/dt/config/C/sys.dtwmrc > /dev/null &&
+		chmod 644 /etc/dt/config/C/sys.dtwmrc || rm -f /etc/dt/config/C/sys.dtwmrc
+fi
 cat > /opt/sp1/lib/dtwm <<'EOT'
 #!/sbin/sh
 # CDE for sp1's xdm session (asvbuild cde)
@@ -113,8 +122,16 @@ if test -x /usr/dt/bin/dtdbcache; then
 	fi
 	test -s $k && ln -s $k $c 2>/dev/null
 fi
-/usr/dt/bin/dtsession
+# ttlogout (the Log out, Restart, Shut down dialog) ends a session with a
+# TERM to this script; a shell waiting for a program in the foreground
+# takes no notice until it ends, so dtsession runs behind a wait
+q=
+/usr/dt/bin/dtsession &
+dp=$!
+trap 'q=1; kill $dp 2>/dev/null' 15
+wait $dp
 r=$?
+test -n "$q" && { wait $dp; r=0; }
 test -h $c && rm -f $c
 test $r = 0 && exit 0
 exec /usr/dt/bin/dtwm
