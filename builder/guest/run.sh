@@ -27,7 +27,15 @@ if [ -n "$LIVE" ]; then
 if [ $# -eq 2 ]; then
 	d=$2
 	[ -d "$d" ] && d=$d/`basename "$1"`
-	[ -f "$d" -a -x "$d" ] && rm -f "$d"
+	# the new file starts as a copy of the old one, so that its mode and
+	# owner stay (a script rewritten from a temporary file must stay a
+	# program: shutdown came out as mode 644)
+	if [ -f "$d" -a -x "$d" ]; then
+		o=`ls -ld "$d" | awk '{ print $3, $4 }'`
+		mv "$d" "$d.cp$$" && /usr/bin/cp -p "$d.cp$$" "$d" && {
+			set -- $o "$@"; chown $1 "$d"; chgrp $2 "$d"; shift; shift; }
+		rm -f "$d.cp$$"
+	fi
 fi
 exec /usr/bin/cp "$@"
 EOT
