@@ -684,12 +684,13 @@ daemon. rsync is third-party and has its own documentation.
 
 **Needs** net. **Live update** yes. **Settings** none.
 
-## ssh - SSH server (Dropbear) (version 3)
+## ssh - SSH server (Dropbear) (version 4)
 
 Installs Dropbear, started by inetd: logins with a key in
 `~/.ssh/authorized_keys`, ptys and `scp -O`. There is no `/dev/urandom`,
 so a seed file made on the PC for each image carries the random pool from
-one connection to the next. Dropbear is third-party and has its own
+one connection to the next. Every session, a remote command's too, gets
+the time zone from `/etc/TIMEZONE`. Dropbear is third-party and has its own
 documentation.
 
 **Installs**
