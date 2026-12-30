@@ -153,6 +153,30 @@ driver comes up in the emulator exactly as on the card. With the host at
 gives a root shell over telnet, and `asvput.py` pushes files over ftp.
 Everything that needed the real TT switched on can now run on the PC.
 
+## Running it in QEMU (LEMU)
+
+[LEMU](https://github.com/tenox7/lemu), a QEMU fork, has an Atari TT030
+machine, `-M ataritt` (device logic from Hatari). ASV 1.1-06 with this
+service pack's kernel boots to multi-user and X11, with 256 MB TT-RAM and
+the Riebl VME network card. A ready-made kit, with LEMU for macOS, Linux and
+Windows, the disk and `run.sh` / `run.cmd`:
+[ataritt-asv1106-ultimate-lemu.tar.lz](https://files.42718.net/mirror/tenox/os/asv/virt/ataritt-asv1106-ultimate-lemu.tar.lz).
+
+```sh
+qemu-system-m68k -M ataritt,nvram=asv.nvram,riebl-addr=0xc10000 -m 256 \
+    -bios tos306us.img -drive file=hd0.img,format=raw,if=scsi \
+    -nic user,model=atari-riebl -icount shift=auto
+```
+
+- More than 64 MB of TT-RAM needs this service pack's TT-RAM patch; a
+  stock kernel resets after "Loading unix" with `-m 256`.
+- Use `-icount shift=auto`. The delay-loop calibration counts MFP Timer A,
+  which wraps after 21 ms; on a busy host the boot can hang without it.
+- The network is the Riebl card (`la`, en0) on QEMU user networking
+  (guest 10.0.2.15, gateway 10.0.2.2). LEMU has no DaynaPORT or ATW800/2.
+- The boot loader and a login are on `-serial` 0 (Modem 1).
+- More: [machines/ataritt/README.md](https://github.com/tenox7/lemu/blob/master/machines/ataritt/README.md).
+
 ## Status
 
 Working, in daily use on real hardware: the patched kernel, the network
