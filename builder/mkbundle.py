@@ -51,6 +51,7 @@ LICENSES = {
     "driver-nu.txt": os.path.join(SP1, "driver-nu", "LICENSE.ashnazag"),
     "dropbear.txt": os.path.join(DROPBEAR, "LICENSE.dropbear"),
     "rsync.txt": os.path.join(SP1, "rsync", "work", "rsync-3.4.1", "COPYING"),
+    "bash.txt": os.path.join(SP1, "bash", "work", "bash-5.2.37", "COPYING"),
     "x11r6.3.txt": os.path.expanduser("~/dev/asv/x11r63/xc/LABEL"),
     "x11r6.3-amix.txt": os.path.expanduser("~/dev/asv/x11r63/x11r6.3-amix/LICENSE"),
     "xview-openlook.txt": os.path.expanduser("~/dev/asv/xview/xview-3.2p1.4/LEGAL_NOTICE"),
@@ -207,6 +208,10 @@ def main():
     # tmod: sp1/tmod/build.sh's static MOD player
     os.makedirs(os.path.join(B, "tmod"))
     shutil.copy(os.path.join(SP1, "tmod", "tmod"), os.path.join(B, "tmod", "tmod"))
+    # bash: sp1/bash/build.sh's static program and its formatted manual
+    os.makedirs(os.path.join(B, "bash"))
+    for f in ("bash", "bash.cat1"):
+        shutil.copy(os.path.join(SP1, "bash", "work", f), os.path.join(B, "bash", f))
     # rsync: sp1/rsync/build.sh's static program
     os.makedirs(os.path.join(B, "rsync"))
     shutil.copy(os.path.join(SP1, "rsync", "work", "rsync"), os.path.join(B, "rsync", "rsync"))

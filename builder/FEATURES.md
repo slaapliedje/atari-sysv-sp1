@@ -26,6 +26,7 @@ How to read the sections:
 |---|---|---|---|
 | amx | Runs Amiga UNIX (AMIX 2.1) programs | drivers | yes |
 | apkg | The AMIX package client | amx, net, optfs | yes |
+| bash | GNU bash 5.2 | - | yes |
 | bootmenu | Menu at power-up: System V or TOS | - | no |
 | cde | The CDE desktop as an X session | motif | yes (X restarts) |
 | check | asvcheck: finds what is wrong | - | yes |
@@ -137,6 +138,31 @@ An older patcher's `/home/opt/amix` is moved to `/opt/amix`.
 Afterwards: `apkg install NAME`.
 
 **Tried on** Nothing stated in the repo for this feature.
+
+## bash - bash 5.2 (version 1)
+
+Installs GNU bash 5.2.37 as a static program, with its manual (`man bash`).
+The base images' own bash is 2.05b from 2002, in `/usr/local/bin`; it is
+left alone, and so is everyone's login shell. To make the new one a user's
+shell, put `/opt/bash/bin/bash` in the last field of the user's line in
+`/etc/passwd`. With the optfs feature `/opt` is its own filesystem; the
+users feature sees to it that System Maintenance Mode still gets a shell
+for a root whose shell is there. bash is third-party and has its own
+documentation.
+
+One thing this build lacks: `[[ string =~ regex ]]`, because the system has
+no POSIX regular expression library.
+
+**Installs** `/opt/bash/bin/bash`, linked from `/opt/sp1/bin/bash`;
+`/opt/sp1/man/cat1/bash.1`; a line in `/etc/shells` where that file exists.
+
+**Options**
+
+| Option | Default | Meaning |
+|---|---|---|
+| `bash` | a path on the PC | *(advanced)* The built bash program. |
+
+**Needs** nothing. **Live update** yes. **Settings** none.
 
 ## bootmenu - Boot menu at power-up (version 1)
 

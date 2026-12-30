@@ -1,0 +1,25 @@
+{
+  "title": "bash 5.2",
+  "version": 1,
+  "changes": {
+    "1": "First version: GNU bash 5.2.37 in /opt/bash/bin."
+  },
+  "help": {
+    "bash": "The bash program built for Atari System V. The patcher download already has it."
+  },
+  "description": "GNU bash 5.2.37 (sp1/bash), a static program in /opt/bash/bin with a link in /opt/sp1/bin, which is on the PATH, and its manual (man bash). One thing it lacks: [[ string =~ regex ]], because the system has no POSIX regular expression library. The base images' bash is 2.05b from 2002, in /usr/local/bin; it is left alone, and so is everyone's login shell. To make the new one a user's shell: /opt/bash/bin/bash as the last field of the user's line in /etc/passwd (it is added to /etc/shells). With the optfs feature /opt is its own filesystem: the users feature sees to it that System Maintenance Mode still gets a shell for a root whose shell is there.",
+  "host": "host.py",
+  "guest": "install.sh",
+  "options": {
+    "bash": "~/dev/asv/sp1/bash/work/bash"
+  },
+  "advanced": [
+    "bash"
+  ],
+  "labels": {
+    "bash": "bash build"
+  },
+  "bundle": {
+    "bash": "bash"
+  }
+}
