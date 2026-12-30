@@ -1,0 +1,22 @@
+XCOMM Xcd2: the TKR Crazy Dots II (Tseng ET4000) in a TT, under Atari System V.
+XCOMM The keyboard and mouse code is Xatw's.
+#include <Server.tmpl>
+
+SRCS = cd2Init.c atwIo.c atwKMap.c
+OFILES = cd2Init.o
+OBJS = atwIo.o atwKMap.o
+
+   INCLUDES = -I. -I../atw -I../../mfb -I../../cfb -I../../mi -I../../include \
+	      -I$(XINCLUDESRC) -I$(FONTINCSRC)
+    DEFINES = ServerOSDefines
+
+LinkSourceFile(atwIo.c,../atw)
+LinkSourceFile(atwKMap.c,../atw)
+
+NormalLibraryObjectRule()
+
+all:: $(OFILES)
+
+NormalLibraryTarget(cd2,$(OBJS))
+
+DependTarget()
