@@ -34,8 +34,17 @@
  * sets 0x20000000 on ids it makes up, so that bit is not looked at) */
 #define SERVER_ID(w)	(((w) & 0x1FC00000L) == 0)
 
-static const char glyphs[] =
+/* what falls: half-width katakana and digits when the server has a
+ * JIS X 0201 font (R6.3's misc fonts do), else Latin capitals */
+static const char latin[] =
 	"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ@#$%&*+=<>|:;?";
+static const char kana[] =
+	"\246\261\262\263\264\265\266\267\270\271\272\273\274\275\276\277"
+	"\300\301\302\303\304\305\306\307\310\311\312\313\314\315\316\317"
+	"\320\321\322\323\324\325\326\327\330\331\332\333\334\335"
+	"0123456789:=*+<>|";
+static const char *glyphs = latin;
+static int nglyphs = sizeof latin - 1;
 
 static Display *dpy;
 static Window root, win;
@@ -107,7 +116,11 @@ setup(void)
 {
 	XSetWindowAttributes a;
 	XFontStruct *f;
-	static const char *fonts[] = { "9x15bold", "9x15", "fixed", 0 };
+	/* the first two are katakana fonts (JIS X 0201) */
+	static const char *fonts[] = {
+		"-sony-fixed-medium-r-normal--16-*-*-*-*-*-jisx0201.1976-0",
+		"-misc-fixed-medium-r-normal--14-*-*-*-*-*-jisx0201.1976-0",
+		"9x15bold", "9x15", "fixed", 0 };
 	int i;
 
 	sw = DisplayWidth(dpy, DefaultScreen(dpy));
@@ -119,8 +132,19 @@ setup(void)
 	win = XCreateWindow(dpy, root, 0, 0, sw, sh, 0, CopyFromParent,
 	    InputOutput, CopyFromParent, CWOverrideRedirect | CWBackPixel |
 	    CWEventMask, &a);
-	for (i = 0, f = 0; fonts[i] && !f; i++)
+	for (i = 0, f = 0; fonts[i] && !f; i++) {
 		f = XLoadQueryFont(dpy, fonts[i]);
+		if (f && i < 2) {
+			if (f->min_byte1 == 0 && f->max_byte1 == 0 &&
+			    f->max_char_or_byte2 >= 0xDD) {
+				glyphs = kana;
+				nglyphs = sizeof kana - 1;
+			} else {
+				XFreeFont(dpy, f);
+				f = 0;
+			}
+		}
+	}
 	if (!f) {
 		fprintf(stderr, "xmatrix: no font\n");
 		exit(1);
@@ -212,7 +236,7 @@ step(void)
 			    cell[(d->head - 1) * cols + i]);
 		/* a new head */
 		if (d->head < rows) {
-			char c = glyphs[rand() % (sizeof glyphs - 1)];
+			char c = glyphs[rand() % nglyphs];
 
 			cell[d->head * cols + i] = c;
 			put(gc_head, i, d->head, c);
@@ -220,7 +244,7 @@ step(void)
 		/* now and then one in the trail changes */
 		t = d->head - 2 - rand() % (d->len + 1);
 		if (t >= 0 && t < rows && t > d->head - d->len && rand() % 8 == 0) {
-			char c = glyphs[rand() % (sizeof glyphs - 1)];
+			char c = glyphs[rand() % nglyphs];
 
 			cell[t * cols + i] = c;
 			put(d->dim ? gc_dim : gc_body, i, t, c);
