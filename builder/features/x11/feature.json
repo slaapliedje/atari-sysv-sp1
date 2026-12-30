@@ -1,6 +1,6 @@
 {
  "title": "X11R6.3 on the ATW800/2 (Xatw) or a Nova/Mach64 (Xnova)",
- "version": 19,
+ "version": 20,
  "changes": {
   "1": "First numbered version (patcher 1.2).",
   "2": "The front panel is its own session, \"OpenLook + panel\", next to plain OpenLook; panel=no leaves it out. Installs in /opt/X11R6 and /opt/openwin (linked from /usr/x11r6 and /usr/openwin), no longer under /home/sp1.",
@@ -20,7 +20,8 @@
   "16": "1280x768 is among the mode choices (a Nova mode; an ATW800/2 shows 1024x768 for it).",
   "17": "The X start-up scripts (Xsession, Xsetup_0, Xstartup, Xreset) are writable by root only, no longer by their group. A live update keeps a Motif resource file of your own (/opt/sp1/lib/app-defaults/Mwm). The OpenLook and Motif root menus have \"Log out...\", which opens the Log out, Restart, Shut down dialog (Motif: in a copy of your ~/.mwmrc or of mwm's own menus, ~/.mwmrc-sp1, made at each login).",
   "18": "One console login, not two, on the TT's own screen when X is on the ATW800/2: the system's own already runs in run level 4, and with ours beside it the two took the keys in turn, so a password never got through whole. An update of this option no longer drops the window managers other options added to the login screen's chooser (CDE's): the line that keeps them needed the newer awk.",
-  "19": "The Matrix screen saver draws half-width katakana and digits (the 8x16 JIS X 0201 font) instead of Latin capitals."
+  "19": "The Matrix screen saver draws half-width katakana and digits (the 8x16 JIS X 0201 font) instead of Latin capitals.",
+  "20": "The screen saver's idle time is a setting: the saver_minutes option, kept as the second line of /etc/X11/saver (seconds). The Matrix saver also runs over an idle login screen, which only went black before: it starts with the login screen and stays through the session."
  },
  "settings": [
   "/usr/x11r6/lib/X11/xdm/Xservers",
@@ -35,7 +36,8 @@
   "mwm_colour": "yes (the default) gives Motif's mwm sp1's colour settings. no keeps the stock monochrome ones, made for the TT's own screen. mwmcolour on the installed system switches later.",
   "mode": "The screen size, in 256 colours. 1024x768 (the default) fits every monitor. A Nova card has only 640x480, 800x600, 1024x768, 1280x720, 1280x768, 1280x800 and 1360x768 of these; any other becomes 1024x768 there. 1280x768 is a Nova mode: an ATW800/2 shows 1024x768 for it. atwconf changes it later.",
   "saver": "The screen saver. matrix (the default): falling green characters when the screen has been idle. blank: a plain blank screen.",
-  "remote_login": "yes lets an X server on another machine show the TT's login box and run its session on the TT (XDMCP, unencrypted: for a home network). no (the default): the TT's own screen only."
+  "remote_login": "yes lets an X server on another machine show the TT's login box and run its session on the TT (XDMCP, unencrypted: for a home network). no (the default): the TT's own screen only.",
+  "saver_minutes": "Minutes without a key or the mouse before the screen saver starts: 1 to 600, 10 is the default. On the installed system it is the second line of /etc/X11/saver, in seconds."
  },
  "description": "sp1's X11R6.3 tree with the Xatw server for the ATW800/2 graphics card, XView/OpenWindows, xdm with the session chooser (OpenLook with or without the front panel, twm, jwm, Motif) and atwconf. The front panel (ttpanel) runs only in the \"OpenLook + panel\" session; panel=no leaves that session out, and default_wm= picks the session a new user gets. Installed under /opt (the vanilla root is small) with /usr/x11r6 and /usr/openwin links. At boot, S06atw asks the tlk module whether the card is there: with it, init's xd line starts X11R6.3's xdm on Xatw and the TT's own screen keeps a console login. Without it, S06atw asks Xnova -probe whether a Nova card with an ATI Mach64 GX is there: with one, xdm runs on Xnova in 256 colours, in the mode chosen here where Xnova has it: 640x480, 800x600, 1024x768, or the widescreen 1280x720, 1280x800 and 1360x768 (untested on a real card; Xnova also has 1280x768, which is not among the choices here); any other becomes 1024x768. Xnova runs on one real Nova/Mach64 card so far: on a 16:9 flat panel its 4:3 picture can sit off-centre, so use the monitor's auto-adjust or its 4:3 setting, or a widescreen mode. The TT's own screen then only says where X is, since Xnova keeps the keyboard. With neither, the stock xdm runs as before. Hatari: --vme atw800, or --vme mach64 (the fork's mach64 branch). mode= is the screen size in 256 colours: 640x480, 800x600, 1024x768 (fits every monitor), 1280x1024, the 16:10 1280x800, 1440x900, 1680x1050, or the 16:9 1280x720, 1360x768, 1600x900 for a wide flat panel (the wide modes are not yet tried on a real card); atwconf changes it later. mwm_colour=yes gives Motif's mwm colour resources (sp1's Mwm.colour; no: the stock monochrome file, made for the TT's own screen); both stay in /opt/sp1/lib/app-defaults and `mwmcolour colour|mono` switches later. remote_login=yes turns on XDMCP: an X server on another machine started with -query and the TT's name shows its login box and runs the session on the TT (unencrypted, for a home network).",
  "requires": [
@@ -51,6 +53,7 @@
   "mwm_colour": "yes",
   "mode": "1024x768",
   "saver": "matrix",
+  "saver_minutes": "10",
   "remote_login": "no"
  },
  "choices": {
@@ -99,7 +102,8 @@
   "default_wm": "Session at login",
   "mwm_colour": "Colour Motif",
   "rel": "Release folder",
-  "panel": "Front panel session"
+  "panel": "Front panel session",
+  "saver_minutes": "Screen saver after (minutes)"
  },
  "bundle": {
   "rel": "."

@@ -315,7 +315,7 @@ quiet(Display *d, XErrorEvent *e)
 
 /* the session's saver: drawn into the server's saver window while it exists */
 static void
-daemon_loop(void)
+daemon_loop(int secs)
 {
 	int timeout, interval, blank, expose, ticks = 0;
 	Window saver = None, child;
@@ -323,6 +323,10 @@ daemon_loop(void)
 
 	XSetErrorHandler(quiet);
 	XGetScreenSaver(dpy, &timeout, &interval, &blank, &expose);
+	/* -t: this idle time, not the server's (xset s would do, and costs
+	 * a second of a TT's login) */
+	if (secs > 0)
+		timeout = secs;
 	/* (cycling would have the server clear and move its window) */
 	XSetScreenSaver(dpy, timeout, 0, DontPreferBlanking, AllowExposures);
 	XSelectInput(dpy, root, SubstructureNotifyMask);
@@ -397,11 +401,13 @@ main(int argc, char **argv)
 	draw = win;
 	if (argc > 1 && strcmp(argv[1], "-now") == 0)
 		now();
+	else if (argc == 3 && strcmp(argv[1], "-t") == 0 && atoi(argv[2]) > 0)
+		daemon_loop(atoi(argv[2]));
 	else if (argc > 1) {
-		fprintf(stderr, "usage: xmatrix [-now]\n");
+		fprintf(stderr, "usage: xmatrix [-now | -t SECONDS]\n");
 		return 2;
 	} else
-		daemon_loop();
+		daemon_loop(0);
 	XCloseDisplay(dpy);
 	return 0;
 }

@@ -4,30 +4,43 @@ NAME
      xmatrix - a screen saver for X: falling green characters
 
 SYNOPSIS
-     xmatrix [-now]
+     xmatrix [-now | -t seconds]
 
 DESCRIPTION
      xmatrix  waits for the X server's screen saver and, while it is on, draws
      falling green characters (katakana and digits) instead of a blank screen.
      The first key press or mouse move ends it, as with the blank screen.
 
-     The  X  session  starts  xmatrix  by  itself  when  the  first  line   of
-     /etc/X11/saver is matrix.  Any other word there leaves the server's plain
-     blank screen.
+     xmatrix is  started  with  the  login  screen  when  the  first  line  of
+     /etc/X11/saver  is  matrix, and stays through the session that follows; a
+     session on another display starts its own.  Any other word  there  leaves
+     the server's plain blank screen.
 
-     The  idle  time before the saver starts is the X server's own.  Change it
-     with xset s SECONDS.
+     The   idle   time   before  the  saver  starts  is  the  second  line  of
+     /etc/X11/saver, in seconds; without one it  is  the  X  server's  own  10
+     minutes.  xset s SECONDS changes it until the next log out.
 
 OPTIONS
      -now   Show the saver at once, until a key, a click or a mouse move.
 
+     -t seconds
+            Wait  for  the server's saver as without options, and set its idle
+            time.
+
 FILES
      /etc/X11/saver
-            One word: matrix or blank.  The patcher's x11 option saver  writes
-            it.  It is read at each login.
+            Line 1: matrix or blank.  Line  2,  optional:  the  idle  time  in
+            seconds.   The patcher's x11 options saver and saver_minutes write
+            it.  It is read when the login screen comes up, so a change  takes
+            effect after the next log out.
 
 EXAMPLES
-     Start the saver after five minutes without input:
+     Start  the  saver after five minutes without input, from the next log out
+     on:
+
+          (echo matrix; echo 300) > /etc/X11/saver
+
+     The same for this session only:
 
           xset s 300
 

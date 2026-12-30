@@ -910,7 +910,7 @@ own `passwd`.
 
 **Tried on** Nothing stated.
 
-## x11 - X11R6.3 on the ATW800/2 or a Nova/Mach64 (version 17)
+## x11 - X11R6.3 on the ATW800/2 or a Nova/Mach64 (version 20)
 
 Installs sp1's X11R6.3 tree with the Xatw server for the ATW800/2 graphics
 card, XView/OpenWindows, xdm with a session chooser, the front panel and
@@ -962,13 +962,14 @@ before.
 | `mwm_colour` | `yes` | `yes`: mwm gets sp1's colour resources. `no`: the stock monochrome file. |
 | `mode` | `1024x768` | Screen size in 256 colours, written into `Xservers`: 1024x768, 640x480, 800x600, 1280x1024, 1280x768, 1280x800, 1440x900, 1680x1050, 1280x720, 1360x768 or 1600x900. |
 | `saver` | `matrix` | `matrix` or `blank`. Written to `/etc/X11/saver`. Becomes `blank` if the release has no xmatrix. |
+| `saver_minutes` | `10` | Idle minutes before the saver starts, 1 to 600. Written to `/etc/X11/saver` as its second line, in seconds. |
 | `remote_login` | `no` | `yes` turns on XDMCP (port 177) and lets any host ask for a login box. Unencrypted. |
 | `rel` | a folder on the PC | *(advanced)* The release folder with the X trees and programs. |
 
 **Needs** drivers, optfs. **Live update** yes; the new X programs start at the next boot.
 
 **Settings** `/usr/x11r6/lib/X11/xdm/Xservers` (change with `atwconf`),
-`/etc/X11/saver` (by hand), `/etc/X11/wm` (`setwm -d NAME`),
+`/etc/X11/saver` (by hand: line 1 `matrix` or `blank`, line 2 seconds), `/etc/X11/wm` (`setwm -d NAME`),
 `/opt/sp1/lib/app-defaults/Mwm` (`mwmcolour colour|mono`, or a file of your
 own). Also `/etc/X11/ttpanelrc` and `~/.ttpanelrc` (by hand or from the
 panel's menu).

@@ -20,3 +20,23 @@ echo $! > /usr/x11r6/lib/X11/xdm/xfuji.pid
 # the last login's pick, and the session finds the new one in wmpick.0
 /usr/x11r6/lib/X11/xdm/wmchooser -o /usr/x11r6/lib/X11/xdm/wmpick.0 &
 echo $! > /usr/x11r6/lib/X11/xdm/wmchooser.pid
+# the screen saver, from here on: over an idle login screen, and through
+# the session that follows (Xstartup leaves it; the server's reset at
+# log out ends it, and this script starts the next).  /etc/X11/saver: line
+# 1 matrix or blank, line 2 the idle time in seconds (none: the server's
+# 10 minutes)
+t=`sed -n 2p /etc/X11/saver 2>/dev/null`
+case "$t" in
+""|*[!0-9]*|0*)	t= ;;
+esac
+rm -f /usr/x11r6/lib/X11/xdm/xmatrix.pid
+if test "`sed -n 1p /etc/X11/saver 2>/dev/null`" = matrix && test -x /usr/x11r6/bin/xmatrix; then
+	if test -n "$t"; then
+		/usr/x11r6/bin/xmatrix -t $t &
+	else
+		/usr/x11r6/bin/xmatrix &
+	fi
+	echo $! > /usr/x11r6/lib/X11/xdm/xmatrix.pid
+elif test -n "$t"; then
+	/usr/x11r6/bin/xset s $t
+fi

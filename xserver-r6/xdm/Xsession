@@ -69,11 +69,30 @@ case "$wm:$prog" in
 *-panel:*/olvwm|*-panel:*/olwm)	echo 'OpenWindows.IconLocation: top' | xrdb -nocpp -merge ;;
 esac
 # the screen saver: falling green characters when /etc/X11/saver says
-# matrix (the patcher's x11 saver option), else the server's blank screen.
-# It waits for the server's saver: xset s SECONDS sets when; xmatrix -now
-# shows it at once
-if test "`sed -n 1p /etc/X11/saver 2>/dev/null`" = matrix && test -x /usr/x11r6/bin/xmatrix; then
-	xmatrix &
+# matrix (the patcher's x11 saver option), else the server's blank screen;
+# its second line is the idle time in seconds.  On the TT's own screen
+# Xsetup_0 has started it already, for the login screen, and it is still
+# there (xmatrix.pid); any other display gets its own here.  xset s SECONDS
+# changes the time for this session; xmatrix -now shows the saver at once
+st=`sed -n 2p /etc/X11/saver 2>/dev/null`
+case "$st" in
+""|*[!0-9]*|0*)	st= ;;
+esac
+sp=`cat /usr/x11r6/lib/X11/xdm/xmatrix.pid 2>/dev/null`
+case "$h" in
+""|unix|localhost|127.0.0.1|`uname -n`)	;;
+*)	sp= ;;
+esac
+if test -n "$sp" && ps -p $sp > /dev/null 2>&1; then
+	:
+elif test "`sed -n 1p /etc/X11/saver 2>/dev/null`" = matrix && test -x /usr/x11r6/bin/xmatrix; then
+	if test -n "$st"; then
+		xmatrix -t $st &
+	else
+		xmatrix &
+	fi
+elif test -n "$st"; then
+	xset s $st
 fi
 # the window manager will have this shell's pid: ttpanel's Log out ends
 # the session through it when olvwm is not there to ask

@@ -23,7 +23,7 @@ MOVED = (("/usr/local/lib/sp1/xdm", "/etc/opt/sp1/boot/xdm"),
 
 
 def run(img, work, log, rel="~/dev/asv-release", default_wm="olvwm-panel", mwm_colour="yes", mode="1024x768", panel="yes",
-        saver="matrix", remote_login="no"):
+        saver="matrix", saver_minutes="10", remote_login="no"):
     rel = os.path.expanduser(rel)
     pay = os.path.join(work, "payload")
     shutil.rmtree(pay, ignore_errors=True); os.makedirs(pay)
@@ -58,7 +58,10 @@ def run(img, work, log, rel="~/dev/asv-release", default_wm="olvwm-panel", mwm_c
     elif saver == "matrix":
         log("x11: no xmatrix in %s: the screen will blank instead" % rel)
         saver = "blank"
-    open(os.path.join(pay, "saver"), "w").write(saver + "\n")
+    if not str(saver_minutes).isdigit() or not 1 <= int(saver_minutes) <= 600:
+        raise SystemExit("x11: saver_minutes is a number from 1 to 600")
+    # line 2: the idle time in seconds (Xsetup_0 and Xsession read it)
+    open(os.path.join(pay, "saver"), "w").write("%s\n%d\n" % (saver, int(saver_minutes) * 60))
     xdm = os.path.join(SP1, "xserver-r6", "xdm")
     for f in XDM_FILES:
         shutil.copy(os.path.join(xdm, f), pay)
