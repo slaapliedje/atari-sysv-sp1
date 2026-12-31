@@ -12,7 +12,10 @@
 #      disk's System V partition (flag 0x41) is booted, whatever the
 #      NVRAM boot preference says
 #   2: back to the ROM, which goes on to the next disk (a TOS disk with
-#      its own driver, say) or to the desktop
+#      its own driver, say) or to the desktop.  When the NVRAM preference
+#      is System V the ROM's copy of it is made TOS first, so the next
+#      disk's loader (HDDriver's, say, which boots only what the preference
+#      names) starts TOS; the NVRAM itself is not changed
 #   Return: the default
 #
 # The default is System V unless the NVRAM preference names another
@@ -46,8 +49,7 @@ go:	bclr	&2,0x4c5		# no C: from this disk (_drvbits)
 	movem.l	%d3/%d5,-(%sp)
 	cmp.l	&0x444d4172,%d3		# 'DMAr': a ROM that hands over DMAread devices
 	bne	giveup
-	move.w	&-1,-(%sp)
-	move.w	&11,-(%sp)		# Kbshift
+	move.l	&0x000bffff,-(%sp)	# Kbshift(-1)
 	trap	&13
 	addq.l	&4,%sp
 	btst	&3,%d0			# Alternate held: leave the disk alone
@@ -64,33 +66,29 @@ go:	bclr	&2,0x4c5		# no C: from this disk (_drvbits)
 	moveq	&'2',%d3		# ...unless the NVRAM names another system
 1:	moveq	&0,%d6
 	move.b	tsecs(%pc),%d6
-	beq.s	chosen
+	beq	chosen
 	lea	s_menu(%pc),%a6
-	bsr	puts
+	bsr.s	puts
 sec:	lea	s_open(%pc),%a6		# "\r(System V in 5 s) "
-	bsr	puts
-	lea	s_sysv(%pc),%a6
+	bsr.s	puts			# a6 is now at s_sysv
 	cmp.b	&'1',%d3
 	beq.s	2f
 	lea	s_tos(%pc),%a6
-2:	bsr	puts
+2:	bsr.s	puts
 	lea	s_in(%pc),%a6
-	bsr	puts
+	bsr.s	puts			# a6 is now at s_close
 	moveq	&'0',%d0
 	add.b	%d6,%d0
-	bsr	putc
-	lea	s_close(%pc),%a6
-	bsr	puts
+	bsr.s	putc
+	bsr.s	puts
 	move.l	0x4ba,%a5		# _hz_200: a second from now
 	lea	200(%a5),%a5
-wait:	move.w	&2,-(%sp)
-	move.w	&1,-(%sp)		# Bconstat(CON)
+wait:	move.l	&0x00010002,-(%sp)	# Bconstat(CON)
 	trap	&13
 	addq.l	&4,%sp
 	tst.w	%d0
 	beq.s	nokey
-	move.w	&2,-(%sp)
-	move.w	&2,-(%sp)		# Bconin(CON)
+	move.l	&0x00020002,-(%sp)	# Bconin(CON)
 	trap	&13
 	addq.l	&4,%sp
 	cmp.b	&13,%d0
@@ -101,14 +99,27 @@ wait:	move.w	&2,-(%sp)
 	bne.s	wait
 3:	move.b	%d0,%d3
 	bra.s	chosen
+
+putc:	move.w	%d0,-(%sp)		# Bconout(CON, d0)
+	move.l	&0x00030002,-(%sp)
+	trap	&13
+	addq.l	&6,%sp
+	rts
+puts:	moveq	&0,%d0			# a6: the string, left after its NUL
+	move.b	(%a6)+,%d0
+	beq.s	7f
+	bsr.s	putc
+	bra.s	puts
+7:	rts
+
 nokey:	cmp.l	0x4ba,%a5
 	bhi.s	wait
 	subq.b	&1,%d6
 	bne.s	sec
 chosen:	lea	s_nl(%pc),%a6
-	bsr	puts
+	bsr.s	puts
 	cmp.b	&'2',%d3
-	beq.s	giveup
+	beq.s	tos
 
 	lea	start(%pc),%a4		# the System V partition: flag 0x41
 	lea	0x1c6(%a4),%a0
@@ -138,6 +149,16 @@ found:	move.l	4(%a0),%d6		# its first sector: U0boot
 	movem.l	(%sp)+,%d3/%d5
 	jmp	(%a4)
 
+# TOS: the ROM (TOS 2.05 to 3.06) loads d5 from its copy of the preference
+# for each disk, "move.w pref.w,d5" 14 bytes before where we return to.
+# A System V preference there becomes TOS (0x40 -> 0x80) for the next disk.
+tos:	move.l	8(%sp),%a0
+	cmp.w	&0x3a38,-14(%a0)
+	bne.s	giveup
+	move.w	-12(%a0),%a0
+	cmp.w	&0x40,(%a0)
+	bne.s	giveup
+	asl.w	(%a0)
 giveup:	addq.l	&8,%sp
 fail:	move.l	0x4f2,%a0		# _sysbase: a ROM older than 22 April 1987
 	move.l	24(%a0),%d0		# wants d7 0xE0 back, as Atari's loader does
@@ -156,24 +177,11 @@ rd:	move.w	%d4,-(%sp)		# DMAread(d6, d5, a4, d4)
 	lea	14(%sp),%sp
 	rts
 
-putc:	move.w	%d0,-(%sp)		# Bconout(CON, d0)
-	move.w	&2,-(%sp)
-	move.w	&3,-(%sp)
-	trap	&13
-	addq.l	&6,%sp
-	rts
-puts:	moveq	&0,%d0			# a6: the string
-	move.b	(%a6)+,%d0
-	beq.s	7f
-	bsr.s	putc
-	bra.s	puts
-7:	rts
-
 s_menu:	.byte	13,10
 	.ascii	"Atari System V:  1 System V   2 TOS"
 s_nl:	.byte	13,10,0
-s_open:	.byte	13
-	.asciz	"("
+s_open:	.byte	13			# s_sysv follows s_open, and s_close
+	.asciz	"("			# follows s_in: puts relies on it
 s_sysv:	.asciz	"System V"
 s_tos:	.asciz	"TOS"
 s_in:	.asciz	" in "

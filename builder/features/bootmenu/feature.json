@@ -1,14 +1,15 @@
 {
   "title": "Boot menu at power-up",
-  "version": 1,
+  "version": 2,
   "changes": {
-    "1": "First numbered version (patcher 1.2)."
+    "1": "First numbered version (patcher 1.2).",
+    "2": "2 (TOS) now starts a TOS disk whose loader goes by the boot preference (HDDriver's): with the preference on System V it was handed System V and nothing started."
   },
   "help": {
     "seconds": "How long the menu waits for a key before it takes the default, in seconds (0 to 9). 0 shows no menu and takes the default at once. The default is 5.",
     "default": "What starts when no key is pressed. nvram (the default): System V, unless the TT's NVRAM boot preference names another system; then TOS. system-v: always System V, for an ST with a PAK68/3, whose TOS has no NVRAM and always reports TOS."
   },
-  "description": "A menu in the disk's root sector, shown when the TT starts from this disk: 1 System V, 2 TOS, with a countdown. 1 starts System V whatever the TT's NVRAM boot preference says; Return, or the countdown running out, takes the default. 2 hands back to the TT, which goes on to the next disk (a TOS disk image with its own hard-disk driver on another SCSI ID, say) or to the TOS desktop. The default is System V unless the NVRAM preference (set with BOOTCONF.APP, SETBOOT.PRG or ASV's setboot) names another system (TOS, MagiC, Linux, NetBSD): then TOS is the default. Holding Alternate at power-up skips the disk. Needs TOS 2.0 or later (TT, Falcon030, Mega STE); EmuTOS never runs a disk's root sector, so it sees no change. The code is sp1's tools/rootmenu (GPL), in place of Atari's root-sector loader; the partition table is not changed. default=system-v makes System V the default whatever the preference says: needed on an ST with a PAK68/3, whose PAK TOS has no NVRAM and always reports TOS.",
+  "description": "A menu in the disk's root sector, shown when the TT starts from this disk: 1 System V, 2 TOS, with a countdown. 1 starts System V whatever the TT's NVRAM boot preference says; Return, or the countdown running out, takes the default. 2 hands back to the TT, which goes on to the next disk (a TOS disk image with its own hard-disk driver on another SCSI ID, say) or to the TOS desktop. When the preference is System V, the next disk is told TOS (TOS 2.05 to 3.06; the NVRAM itself is not changed), so a loader that boots only what the preference names, such as HDDriver's, starts TOS. The default is System V unless the NVRAM preference (set with BOOTCONF.APP, SETBOOT.PRG or ASV's setboot) names another system (TOS, MagiC, Linux, NetBSD): then TOS is the default. Holding Alternate at power-up skips the disk. Needs TOS 2.0 or later (TT, Falcon030, Mega STE); EmuTOS never runs a disk's root sector, so it sees no change. The code is sp1's tools/rootmenu (GPL), in place of Atari's root-sector loader; the partition table is not changed. default=system-v makes System V the default whatever the preference says: needed on an ST with a PAK68/3, whose PAK TOS has no NVRAM and always reports TOS.",
   "requires": [],
   "host": "host.py",
   "host_after_guest": true,

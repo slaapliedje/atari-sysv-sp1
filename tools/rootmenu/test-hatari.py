@@ -9,6 +9,11 @@ loader reads its sectors with DMAread, so a boot that went to System V
 shows many DMAread calls after the menu; one that went back to the ROM
 shows none.  Screenshots stay in WORK/CASE.
 
+A second disk on SCSI 1 has a root sector that prints the preference the
+ROM hands it (d5), as HDDriver's loader would read it: after "2 TOS" with a
+System V preference it must see TOS (0x80), or a TOS disk whose loader
+goes by the preference does not start.
+
 Environment: WORK (default ~/dev/rootmenu-test), HATARI (a Hatari with
 --cmd-fifo and SCSI), TOS (default /usr/share/hatari/tos306us.img).
 """
@@ -32,33 +37,48 @@ def nvram(pref):
     b[48], b[49] = (~s) & 0xff, s
     return bytes(b)
 
+# The second disk's root sector: Bconout(CON, 1), Bconout(CON, d5), rts.
+PROBE = bytes.fromhex('3f3c0001 2f3c00030002 4e4d 5c8f' '3f05 2f3c00030002 4e4d 5c8f' '4e75')
+
+def probe_disk(path):
+    b = bytearray(512)
+    b[:len(PROBE)] = PROBE
+    s = sum(int.from_bytes(b[i:i + 2], 'big') for i in range(0, 510, 2))
+    b[510:512] = ((0x1234 - s) & 0xffff).to_bytes(2, 'big')
+    with open(path, 'wb') as f:
+        f.write(bytes(b)); f.truncate(1 << 20)
+
 # name: NVRAM preference, countdown seconds, key (ASCII, '28' = Return,
-# None = none), what should start
+# None = none), what should start, the preference the next disk must be
+# handed (None: it must not be reached)
 CASES = {
-    'timeout-none': (0x00, 5, None, 'sysv'),
-    'timeout-unix': (0x40, 5, None, 'sysv'),
-    'timeout-tos': (0x80, 5, None, 'tos'),
-    'key1-tospref': (0x80, 5, '1', 'sysv'),
-    'key2-unixpref': (0x40, 5, '2', 'tos'),
-    'return-tospref': (0x80, 5, '28', 'tos'),
-    'return-unixpref': (0x40, 5, '28', 'sysv'),
-    'nomenu-tos': (0x80, 0, None, 'tos'),
-    'nomenu-unix': (0x00, 0, None, 'sysv'),
+    'timeout-none': (0x00, 5, None, 'sysv', None),
+    'timeout-unix': (0x40, 5, None, 'sysv', None),
+    'timeout-tos': (0x80, 5, None, 'tos', 0x80),
+    'timeout-magic': (0x08, 5, None, 'tos', 0x08),
+    'key1-tospref': (0x80, 5, '1', 'sysv', None),
+    'key2-unixpref': (0x40, 5, '2', 'tos', 0x80),
+    'key2-nopref': (0x00, 5, '2', 'tos', 0x00),
+    'return-tospref': (0x80, 5, '28', 'tos', 0x80),
+    'return-unixpref': (0x40, 5, '28', 'sysv', None),
+    'nomenu-tos': (0x80, 0, None, 'tos', 0x80),
+    'nomenu-unix': (0x00, 0, None, 'sysv', None),
 }
 
 def run(image, name, case):
-    pref, secs, key, want = case
+    pref, secs, key, want, nextpref = case
     d = os.path.join(WORK, name)
     shutil.rmtree(d, ignore_errors=True)
     home = os.path.join(d, 'home'); os.makedirs(os.path.join(home, '.config', 'hatari'))
     img = os.path.join(d, 'hd0.img')
     subprocess.run(['cp', '--reflink=auto', '--sparse=always', image, img], check=True)
     bootmenu.install(img, secs, log=lambda *m: None)
+    img1 = os.path.join(d, 'hd1.img'); probe_disk(img1)
     open(os.path.join(home, '.config', 'hatari', 'hatari.nvram'), 'wb').write(nvram(pref))
     fifo = os.path.join(d, 'fifo'); trace = os.path.join(d, 'trace.log')
     cmd = [HATARI, '--machine', 'tt', '--tos', TOS, '--memsize', '4', '--ttram', '16', '--monitor', 'mono',
            '--cpuclock', '32', '--mmu', 'on', '--addr24', 'off', '--fpu', '68882',
-           '--harddrive', 'none', '--scsi', '0=' + img, '--fast-boot', 'on', '--sound', 'off',
+           '--harddrive', 'none', '--scsi', '0=' + img, '--scsi', '1=' + img1, '--fast-boot', 'on', '--sound', 'off',
            '--confirm-quit', 'no', '--statusbar', 'no', '--cmd-fifo', fifo,
            '--screenshot-dir', d, '--screenshot-format', 'png',
            '--trace', 'bios,xbios', '--trace-file', trace, '--log-file', os.path.join(d, 'hatari.log'),
@@ -107,6 +127,11 @@ def run(image, name, case):
             got = 'sysv' if reads >= 3 else 'tos'
             if got != want:
                 note.append('wanted %s, got %s (%d DMAread calls after the menu)' % (want, got, reads))
+            m = re.search(r'Bconout\(2, 0x01\).*?Bconout\(2, 0x([0-9A-Fa-f]+)\)', after, re.S)
+            seen = int(m.group(1), 16) if m else None
+            if seen != nextpref:
+                f = lambda v: 'not reached' if v is None else '0x%02x' % v
+                note.append('next disk: preference %s, wanted %s' % (f(seen), f(nextpref)))
         send('hatari-shortcut quit')
         p.wait(20)
     except subprocess.TimeoutExpired:

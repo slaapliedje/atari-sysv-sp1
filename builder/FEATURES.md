@@ -164,15 +164,17 @@ no POSIX regular expression library.
 
 **Needs** nothing. **Live update** yes. **Settings** none.
 
-## bootmenu - Boot menu at power-up (version 1)
+## bootmenu - Boot menu at power-up (version 2)
 
 Puts a menu in the disk's root sector, shown when the TT starts from this
 disk: 1 System V, 2 TOS, with a countdown. Return, or the countdown running
 out, takes the default. With `default=nvram` the default is System V unless
 the TT's NVRAM boot preference names another system (TOS, MagiC, Linux,
 NetBSD): then it is TOS. Choosing TOS hands back to the TT, which goes on
-to the next disk or the desktop. Holding Alternate at power-up skips the
-disk.
+to the next disk or the desktop. When the preference is System V, that
+next disk is told TOS (the NVRAM is not changed), so a TOS disk with
+HDDriver, whose loader boots only what the preference names, starts.
+Holding Alternate at power-up skips the disk.
 
 **Installs** Nothing in the filesystem. The PC writes `rootmenu.bin` (built
 from `tools/rootmenu`) over bytes 0 to 0x1BF of the image's sector 0, keeps
