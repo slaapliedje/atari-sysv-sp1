@@ -50,19 +50,24 @@ if [ ! -d xc ]; then
 	chmod -R u+w xc
 	(cd xc && patch -p1 < "$HERE/patches/x11r6.3-asv.patch")
 	(cd xc && patch -p1 < "$HERE/patches/xnova-server.patch")
+	(cd xc && patch -p1 < "$HERE/patches/xcd2-server.patch")
 	(cd xc && patch -p1 < "$HERE/patches/font-speed.patch")
 	sed "s|@ASV_CROSS@|$CROSS|g; s|@ASV_SYSROOT@|$SYSROOT|g" \
 		"$HERE/config/asv.cf" > xc/config/cf/asv.cf
 fi
 # our servers' sources, on every run (cp -p only when changed, so make
 # rebuilds what changed and nothing else)
-mkdir -p xc/programs/Xserver/hw/atw xc/programs/Xserver/hw/nova
+mkdir -p xc/programs/Xserver/hw/atw xc/programs/Xserver/hw/nova xc/programs/Xserver/hw/cd2
 for f in "$HERE"/hw/atw/* "$HERE/../xserver/atwKMap.c"; do	# (the keymap is the X11R4 server's too)
 	cmp -s "$f" xc/programs/Xserver/hw/atw/`basename "$f"` || cp -p "$f" xc/programs/Xserver/hw/atw/
 done
 # Xnova (the Nova/Mach64) takes Xatw's keyboard and mouse code from there
 for f in "$HERE"/hw/nova/*; do
 	cmp -s "$f" xc/programs/Xserver/hw/nova/`basename "$f"` || cp -p "$f" xc/programs/Xserver/hw/nova/
+done
+# Xcd2 (the Crazy Dots II) too
+for f in "$HERE"/hw/cd2/*; do
+	cmp -s "$f" xc/programs/Xserver/hw/cd2/`basename "$f"` || cp -p "$f" xc/programs/Xserver/hw/cd2/
 done
 cd xc
 
@@ -140,7 +145,7 @@ python3 "$HERE/xterm-terminfo.py" programs/xtermxf/terminfo programs/xtermxf/xte
 
 # 6. the wrapper hands ld absolute library paths and ASV's .so files have no
 #    SONAME: rewrite the NEEDED entries to bare names (after the last link)
-for p in Xserver/Xatw Xserver/Xnova xterm/resize xtermxf/xterm `for c in $CLIENTS; do echo $c/$c; done`; do
+for p in Xserver/Xatw Xserver/Xnova Xserver/Xcd2 xterm/resize xtermxf/xterm `for c in $CLIENTS; do echo $c/$c; done`; do
 	python3 "$HERE/../xserver/fixneeded.py" programs/$p > /dev/null
 done
 

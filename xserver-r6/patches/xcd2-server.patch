@@ -1,0 +1,24 @@
+--- a/programs/Xserver/Imakefile
++++ b/programs/Xserver/Imakefile
+@@ -232,6 +232,21 @@
+ ServerTarget(Xnova,$(NOVADIRS),$(NOVAOBJS),$(NOVALIBS),$(SYSLIBS))
+ #endif /* XNovaServer */
+ 
++#if XCd2Server
++XCOMM
++XCOMM Atari System V: the TKR Crazy Dots II, a Tseng ET4000 on the VME bus
++XCOMM (hw/cd2): cfb at 8 bpp straight into its linear video memory.
++XCOMM
++MFBDIR   = mfb
++CFB8DIR  = cfb
++DDXDIR3  = hw/cd2
++CD2DIRS  = include dix os mi $(EXTDIRS) $(MFBDIR) $(CFB8DIR) \
++           $(DDXDIR3) $(DEPDIRS)
++CD2OBJS  = hw/cd2/cd2Init.o
++CD2LIBS  = hw/cd2/LibraryTargetName(cd2) CFB8Libs
++ServerTarget(Xcd2,$(CD2DIRS),$(CD2OBJS),$(CD2LIBS),$(SYSLIBS))
++#endif /* XCd2Server */
++
+ #if XdecServer
+ XCOMM
+ XCOMM Digital MIPS based WS server (ultrix 4.2 and beyond)
