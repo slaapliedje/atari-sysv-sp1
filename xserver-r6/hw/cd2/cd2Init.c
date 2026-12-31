@@ -161,6 +161,7 @@ cd2MapCard()
 	return FALSE;
     }
     cd2Reg = (volatile unsigned char *)p;
+    OUTB(0x3C3, 0x01);			/* video subsystem on (EmuTOS does the same) */
     OUTB(VGA_MISC_W, INB(VGA_MISC_R) | 0x01);	/* CRTC at 3D4h */
     if (!cd2IsEt4000()) {
 	ErrorF("cd2: no ET4000 at %lx\n", CD2_REG_PHYS);
