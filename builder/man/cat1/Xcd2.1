@@ -1,0 +1,81 @@
+XCD2(1)                     Atari System V add-ons                     XCD2(1)
+
+NAME
+     Xcd2 - X11R6.3 server for a Crazy Dots II graphics card
+
+SYNOPSIS
+     /usr/x11r6/bin/Xcd2 [:display] [-mode WxH] [-clock N] [-dac6]
+     /usr/x11r6/bin/Xcd2 -probe
+     /usr/x11r6/bin/Xcd2 -listmodes
+
+DESCRIPTION
+     Xcd2  is  the  X server for a TT with a TKR Crazy Dots II, a VME graphics
+     card with a Tseng ET4000 chip.  It shows 256 colours (8 bits per  pixel).
+     The card has no BIOS: the server sets every register itself.
+
+     The  owner  does not normally start it by hand.  At boot, /etc/init.d/atw
+     runs Xcd2 -probe when it found neither an ATW800/2 nor a  Nova,  and  the
+     xdm  start  script  then  runs  xdm  with  Xcd2  in the mode set in xdm's
+     Xservers file; see x11boot(1).  atwconf(1) changes that mode.
+
+     This page lists only the options that are Xcd2's own.  The usual X server
+     options work as in any X11R6.3 server; see the X documentation.
+
+   Modes
+     640x480, 800x600, 1024x768 and 1152x864 fit a card with 1 MB.  The server
+     also has 1280x1024 and 1600x1200, which need 2 MB; the xdm  start  script
+     and atwconf(1) do not offer those.
+
+   Keyboard
+     Ctrl+Alt+F10  lends  the  keyboard  and mouse to the console login on the
+     TT's own screen, as with Xatw(1).  They come back when the  console  user
+     logs  out,  when  nobody  has  logged  in  there within a minute, or when
+     someone runs atwkbd(1).
+
+OPTIONS
+     -mode WxH
+            The screen size.  The default is 1024x768.
+
+     -probe
+            Look for the card, print "Crazy Dots II (ET4000) found" if  it  is
+            there, and exit with status 0 if so, 1 if not.
+
+     -listmodes
+            Print the modes and exit.
+
+     -clock N
+            Choose  the  ET4000's  clock  select  lines  by hand, 0 to 7.  The
+            server does not program the card's clock chip, so on a real card a
+            mode may come out at the wrong rate; this option is the way to try
+            others.
+
+     -dac6  Load the palette with 6 bits per colour instead of 8.
+
+FILES
+     /dev/mem
+            Used to reach the card: its registers  at  0xFEBF0000,  its  video
+            memory at 0xFEC00000.
+
+     /dev/ikbd
+            The keyboard and mouse.
+
+     /tmp/.atwkbd
+            The marker atwkbd(1) touches.
+
+     /etc/opt/sp1/cd2
+            "yes" when the boot found the card.
+
+NOTES
+     Xcd2  has  not  run  on  a  real card.  It has run in two emulators: LEMU
+     (QEMU) and the Hatari  fork's  --vme  crazydots  card,  1024x768  in  the
+     latter.
+
+     The  card's  video  memory  is  at the address where System V looks for a
+     Riebl Ethernet card.  The patcher's drivers feature moves that probe  out
+     of the way when it finds a graphics card at boot.  After a boot without a
+     card the probe is back: put the card in, and the next boot stops early.
+
+SEE ALSO
+     Xatw(1), Xnova(1), atwconf(1), atwkbd(1), x11boot(1), sp1(1)
+
+sp1                              December 2026                         XCD2(1)

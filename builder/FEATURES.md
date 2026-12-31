@@ -916,14 +916,16 @@ Installs sp1's X11R6.3 tree with the Xatw server for the ATW800/2 graphics
 card, XView/OpenWindows, xdm with a session chooser, the front panel and
 the screen tools. At boot the system looks for the card: with an ATW800/2,
 xdm runs on Xatw; without it but with a Nova card with an ATI Mach64 GX,
-xdm runs on Xnova in 256 colours; with neither, the stock xdm runs as
-before.
+xdm runs on Xnova in 256 colours; without those but with a TKR Crazy
+Dots II (Tseng ET4000), xdm runs on Xcd2 in 256 colours; with none, the
+stock xdm runs as before.
 
 **Installs**
 
 - The trees `/opt/X11R6` and `/opt/openwin`, with links `/usr/x11r6` and
   `/usr/openwin`. A live update keeps trees that are already there.
-- In `/usr/x11r6/bin`: `Xatw`, `Xnova` (where the release has it),
+- In `/usr/x11r6/bin`: `Xatw`, `Xnova` and `Xcd2` (where the release has
+  them),
   `atwconf`, `ttpanel`, `ttlogout`, `usbconf` and `xmatrix` (where the
   release has them), `jwm`.
 - In `/opt/sp1/bin`: `setwm`, `atwkbd`, `mwmcolour`.

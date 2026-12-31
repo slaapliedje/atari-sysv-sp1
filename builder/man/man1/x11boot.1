@@ -28,6 +28,16 @@ If there is no ATW800/2, it runs
 to look for a Nova card with a Mach64, and writes "yes" or "no" to
 .IR /etc/opt/sp1/nova .
 With a card it prints "Nova/Mach64: yes" on the console.
+.IP \(bu 3
+With neither, it runs
+.B "Xcd2 \-probe"
+to look for a Crazy Dots II, and writes "yes" or "no" to
+.IR /etc/opt/sp1/cd2 .
+With a card it prints "Crazy Dots II: yes" on the console, and xdm
+then runs on
+.BR Xcd2 (1)
+in the mode set on the Xservers line (1024x768 if that is not one of
+640x480, 800x600, 1024x768 or 1152x864).
 .PP
 From
 .I /etc/rc2.d

@@ -27,6 +27,12 @@ DESCRIPTION
         with  a Mach64, and writes "yes" or "no" to /etc/opt/sp1/nova.  With a
         card it prints "Nova/Mach64: yes" on the console.
 
+     *  With neither, it runs Xcd2 -probe to look for a  Crazy  Dots  II,  and
+        writes  "yes"  or  "no"  to  /etc/opt/sp1/cd2.   With a card it prints
+        "Crazy Dots II: yes" on the console, and xdm then runs on  Xcd2(1)  in
+        the  mode  set  on  the  Xservers line (1024x768 if that is not one of
+        640x480, 800x600, 1024x768 or 1152x864).
+
      From /etc/rc2.d it acts only at boot, not at later changes of run level.
 
    /etc/opt/sp1/boot/xdm

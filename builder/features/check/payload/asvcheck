@@ -141,10 +141,11 @@ clock() {
 screen() {
 	say ""; say "SCREEN"
 	X=/usr/x11r6/lib/X11/xdm
-	atw=`cat $S/atw800 2>/dev/null`; nova=`cat $S/nova 2>/dev/null`
+	atw=`cat $S/atw800 2>/dev/null`; nova=`cat $S/nova 2>/dev/null`; cd2=`cat $S/cd2 2>/dev/null`
 	srv=
 	if [ "$atw" = yes ]; then ok "graphics card: ATW800/2"; srv=Xatw
 	elif [ "$nova" = yes ]; then ok "graphics card: Nova with a Mach64"; srv=Xnova
+	elif [ "$cd2" = yes ]; then ok "graphics card: Crazy Dots II"; srv=Xcd2
 	elif [ -f $X/Xservers ]; then prob "neither an ATW800/2 nor a Nova/Mach64 answered at the start: X runs on the TT's own screen"
 	else note "the patcher's X11 feature is not installed"; return
 	fi

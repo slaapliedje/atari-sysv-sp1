@@ -5,7 +5,8 @@
 # this picks the display manager when init starts it instead:
 # X11R6.3's xdm on the ATW800/2's Xatw server when the boot found the
 # card (/etc/sp1/atw800), on a Nova/Mach64's Xnova when it found one of
-# those (/etc/sp1/nova), the stock X11R4 one otherwise.
+# those (/etc/sp1/nova), on a Crazy Dots II's Xcd2 likewise (/etc/sp1/cd2),
+# the stock X11R4 one otherwise.
 #
 # The memory limits, 16 MB of data and of address space by default, soft
 # and hard, raised for the sessions xdm starts: a user's program may
@@ -53,6 +54,17 @@ if [ "`cat /etc/sp1/nova 2>/dev/null`" = yes -a -x /usr/x11r6/bin/xdm -a -x /usr
 	esac
 	exec /usr/x11r6/bin/xdm -nodaemon -config /usr/x11r6/lib/X11/xdm/xdm-config \
 		-server "localhost:0 local /usr/x11r6/bin/Xnova :0 -mode $m" \
+		> /usr/x11r6/lib/X11/xdm/xdm-init.out 2>&1 < /dev/null
+fi
+# the Crazy Dots II: Xcd2, in the modes that fit the card's 1 MB
+if [ "`cat /etc/sp1/cd2 2>/dev/null`" = yes -a -x /usr/x11r6/bin/xdm -a -x /usr/x11r6/bin/Xcd2 ]; then
+	m=`sed -n 's/^[^#].* -mode \([0-9]*x[0-9]*\).*/\1/p' $xs 2>/dev/null | sed 1q`
+	case "$m" in
+	640x480|800x600|1024x768|1152x864)	;;
+	*)	m=1024x768 ;;
+	esac
+	exec /usr/x11r6/bin/xdm -nodaemon -config /usr/x11r6/lib/X11/xdm/xdm-config \
+		-server "localhost:0 local /usr/x11r6/bin/Xcd2 :0 -mode $m" \
 		> /usr/x11r6/lib/X11/xdm/xdm-init.out 2>&1 < /dev/null
 fi
 exec /usr/bin/X11/xdm -nodaemon > /usr/lib/X11/xdm/xdm-init.out 2>&1 < /dev/null

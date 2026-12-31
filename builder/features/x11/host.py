@@ -41,6 +41,9 @@ def run(img, work, log, rel="~/dev/asv-release", default_wm="olvwm-panel", mwm_c
     # Xnova, the Nova/Mach64's server: in release directories from 2026-12-10 on
     if os.path.exists(os.path.join(rel, "Xnova")):
         shutil.copy(os.path.join(rel, "Xnova"), pay)
+    # Xcd2, the Crazy Dots II's server: in release directories from 2026-12-31 on
+    if os.path.exists(os.path.join(rel, "Xcd2")):
+        shutil.copy(os.path.join(rel, "Xcd2"), pay)
     # xfuji with -root and -repeat (Xsetup_0 uses them): from 2026-12-26 on;
     # the one in xtrees.cpio is older
     src = os.path.join(rel, "xfuji")

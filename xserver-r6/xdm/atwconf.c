@@ -47,6 +47,7 @@ extern int select(int, fd_set *, fd_set *, fd_set *, struct timeval *);
 
 #define XATW		"/usr/x11r6/bin/Xatw"
 #define XNOVA		"/usr/x11r6/bin/Xnova"
+#define XCD2		"/usr/x11r6/bin/Xcd2"
 #define XDMDIR		"/usr/x11r6/lib/X11/xdm"
 #define XSERVERS	XDMDIR "/Xservers"
 #define XSERVERS_NEW	XDMDIR "/Xservers.new"
@@ -71,7 +72,8 @@ static int	card_mb;		/* 0: not known */
 static char	card_id[80];		/* "V0205 build ...", from xdm-errors */
 static int	set_w = 640, set_h = 480, set_depth = 8;	/* Xservers */
 static int	run_w, run_h, run_depth;	/* the running server, if Xatw */
-static int	nova;			/* Xservers starts Xnova (a Nova/Mach64) */
+static int	nova;			/* not Xatw: Xnova (a Nova/Mach64) or Xcd2 */
+static int	cd2;			/* ... Xcd2 (a Crazy Dots II) */
 static const char *server = XATW;	/* the server Xservers starts */
 static const char *card_name = "ATW800/2";
 
@@ -90,11 +92,20 @@ static int load_modes(void)
 		if (sscanf(line, " -mode %dx%d -depth %d (%d Hz)", &m.w, &m.h, &m.depth, &m.hz) == 4) {
 			m.needs4 = strstr(line, "needs 4 MB") != NULL;
 			mode[nmode++] = m;
-		} else if (sscanf(line, " -mode %dx%d (%d Hz", &m.w, &m.h, &m.hz) == 3) {
+		} else if (strstr(line, "Hz") != NULL &&
+			   sscanf(line, " -mode %dx%d (%d Hz", &m.w, &m.h, &m.hz) == 3) {
 			/* Xnova's: "-mode 1024x768  (60 Hz, 8 bpp)" */
 			m.depth = 8;
 			m.needs4 = 0;
 			mode[nmode++] = m;
+		} else if (sscanf(line, " -mode %dx%d (%d bpp", &m.w, &m.h, &m.depth) == 3) {
+			/* Xcd2's: "-mode 1024x768  (8 bpp)"; those marked
+			 * "2 MB" are left out (boot/xdm starts only the
+			 * modes that fit 1 MB) */
+			m.hz = 0;
+			m.needs4 = 0;
+			if (strstr(line, "2 MB") == NULL)
+				mode[nmode++] = m;
 		}
 	pclose(p);
 	return nmode;
@@ -192,7 +203,7 @@ static char *xatw_line(char *buf, char **end)
 			char c = *e;
 
 			*e = '\0';
-			if (strstr(l, "Xatw") != NULL || strstr(l, "Xnova") != NULL) {
+			if (strstr(l, "Xatw") != NULL || strstr(l, "Xnova") != NULL || strstr(l, "Xcd2") != NULL) {
 				*e = c;
 				*end = e;
 				return l;
@@ -224,6 +235,10 @@ static void read_set_mode(void)
 		nova = 1;
 		server = XNOVA;
 		card_name = "Nova";
+	} else if (strstr(l, "Xcd2") != NULL || is_yes("/etc/opt/sp1/cd2") || is_yes("/etc/sp1/cd2")) {
+		nova = cd2 = 1;
+		server = XCD2;
+		card_name = "Crazy Dots";
 	}
 	for (t = strtok(l, " \t"); t != NULL; t = strtok(NULL, " \t"))
 		if (!strcmp(t, "-mode") && (t = strtok(NULL, " \t")) != NULL)
@@ -590,7 +605,10 @@ static void draw_row(int i)
 	sprintf(s, "%d x %d", m->w, m->h);
 	text(font, c, COL_RES, y, s);
 	text(font, c, COL_COL, y, colours(m->depth));
-	sprintf(s, "%d Hz", m->hz);
+	if (m->hz)
+		sprintf(s, "%d Hz", m->hz);
+	else
+		s[0] = '\0';
 	text(font, c, COL_HZ, y, s);
 	if (!ok)
 		text(font, C_GREY, COL_NOTE, y, "needs 4 MB");
@@ -608,7 +626,7 @@ static void draw_dlg(void)
 	text(bold, C_TEXT, PAD, y, s);
 	y += bold->ascent + bold->descent + 8;
 	if (nova)
-		strcpy(s, "Card: Nova/Mach64 (Xnova), 256 colours");
+		strcpy(s, cd2 ? "Card: Crazy Dots II (Xcd2), 256 colours" : "Card: Nova/Mach64 (Xnova), 256 colours");
 	else if (card_mb)
 		sprintf(s, "Card: %s%s%d MB of video memory", card_id, card_id[0] ? ", " : "", card_mb);
 	else
@@ -907,7 +925,7 @@ static void list(void)
 	int i;
 
 	if (nova)
-		printf("card: Nova/Mach64 (Xnova)\n");
+		printf(cd2 ? "card: Crazy Dots II (Xcd2)\n" : "card: Nova/Mach64 (Xnova)\n");
 	else if (card_mb)
 		printf("card: %s%s%d MB of video memory\n", card_id, card_id[0] ? ", " : "", card_mb);
 	else
@@ -915,8 +933,14 @@ static void list(void)
 	for (i = 0; i < nmode; i++) {
 		const Mode *m = &mode[i];
 
-		printf("  %c %4d x %-4d  %-21s %d Hz  %s\n", is_set(m) ? '*' : ' ',
-		       m->w, m->h, colours(m->depth), m->hz,
+		char hz[16];
+
+		if (m->hz)
+			sprintf(hz, "%d Hz", m->hz);
+		else
+			hz[0] = '\0';
+		printf("  %c %4d x %-4d  %-21s %-5s  %s\n", is_set(m) ? '*' : ' ',
+		       m->w, m->h, colours(m->depth), hz,
 		       !fits(m) ? "needs 4 MB (jumpers A0 and A1 closed)" :
 		       m->needs4 && card_mb == 0 ? "needs a card set up for 4 MB" : "");
 	}
@@ -936,7 +960,7 @@ static int set_cmd(int w, int h, int depth, int yes)
 			break;
 	if (i == nmode) {
 		fprintf(stderr, "atwconf: %s has no %dx%d at depth %d (atwconf -l lists the modes)\n",
-			nova ? "Xnova" : "Xatw", w, h, depth);
+			cd2 ? "Xcd2" : nova ? "Xnova" : "Xatw", w, h, depth);
 		return 1;
 	}
 	if (!fits(&mode[i])) {

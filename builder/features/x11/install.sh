@@ -55,6 +55,7 @@ rm -f $X/lib/X11/xdm/xfuji	# (it runs while the login screen is up)
 cp $P/xfuji $X/lib/X11/xdm/xfuji && chmod 755 $X/lib/X11/xdm/xfuji || exit 1
 cp $P/Xatw $X/bin/Xatw && chmod 755 $X/bin/Xatw || exit 1
 if [ -f $P/Xnova ]; then cp $P/Xnova $X/bin/Xnova && chmod 755 $X/bin/Xnova || exit 1; fi
+if [ -f $P/Xcd2 ]; then cp $P/Xcd2 $X/bin/Xcd2 && chmod 755 $X/bin/Xcd2 || exit 1; fi
 # usbconf: USB in a window, in the panel's System drawer
 if [ -f $P/usbconf ]; then
 	cp $P/usbconf $X/bin/usbconf && chmod 755 $X/bin/usbconf || exit 1
@@ -165,6 +166,8 @@ case "$0" in */rc2.d/*) case "`/sbin/who -r`" in *S|*1|*"S "|*"1 ") ;; *) exit 0
 # /etc/opt/sp1/boot/xdm and console when init starts them. Without it, is
 # there a Nova with a Mach64 (Xnova -probe reads its chip id through
 # /dev/mem, which refuses an address nothing answers): /etc/opt/sp1/nova.
+# With neither, a Crazy Dots II (Xcd2 -probe, the same way):
+# /etc/opt/sp1/cd2.
 case "$1" in
 start)
 	atw=no
@@ -175,6 +178,10 @@ start)
 	[ $atw = no -a -x /usr/x11r6/bin/Xnova ] && /usr/x11r6/bin/Xnova -probe > /dev/null 2>&1 && nova=yes
 	echo $nova > /etc/opt/sp1/nova
 	[ $nova = yes ] && echo "Nova/Mach64: yes" > /dev/console
+	cd2=no
+	[ $atw = no -a $nova = no -a -x /usr/x11r6/bin/Xcd2 ] && /usr/x11r6/bin/Xcd2 -probe > /dev/null 2>&1 && cd2=yes
+	echo $cd2 > /etc/opt/sp1/cd2
+	[ $cd2 = yes ] && echo "Crazy Dots II: yes" > /dev/console
 	;;
 esac
 exit 0

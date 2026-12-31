@@ -1,6 +1,6 @@
 {
  "title": "X11R6.3 on the ATW800/2 (Xatw) or a Nova/Mach64 (Xnova)",
- "version": 20,
+ "version": 21,
  "changes": {
   "1": "First numbered version (patcher 1.2).",
   "2": "The front panel is its own session, \"OpenLook + panel\", next to plain OpenLook; panel=no leaves it out. Installs in /opt/X11R6 and /opt/openwin (linked from /usr/x11r6 and /usr/openwin), no longer under /home/sp1.",
@@ -21,7 +21,8 @@
   "17": "The X start-up scripts (Xsession, Xsetup_0, Xstartup, Xreset) are writable by root only, no longer by their group. A live update keeps a Motif resource file of your own (/opt/sp1/lib/app-defaults/Mwm). The OpenLook and Motif root menus have \"Log out...\", which opens the Log out, Restart, Shut down dialog (Motif: in a copy of your ~/.mwmrc or of mwm's own menus, ~/.mwmrc-sp1, made at each login).",
   "18": "One console login, not two, on the TT's own screen when X is on the ATW800/2: the system's own already runs in run level 4, and with ours beside it the two took the keys in turn, so a password never got through whole. An update of this option no longer drops the window managers other options added to the login screen's chooser (CDE's): the line that keeps them needed the newer awk.",
   "19": "The Matrix screen saver draws half-width katakana and digits (the 8x16 JIS X 0201 font) instead of Latin capitals.",
-  "20": "The screen saver's idle time is a setting: the saver_minutes option, kept as the second line of /etc/X11/saver (seconds). The Matrix saver also runs over an idle login screen, which only went black before: it starts with the login screen and stays through the session."
+  "20": "The screen saver's idle time is a setting: the saver_minutes option, kept as the second line of /etc/X11/saver (seconds). The Matrix saver also runs over an idle login screen, which only went black before: it starts with the login screen and stays through the session.",
+  "21": "A Crazy Dots II graphics card (Tseng ET4000 on the VME bus) is found at boot and xdm then runs on Xcd2, a server contributed by Tenox: 640x480 to 1152x864 in 256 colours. atwconf lists its modes. Not yet tried on a real card."
  },
  "settings": [
   "/usr/x11r6/lib/X11/xdm/Xservers",

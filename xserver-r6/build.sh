@@ -206,7 +206,7 @@ python3 "$HERE/../xserver/fixneeded.py" programs/wmchooser > /dev/null
 # 7. an install tree: copy dist/usr/x11r6 to /usr/x11r6 on the machine
 D=$WORK/dist/usr/x11r6
 rm -rf "$WORK/dist"; mkdir -p $D/bin $D/lib
-cp programs/Xserver/Xatw programs/Xserver/Xnova $D/bin/
+cp programs/Xserver/Xatw programs/Xserver/Xnova programs/Xserver/Xcd2 $D/bin/
 for c in $CLIENTS; do cp programs/$c/$c $D/bin/; done
 cp programs/xterm/resize $D/bin/
 mv $D/bin/xterm $D/bin/xterm-r63

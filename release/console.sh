@@ -18,6 +18,12 @@ fi
 if [ "`cat /etc/sp1/nova 2>/dev/null`" = yes -a -x /usr/x11r6/bin/Xnova ]; then
 	echo "X is on the Nova card. Log in there, or over the network." > /dev/console
 fi
+# a Crazy Dots II: Xcd2 lends the keyboard as Xatw does
+if [ "`cat /etc/sp1/cd2 2>/dev/null`" = yes -a -x /usr/x11r6/bin/Xcd2 ]; then
+	echo "X is on the Crazy Dots. Ctrl+Alt+F10 there brings the keyboard to this screen." > /dev/console
+	grep '^co:[0-9]*4[0-9]*:respawn:' /etc/inittab > /dev/null ||
+		exec /usr/lib/saf/ttymon -g -h -p "Console login: " -m gls,ldterm,ttcompat -d /dev/console -l 9600
+fi
 while :; do
 	sleep 32767
 done
