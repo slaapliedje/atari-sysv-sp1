@@ -121,6 +121,14 @@ were, the patcher's version is kept beside them in
 `now`), and the diff goes into the log: what dpkg does with a changed
 configuration file. `asvsettings` on the system (list, `diff`, `keep`,
 `defaults`, `forget`) switches a feature's files between the two.
+A feature's `config` list (and `/etc/opt/sp1/profile`, which run.sh
+writes) is for files the patcher itself revises from version to version:
+there "kept as it was" would hold back every later fix. run.sh keeps each
+as it last wrote it in `/etc/opt/sp1/pristine/FEATURE`; an update
+replaces a file that still matches, keeps one that was edited and writes
+the new one as `FILE.new` (rpm's .rpmnew), and with no copy to compare
+with, or with `--settings defaults`, installs the new one and saves the
+old as `FILE.old` (rpm's .rpmsave).
 `asvlive.py --settings ask|keep|defaults`: `ask`, the default at a
 terminal, asks per feature after the run; `keep` is the default
 otherwise; `defaults` leaves the patcher's in place and keeps the

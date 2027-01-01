@@ -216,7 +216,13 @@ on the system, and there the command
     asvsettings defaults net       put the patcher's in
     asvsettings keep net           put yours back
 
-switches between them, a feature at a time. From a terminal, asvlive.py
+switches between them, a feature at a time. Scripts the patcher revises
+itself (the X session's scripts in /usr/x11r6/lib/X11/xdm, the login
+additions in /etc/opt/sp1/profile) are handled like rpm's: one you edited
+stays and the new one is written beside it as FILE.new. The first update
+from patcher 1.8.2 or older cannot tell whether you edited them: it
+installs the new one and saves yours as FILE.old. asvsettings lists
+both. From a terminal, asvlive.py
 asks after the update (--settings ask), or takes --settings keep or
 --settings defaults.
 

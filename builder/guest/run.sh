@@ -52,6 +52,62 @@ STATE=$REL/state; export REL STATE
 for d in /opt /opt/sp1 /opt/sp1/bin /opt/sp1/lib /etc/opt /etc/opt/sp1 /etc/opt/sp1/boot /var/opt /var/opt/sp1
 do	[ -d $d ] || { mkdir $d && chmod 755 $d; }
 done
+# "config": files the patcher writes and revises from version to version,
+# that an owner may have changed too (the X session's scripts, the login
+# profile below).  Treated as rpm treats a package's configuration files.
+# $PRIS has each as the patcher last wrote it.  A file that still matches
+# that copy is simply replaced.  One that was changed since stays, and
+# the patcher's goes beside it as FILE.new.  With no copy to compare with
+# (a system last updated by patcher 1.8.2 or older), or when the update
+# was told to use the patcher's settings, the new one goes in and the one
+# that was there is saved as FILE.old.  cfgsnap before the files are
+# written, cfgsettle after; both take a name and the files.
+# (touch, not ": > FILE", for an empty file: in a loop ASV's sh does that
+# redirection at the first pass only)
+PRIS=/etc/opt/sp1/pristine
+flat() { echo "$1" | sed 's|/|%|g'; }
+[ -d $STATE ] || mkdir $STATE
+cfgsnap() {
+	c=$STATE/cfg.$1; cn=$1; shift
+	rm -rf $c; mkdir $c || return 0
+	[ -n "$LIVE" ] || return 0
+	for p in "$@"
+	do	n=`flat $p`
+		[ -f $p ] || continue
+		if [ -f $PRIS/$cn/$n ]; then
+			cmp -s $p $PRIS/$cn/$n && continue
+			touch $c/$n.known
+		fi
+		/usr/bin/cp -p $p $c/$n
+	done
+}
+cfgsettle() {
+	c=$STATE/cfg.$1; cn=$1; shift
+	[ -d $c ] || return 0
+	[ -d $PRIS ] || { mkdir $PRIS && chmod 755 $PRIS; }
+	[ -d $PRIS/$cn ] || { mkdir $PRIS/$cn && chmod 755 $PRIS/$cn; }
+	for p in "$@"
+	do	n=`flat $p`
+		[ -f $p ] || continue
+		same=
+		[ -f $PRIS/$cn/$n ] && cmp -s $p $PRIS/$cn/$n && same=1
+		/usr/bin/cp -p $p $PRIS/$cn/$n
+		[ -f $c/$n ] || continue
+		cmp -s $p $c/$n && continue
+		if [ -n "$same" -a "$SETTINGS" != defaults ]; then
+			# the patcher's is what it was: only the owner's differs
+			/usr/bin/cp -p $c/$n $p
+		elif [ -f $c/$n.known -a "$SETTINGS" != defaults ]; then
+			/usr/bin/cp -p $p $p.new && /usr/bin/cp -p $c/$n $p
+			echo "== $cn: $p was changed on this system and is kept; the patcher's is $p.new"
+		else
+			/usr/bin/cp -p $c/$n $p.old
+			echo "== $cn: $p is the patcher's now; the one that was there is $p.old"
+		fi
+	done
+	rm -rf $c
+}
+cfgsnap base /etc/opt/sp1/profile
 # what a login and an X session add to their environment
 cat > /etc/opt/sp1/profile <<'EOT'
 # /etc/opt/sp1/profile - sp1's additions to a login's environment: read
@@ -70,6 +126,7 @@ case ":$MANPATH:" in
 esac
 EOT
 chmod 644 /etc/opt/sp1/profile
+cfgsettle base /etc/opt/sp1/profile
 grep '/etc/opt/sp1/profile' /etc/profile > /dev/null ||
 	echo '[ -r /etc/opt/sp1/profile ] && . /etc/opt/sp1/profile' >> /etc/profile
 # a .profile that sets PATH outright (root's on some stock images, and
@@ -138,14 +195,13 @@ EOT
 		chmod 755 /opt/sp1/bin/man
 	fi
 fi
-flat() { echo "$1" | sed 's|/|%|g'; }
 snap() {
 	[ -n "$LIVE" -a -f $FEAT/settings ] || return 0
 	rm -rf $SETD/$f
 	mkdir -p $SETD/$f || return 0
 	for p in `cat $FEAT/settings`
 	do	n=`flat $p`
-		if [ -f $p ]; then /usr/bin/cp $p $SETD/$f/$n.yours; else : > $SETD/$f/$n.yours.absent; fi
+		if [ -f $p ]; then /usr/bin/cp $p $SETD/$f/$n.yours; else touch $SETD/$f/$n.yours.absent; fi
 	done
 }
 settle() {
@@ -162,7 +218,7 @@ settle() {
 			if [ -f $SETD/$f/$n.yours.absent ]; then
 				rm -f $SETD/$f/$n.yours.absent; continue
 			fi
-			: > $SETD/$f/$n.new.absent
+			touch $SETD/$f/$n.new.absent
 		fi
 		echo $p >> $SETD/$f/list
 		changed="$changed $p"
@@ -182,7 +238,6 @@ settle() {
 		echo "== $f: your settings are kept (asvsettings defaults $f puts the patcher's in)"
 	fi
 }
-[ -d $STATE ] || mkdir $STATE
 echo "== asvbuild boot `cat $STATE/boots 2>/dev/null || echo 0` `date`"
 expr `cat $STATE/boots 2>/dev/null || echo 0` + 1 > $STATE/boots
 for f in `cat $REL/features.list`; do
@@ -206,8 +261,11 @@ for f in `cat $REL/features.list`; do
 	if [ -f $FEAT/install.sh ]; then
 		say "== feature $f"
 		snap
+		cf=; [ -f $FEAT/config ] && cf=`cat $FEAT/config`
+		[ -n "$cf" ] && cfgsnap $f $cf
 		if sh $FEAT/install.sh; then
 			settle
+			[ -n "$cf" ] && cfgsettle $f $cf
 			# the options it was installed with, for a later update
 			if [ -f $FEAT/options.used ]; then
 				[ -d /etc/opt/sp1/options ] || mkdir /etc/opt/sp1/options
@@ -217,6 +275,7 @@ for f in `cat $REL/features.list`; do
 		else
 			# what was the owner's stays the owner's after a failure too
 			SETTINGS= settle
+			[ -n "$cf" ] && SETTINGS= cfgsettle $f $cf
 			echo "== feature $f FAILED"
 			[ -n "$FLUSH" ] && kill $FLUSH
 			echo "BUILD FAILED $f"

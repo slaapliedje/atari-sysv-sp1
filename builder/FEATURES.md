@@ -18,6 +18,16 @@ How to read the sections:
   files a feature lists under `settings`, a live update keeps the owner's
   version and puts the patcher's beside it; `asvsettings` on the Atari shows
   both and switches between them.
+- **Config** files are scripts and tables the patcher revises from version
+  to version that an owner may have edited too (the X session's scripts
+  under `config` in the x11 feature, `/etc/opt/sp1/profile`). They are
+  handled as rpm handles a package's configuration. The patcher keeps a copy
+  of each as it last wrote it, in `/etc/opt/sp1/pristine`. On an update, a
+  file that still matches that copy is replaced. A file that was edited
+  since stays, and the patcher's new one is written beside it as `FILE.new`.
+  On the first update from patcher 1.8.2 or older there is no copy to
+  compare with: the new file goes in and the one that was there is saved as
+  `FILE.old`. `asvsettings` lists both kinds.
 - Options marked *(advanced)* name build inputs on the PC (a folder, a
   prebuilt program). A release bundle fills them in.
 - Every command sp1 installs has a manual page: `man sp1` lists them.

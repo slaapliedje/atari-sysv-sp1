@@ -25,6 +25,16 @@
   "21": "A Crazy Dots II graphics card (Tseng ET4000 on the VME bus) is found at boot and xdm then runs on Xcd2, a server contributed by Tenox: 640x480 to 1152x864 in 256 colours. atwconf lists its modes. Not yet tried on a real card.",
   "22": "A terminal window of a login without a shell of its own (root) starts the bash feature's bash 5.2 when it is installed, not the old 2.05b."
  },
+ "config": [
+  "/usr/x11r6/lib/X11/xdm/Xsession",
+  "/usr/x11r6/lib/X11/xdm/Xsetup_0",
+  "/usr/x11r6/lib/X11/xdm/Xstartup",
+  "/usr/x11r6/lib/X11/xdm/Xreset",
+  "/usr/x11r6/lib/X11/xdm/xdm-config",
+  "/usr/x11r6/lib/X11/xdm/Xaccess",
+  "/usr/x11r6/lib/X11/twm/system.twmrc",
+  "/etc/X11/wms"
+ ],
  "settings": [
   "/usr/x11r6/lib/X11/xdm/Xservers",
   "/etc/X11/saver",

@@ -13,6 +13,7 @@
 # Most of these files are read when the system starts: reboot after a change.
 PATH=/sbin:/usr/sbin:/usr/bin; export PATH
 D=/etc/opt/sp1/settings
+P=/etc/opt/sp1/pristine
 flat() { echo "$1" | sed 's|/|%|g'; }
 feats() { [ -d $D ] && ls $D 2>/dev/null; }
 have() { [ -n "$1" -a -f $D/$1/list ] && return 0; echo "asvsettings: nothing is kept for \"$1\""; return 1; }
@@ -43,6 +44,15 @@ case "$1" in
 	else
 		echo "No settings differ from the patcher's."
 	fi
+	# scripts and tables the patcher revises itself (see asvsettings(1),
+	# "FILE.new and FILE.old")
+	for f in `ls $P 2>/dev/null`
+	do	for n in `ls $P/$f 2>/dev/null`
+		do	p=`echo $n | sed 's|%|/|g'`
+			[ -f $p.new ] && echo "$p: yours, changed on this system; the patcher's is $p.new"
+			[ -f $p.old ] && echo "$p: the patcher's; the one an update replaced is $p.old"
+		done
+	done
 	;;
 diff)
 	fl=$2; [ -n "$fl" ] || fl=`feats`

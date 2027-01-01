@@ -38,6 +38,29 @@ because a feature's files belong together.
 .PP
 Most of these files are read when the system starts: restart after a
 change.
+.SS FILE.new and FILE.old
+Some files are scripts and tables that the patcher itself revises from
+one version to the next: the X session's scripts in
+.IR /usr/x11r6/lib/X11/xdm ,
+.I /etc/X11/wms
+and
+.IR /etc/opt/sp1/profile .
+Keeping an old one would hold back every later fix, so these are handled
+as rpm handles a package's configuration files.
+The patcher keeps a copy of each as it last wrote it.
+At an update, a file that still matches that copy is replaced.
+A file that you edited since stays in place, and the patcher's new one is
+written beside it as
+.IR FILE.new :
+compare the two and take over what you want.
+When there is no copy to compare with (the first update of a system that
+patcher 1.8.2 or older installed), or when the update was told to use the
+patcher's settings, the new file goes in and the one that was there is
+saved as
+.IR FILE.old .
+.B asvsettings
+lists these files after the kept settings.
+It does not switch them: copy the one you want into place.
 .SH OPTIONS
 .TP
 .BR "(no argument)" ", " list
@@ -71,6 +94,10 @@ Which copy is in use: yours or new.
 .I /etc/opt/sp1/settings/FEATURE/*.yours, *.new
 The two copies of each file.
 In the names, the slashes of the file's path are written as %.
+.TP
+.I /etc/opt/sp1/pristine/FEATURE/*
+The scripts and tables as the patcher last wrote them, for the next
+update to compare with.
 .SH EXAMPLES
 .nf
 asvsettings

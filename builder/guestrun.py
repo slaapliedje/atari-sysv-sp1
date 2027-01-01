@@ -69,6 +69,9 @@ def payload_tar(path, features, order, work, release="source", used=None, keep=(
             # a feature the system has already: its settings files are the owner's
             if n in keep and f.get("settings"):
                 add(tf, "rel/features/%s/settings" % n, ("\n".join(f["settings"]) + "\n").encode())
+            # files it writes that an owner may have changed: run.sh, "config"
+            if f.get("config"):
+                add(tf, "rel/features/%s/config" % n, ("\n".join(f["config"]) + "\n").encode())
             if f.get("boot") == "any":     # runs with a reboot still pending
                 add(tf, "rel/features/%s/anyboot" % n, b"")
             pay = os.path.join(f["dir"], "payload")
