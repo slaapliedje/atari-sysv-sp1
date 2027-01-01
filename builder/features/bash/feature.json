@@ -1,25 +1,35 @@
 {
   "title": "bash 5.2",
-  "version": 1,
+  "version": 2,
   "changes": {
-    "1": "First version: GNU bash 5.2.37 in /opt/bash/bin."
+    "1": "First version: GNU bash 5.2.37 in /opt/bash/bin.",
+    "2": "Logins that used the old bash 2.05b get the new one as their shell (login_shell=keep leaves them), and with x11 22 a terminal window in X starts it too."
   },
   "help": {
-    "bash": "The bash program built for Atari System V. The patcher download already has it."
+    "bash": "The bash program built for Atari System V. The patcher download already has it.",
+    "login_shell": "new (the default): every login whose shell is the base images' bash 2.05b (/usr/local/bin/bash) gets /opt/bash/bin/bash instead. Logins with any other shell, and root's empty one, are not touched. keep: no login is changed."
   },
-  "description": "GNU bash 5.2.37 (sp1/bash), a static program in /opt/bash/bin with a link in /opt/sp1/bin, which is on the PATH, and its manual (man bash). One thing it lacks: [[ string =~ regex ]], because the system has no POSIX regular expression library. The base images' bash is 2.05b from 2002, in /usr/local/bin; it is left alone, and so is everyone's login shell. To make the new one a user's shell: /opt/bash/bin/bash as the last field of the user's line in /etc/passwd (it is added to /etc/shells). With the optfs feature /opt is its own filesystem: the users feature sees to it that System Maintenance Mode still gets a shell for a root whose shell is there.",
+  "description": "GNU bash 5.2.37 (sp1/bash), a static program in /opt/bash/bin with a link in /opt/sp1/bin, which is on the PATH, and its manual (man bash). One thing it lacks: [[ string =~ regex ]], because the system has no POSIX regular expression library. The base images' bash is 2.05b from 2002, in /usr/local/bin; it is left alone. Logins whose shell is that old bash get the new one (login_shell=keep leaves them); other shells, and root's empty one, stay, and a terminal window in X (x11 22) starts the new bash when the login has no shell of its own. To make it any other user's shell: /opt/bash/bin/bash as the last field of the user's line in /etc/passwd (it is added to /etc/shells). With the optfs feature /opt is its own filesystem: the users feature sees to it that System Maintenance Mode still gets a shell for a root whose shell is there.",
   "host": "host.py",
   "guest": "install.sh",
   "options": {
-    "bash": "~/dev/asv/sp1/bash/work/bash"
+    "bash": "~/dev/asv/sp1/bash/work/bash",
+    "login_shell": "new"
   },
   "advanced": [
     "bash"
   ],
   "labels": {
-    "bash": "bash build"
+    "bash": "bash build",
+    "login_shell": "Logins that use the old bash (new: move them to this one; keep: leave them)"
   },
   "bundle": {
     "bash": "bash"
+  },
+  "choices": {
+    "login_shell": [
+      "new",
+      "keep"
+    ]
   }
 }

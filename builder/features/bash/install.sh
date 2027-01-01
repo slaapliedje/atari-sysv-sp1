@@ -19,4 +19,15 @@ cp $FEAT/payload/bash.1 /opt/sp1/man/cat1/bash.1 && chmod 644 /opt/sp1/man/cat1/
 if [ -f /etc/shells ]; then
 	grep "^$D/bin/bash\$" /etc/shells > /dev/null || echo $D/bin/bash >> /etc/shells
 fi
+# login_shell=new: logins whose shell is the base images' bash 2.05b move to
+# this one.  Any other shell, and an empty one (root's: /sbin/sh), stays.
+[ -r $FEAT/payload/options ] && . $FEAT/payload/options
+if [ "${login_shell:-new}" = new ]; then
+	n=`grep -c ':/usr/local/bin/bash$' /etc/passwd`
+	if [ "$n" -gt 0 ]; then
+		sed "s#:/usr/local/bin/bash\$#:$D/bin/bash#" /etc/passwd > /etc/passwd.bash && cp /etc/passwd.bash /etc/passwd || exit 1
+		rm -f /etc/passwd.bash
+		echo "bash: $n login(s) moved from /usr/local/bin/bash to $D/bin/bash"
+	fi
+fi
 $D/bin/bash --version | sed 1q

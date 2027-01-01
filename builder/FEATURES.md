@@ -139,13 +139,16 @@ Afterwards: `apkg install NAME`.
 
 **Tried on** Nothing stated in the repo for this feature.
 
-## bash - bash 5.2 (version 1)
+## bash - bash 5.2 (version 2)
 
 Installs GNU bash 5.2.37 as a static program, with its manual (`man bash`).
 The base images' own bash is 2.05b from 2002, in `/usr/local/bin`; it is
-left alone, and so is everyone's login shell. To make the new one a user's
-shell, put `/opt/bash/bin/bash` in the last field of the user's line in
-`/etc/passwd`. With the optfs feature `/opt` is its own filesystem; the
+left alone. Logins whose shell is that old bash get the new one
+(`login_shell=keep` leaves them); logins with any other shell, and root's
+empty one, are not changed. In X, a terminal window of a login without a
+shell of its own (root) starts the new bash when it is installed. To make
+it another user's shell, put `/opt/bash/bin/bash` in the last field of the
+user's line in `/etc/passwd`. With the optfs feature `/opt` is its own filesystem; the
 users feature sees to it that System Maintenance Mode still gets a shell
 for a root whose shell is there. bash is third-party and has its own
 documentation.
@@ -912,7 +915,7 @@ own `passwd`.
 
 **Tried on** Nothing stated.
 
-## x11 - X11R6.3 on the ATW800/2 or a Nova/Mach64 (version 20)
+## x11 - X11R6.3 on the ATW800/2 or a Nova/Mach64 (version 22)
 
 Installs sp1's X11R6.3 tree with the Xatw server for the ATW800/2 graphics
 card, XView/OpenWindows, xdm with a session chooser, the front panel and

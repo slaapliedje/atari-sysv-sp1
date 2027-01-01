@@ -16,11 +16,14 @@ fi
 test -r /etc/opt/sp1/profile && . /etc/opt/sp1/profile
 # an empty shell field in /etc/passwd (root's, on ASV) means /bin/sh, but
 # xdm passes it on as an empty SHELL, and cmdtool then fails to start one.
-# bash, when it is installed and runs (it is an AMIX program: it needs the
-# amx module), else /bin/sh
+# bash, when it is installed and runs: the bash feature's 5.2 first, then
+# the base images' 2.05b (an AMIX program: it needs the amx module), else
+# /bin/sh
 if test -z "$SHELL"; then
 	SHELL=/bin/sh
-	/usr/local/bin/bash -c true 2>/dev/null && SHELL=/usr/local/bin/bash
+	for b in /usr/local/bin/bash /opt/bash/bin/bash; do
+		$b -c true 2>/dev/null && SHELL=$b
+	done
 	export SHELL
 fi
 test -x $HOME/.xsession && exec $HOME/.xsession
