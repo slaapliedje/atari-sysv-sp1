@@ -553,7 +553,7 @@ holding the X server to itself.
 
 **Tried on** Nothing stated.
 
-## manx - Manx web browser and mail (version 2)
+## manx - Manx web browser and mail (version 3)
 
 Installs Manx, a web browser for old Unix machines, with its mail programs
 and a bundle of certificate authorities for HTTPS. The programs are AMIX

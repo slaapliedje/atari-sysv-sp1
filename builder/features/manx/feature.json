@@ -1,9 +1,10 @@
 {
   "title": "Manx web browser and mail (manx and manxmail in a terminal, xmanx on X)",
-  "version": 2,
+  "version": 3,
   "changes": {
     "1": "New in patcher 1.5.",
-    "2": "Mail: manxmail (IMAP and SMTP over TLS) in a terminal, and xmanxmail in a window of its own where Manx has it; both ask for the account the first time. With X, the panel's Internet drawer gets a Mail button."
+    "2": "Mail: manxmail (IMAP and SMTP over TLS) in a terminal, and xmanxmail in a window of its own where Manx has it; both ask for the account the first time. With X, the panel's Internet drawer gets a Mail button.",
+    "3": "Manx 0.12.0 (was a 0.9 build): TLS 1.3, many more style sheet and layout features, SVG pictures, tabs, a proxy setting, a reader route, printing, tracking parameters stripped, scripts for pages that need them (javascript = on; off by default), and fixes."
   },
   "help": {
     "dist": "The folder with Manx's programs for Atari System V. The patcher download already has it.",
@@ -17,7 +18,7 @@
   "host": "host.py",
   "guest": "install.sh",
   "options": {
-    "dist": "~/dev/manx/build/rel-sysv4",
+    "dist": "~/dev/asv-release/dl/manx",
     "cafile": ""
   },
   "advanced": [

@@ -32,7 +32,7 @@ def files(dist):
     return out
 
 
-def run(img, work, log, dist="~/dev/manx/build/rel-sysv4", cafile=""):
+def run(img, work, log, dist="~/dev/asv-release/dl/manx", cafile=""):
     dist = os.path.expanduser(dist)
     pay = os.path.join(work, "payload")
     shutil.rmtree(pay, ignore_errors=True); os.makedirs(pay)

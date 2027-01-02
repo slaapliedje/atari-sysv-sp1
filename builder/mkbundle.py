@@ -28,7 +28,7 @@ REL = os.path.expanduser("~/dev/asv-release")
 DROPBEAR = os.path.expanduser("~/dev/asv/dropbear")
 GAMES = os.path.expanduser("~/dev/asv-games")
 GAMES_DIST = os.path.join(GAMES, "dist")
-MANX_DIST = os.path.expanduser("~/dev/manx/build/rel-sysv4")
+MANX_DIST = os.path.expanduser("~/dev/asv-release/dl/manx")
 IRCII_DIST = os.path.expanduser("~/dev/asv-ircii/build/sysv4/stage/opt/ircii")
 VANILLA = os.path.expanduser("~/dev/asv/dl/vanilla-2026-12/asv-vanilla-runtime.img")
 
