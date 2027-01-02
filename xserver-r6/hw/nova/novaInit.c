@@ -47,6 +47,10 @@ atwScreenRec	atwScreen;	/* for atwIo.c: vt 0, always on show */
 static volatile unsigned char *novaReg;	/* ISA I/O */
 static volatile unsigned char *novaWin;	/* ISA A0000-AFFFF */
 static volatile unsigned char *novaLin;	/* the linear aperture, when it answers */
+static unsigned long novaLinSize = NOVA_LIN_SIZE; /* video memory reachable, bytes */
+static unsigned long novaLinMapped;	/* bytes of the aperture mapped at novaLin */
+static int	novaMemCode = 0xF3;	/* MEM_CNTL's size: "4 MB", or 0xF2 "2 MB" */
+static int	novaMemKB;		/* memory found by the test, 0 = not tested */
 static int	novaNoLinear;		/* -nolinear: the paged window only */
 static unsigned char *novaShadowFb;	/* what cfb draws */
 static unsigned char *novaSent;		/* what the card holds */
@@ -65,11 +69,14 @@ static ColormapPtr novaInstalledMap;
 #define REG(p)	novaReg[p]
 
 /*
- * Modes: VESA DMT / CVT 60 Hz, 8 bits per pixel. The Nova's adapter
- * reaches 1 MB of video memory (NOVA_LIN_SIZE), so a screen must fit in
- * it: the widescreen modes up to 1360x768 do, 1440x900 and up do not.
+ * Modes: VESA DMT / CVT 60 Hz, 8 bits per pixel. A screen must fit in
+ * the video memory the card has (novaLinSize: 1, 2 or 4 MB, less the
+ * aperture's last 64 KB, which the adapter gives to the I/O ports): up
+ * to 1360x768 fits in 1 MB, the ones after it need 2 MB. The 68860
+ * takes pixels at up to 135 MHz, which leaves 1600x1200 (162 MHz) and
+ * 1920x1080 (138.5 MHz with reduced blanking) out.
  * Horizontal values in multiples of 8 (the CRTC counts characters).
- * The widescreen ones are untested on a real card.
+ * Only 640x480, 800x600 and 1024x768 have been seen on a real card.
  */
 static struct novaMode {
     int		w, h, khz;
@@ -83,6 +90,10 @@ static struct novaMode {
     { 1280, 768, 79500, 64, 128, 192,  3, 7, 20, 0, 1 },	/* DMT (CVT) */
     { 1280, 800, 83500, 72, 128, 200,  3, 6, 22, 0, 1 },	/* DMT (CVT) */
     { 1360, 768, 85500, 64, 112, 256,  3, 6, 18, 1, 1 },	/* DMT */
+    { 1280, 1024, 108000, 48, 112, 248, 1, 3, 38, 1, 1 },	/* DMT */
+    { 1440, 900, 106500, 80, 152, 232,  3, 6, 25, 0, 1 },	/* DMT (CVT) */
+    { 1600, 900, 108000, 24,  80,  96,  1, 3, 96, 1, 1 },	/* DMT (reduced blanking) */
+    { 1680, 1050, 119000, 48, 32,  80,  3, 6, 21, 1, 0 },	/* DMT (CVT, reduced blanking) */
 };
 #define NOVA_NMODES	(sizeof novaModes / sizeof novaModes[0])
 
@@ -462,62 +473,97 @@ novaLinearCheck(p, got)
 }
 
 /*
- * How much video memory answers, as the card's driver finds it: with
- * the size at "4 MB" a pattern 2 MB up must read back and must not show
- * at 0; if not, the size goes to "2 MB".  What is found is logged.
+ * How much video memory answers. With MEM_CNTL's size at "4 MB", each
+ * quarter megabyte of the aperture gets a tag of its own, the highest
+ * first, and all are read back: memory that is there holds its tag, an
+ * address that only repeats lower memory has had its tag overwritten.
+ * (The card's own driver tries 2 MB up and falls back from "4 MB" to
+ * "2 MB"; this finds the same and the megabytes as well.)
+ * Done by a child that maps one page at each place: one map over all
+ * 4 MB is refused, its last 64 KB being the I/O ports' (measured).
+ * Sets novaLinSize and novaMemCode; what is found is logged.
  */
+#define NOVA_MEM_STEP	0x40000UL
+#define NOVA_MEM_NSTEP	16
+
 static void
 novaMemSize()
 {
-    int fd, st = 0, r;
+    int fd, st = 0, r, n;
     pid_t pid;
 
     if (novaLeave & 4)
 	return;
-    /* in a child, with a map of its own over all 4 MB of the aperture:
-     * the server's own map stays the 1 MB that is known to work */
     pid = fork();
     if (pid == 0) {
-	volatile unsigned char *lo, *mid, *hi;
-	unsigned char s0, s1, h0, h1, m0, m1;
-	int one, two;
+	volatile unsigned char *q[NOVA_MEM_NSTEP];
+	unsigned char keep[NOVA_MEM_NSTEP][4];
+	int i, k;
 	caddr_t p;
 
 	fd = open("/dev/mem", O_RDWR);
 	if (fd < 0)
-	    _exit(64);
-	p = mmap((caddr_t)0, 0x400000, PROT_READ | PROT_WRITE, MAP_SHARED,
-		 fd, (off_t)NOVA_LIN_PHYS);
-	if (p == (caddr_t)-1)
-	    _exit(64);
-	lo = (volatile unsigned char *)p;
-	mid = lo + 0x100000L;
-	hi = lo + 0x200000L;
-	s0 = lo[0]; s1 = lo[1];
-	h0 = hi[0]; h1 = hi[1];
-	lo[0] = 0x11; lo[1] = 0x22;
-	hi[0] = 0x55; hi[1] = 0xAA;
-	two = hi[0] == 0x55 && hi[1] == 0xAA && lo[0] == 0x11 && lo[1] == 0x22;
-	hi[0] = h0; hi[1] = h1;
-	m0 = mid[0]; m1 = mid[1];
-	lo[0] = 0x11; lo[1] = 0x22;
-	mid[0] = 0x55; mid[1] = 0xAA;
-	one = mid[0] == 0x55 && mid[1] == 0xAA && lo[0] == 0x11 && lo[1] == 0x22;
-	mid[0] = m0; mid[1] = m1;
-	lo[0] = s0; lo[1] = s1;
-	_exit(16 | one | two << 1);
+	    _exit(0x80);
+	for (i = 0; i < NOVA_MEM_NSTEP; i++) {
+	    p = mmap((caddr_t)0, 0x1000, PROT_READ | PROT_WRITE, MAP_SHARED,
+		     fd, (off_t)(NOVA_LIN_PHYS + i * NOVA_MEM_STEP));
+	    if (p == (caddr_t)-1)
+		_exit(0x80);
+	    q[i] = (volatile unsigned char *)p;
+	}
+	for (i = 0; i < NOVA_MEM_NSTEP; i++)
+	    for (k = 0; k < 4; k++)
+		keep[i][k] = q[i][k];
+	for (i = NOVA_MEM_NSTEP - 1; i >= 0; i--) {
+	    q[i][0] = 0xC0 + i;
+	    q[i][1] = ~(0xC0 + i);
+	    q[i][2] = 0x5A;
+	    q[i][3] = 0xA5 ^ i;
+	}
+	for (n = 0; n < NOVA_MEM_NSTEP; n++)
+	    if (q[n][0] != 0xC0 + n || q[n][1] != (unsigned char)~(0xC0 + n) ||
+		q[n][2] != 0x5A || q[n][3] != (unsigned char)(0xA5 ^ n))
+		break;
+	/* back as it was, the lowest last: that one is real wherever
+	 * the others repeat */
+	for (i = NOVA_MEM_NSTEP - 1; i >= 0; i--)
+	    for (k = 0; k < 4; k++)
+		q[i][k] = keep[i][k];
+	_exit(0x40 | n);
     }
     if (pid < 0 || waitpid(pid, &st, 0) != pid || !WIFEXITED(st) ||
-	!((r = WEXITSTATUS(st)) & 16)) {
-	ErrorF("nova: video memory: its size could not be tested (status %04x); MEM_CNTL reads %02x\n",
+	!((r = WEXITSTATUS(st)) & 0x40)) {
+	ErrorF("nova: video memory: its size could not be tested (status %04x); MEM_CNTL reads %02x; taken as 1 MB\n",
 	       st, REG(M64_MEM_CNTL));
 	return;
     }
-    if (!(r & 2))
+    n = r & 0x3F;
+    novaMemKB = n * (int)(NOVA_MEM_STEP >> 10);
+    if (n < 16) {
+	novaMemCode = 0xF2;
 	REG(M64_MEM_CNTL) = 0xF2;
-    ErrorF("nova: video memory: 1 MB up %s, 2 MB up %s; MEM_CNTL reads %02x\n",
-	   (r & 1) ? "is memory of its own" : "is not there or repeats",
-	   (r & 2) ? "is memory of its own" : "is not there or repeats", REG(M64_MEM_CNTL));
+    }
+    if (n >= 16)
+	novaLinSize = NOVA_LIN_MAX;
+    else if (n >= 8)
+	novaLinSize = 0x200000UL;
+    else
+	novaLinSize = NOVA_LIN_SIZE;	/* no card has less */
+    ErrorF("nova: video memory: %d KB found (%d of %d quarter megabytes are memory of their own); MEM_CNTL reads %02x\n",
+	   novaMemKB, n, NOVA_MEM_NSTEP, REG(M64_MEM_CNTL));
+}
+
+/* what the Screen tool (atwconf) and -listmodes go by: the memory the
+ * last start found, in KB */
+static void
+novaMemNote()
+{
+    FILE *f = fopen(NOVA_MEM_FILE, "w");
+
+    if (!f)
+	return;
+    fprintf(f, "%lu\n", novaLin ? novaLinSize >> 10 : NOVA_LIN_SIZE >> 10);
+    fclose(f);
 }
 
 /*
@@ -535,8 +581,10 @@ novaTryLinear()
     unsigned char got[8];
 
     novaLin = 0;
-    if (novaNoLinear)
+    if (novaNoLinear) {
+	novaLinSize = NOVA_LIN_SIZE;
 	return;
+    }
     REG(M64_CONFIG_CNTL) = 0x15;	/* 4 MB aperture at ISA 4 MB, and the small ones */
     REG(M64_CONFIG_CNTL + 1) = 0x00;
     pid = fork();
@@ -569,12 +617,32 @@ novaTryLinear()
 	   NOVA_LIN_PHYS, got[0], got[1], got[2], got[3], got[4], got[5], got[6], got[7], bad);
     if (bad == 0) {
 	novaLin = (volatile unsigned char *)p;
+	novaLinMapped = NOVA_LIN_SIZE;
 	ErrorF("nova: drawing through the linear aperture\n");
 	novaMemSize();
+	if (novaLinSize > NOVA_LIN_SIZE) {
+	    /* the rest of it: a new map, the first megabyte's kept
+	     * until that is there */
+	    fd = open("/dev/mem", O_RDWR);
+	    p = fd < 0 ? (caddr_t)-1 : mmap((caddr_t)0, novaLinSize, PROT_READ | PROT_WRITE,
+					    MAP_SHARED, fd, (off_t)NOVA_LIN_PHYS);
+	    if (fd >= 0)
+		close(fd);
+	    if (p == (caddr_t)-1) {
+		ErrorF("nova: cannot map %lu KB of the aperture (errno %d): staying with 1 MB\n",
+		       novaLinSize >> 10, errno);
+		novaLinSize = NOVA_LIN_SIZE;
+	    } else {
+		munmap((caddr_t)novaLin, NOVA_LIN_SIZE);
+		novaLin = (volatile unsigned char *)p;
+		novaLinMapped = novaLinSize;
+	    }
+	}
 	return;
     }
     munmap(p, NOVA_LIN_SIZE);
 off:
+    novaLinSize = NOVA_LIN_SIZE;
     REG(M64_CONFIG_CNTL) = 0x04;
     REG(M64_CONFIG_CNTL + 1) = 0x00;
     ErrorF("nova: drawing through the paged window at A0000\n");
@@ -729,6 +797,20 @@ static int novaGen2Set = 0;
 static int novaDsra = 0xEC;
 static int novaDac8 = 0;		/* 8 bits a primary */
 
+/* The row pitch: the card's driver rounds it up to 128 pixels (896 for
+ * 800x600) when the memory allows; where that would not fit (1360x768
+ * in 1 MB) it is the width. */
+static int
+novaPitchFor(m)
+    struct novaMode *m;
+{
+    int p = (novaLeave & 16) ? m->w : (((m->w + 127) >> 3) & ~15) << 3;
+
+    if ((unsigned long)p * m->h > novaLinSize)
+	p = m->w;
+    return p;
+}
+
 static Bool
 novaSetMode(m)
     struct novaMode *m;
@@ -756,17 +838,12 @@ novaSetMode(m)
     wr32(M64_GEN_TEST_CNTL, 0);
     /* memory size: the card's driver sets "4 MB" and falls back to 2
      * (novaMemSize, once the linear aperture is there); never 1 */
-    REG(M64_MEM_CNTL) = (novaLeave & 4) ? 0xF1 : 0xF3;
+    REG(M64_MEM_CNTL) = (novaLeave & 4) ? 0xF1 : novaMemCode;
     REG(M64_MEM_CNTL + 1) = 0x01;
     REG(M64_MEM_CNTL + 2) = 0x00;		/* no memory kept back for the VGA
 						 * (the real card held 07 here:
 						 * a 1 MB boundary, enabled) */
-    /* The row pitch: the card's driver rounds it up to 128 pixels (896
-     * for 800x600) when the memory allows; 1 MB does for all three. */
-    novaPitch = (novaLeave & 16) ? m->w : (((m->w + 127) >> 3) & ~15) << 3;
-    /* (where the rounded pitch would not fit the 1 MB: 1360x768) */
-    if ((unsigned long)novaPitch * m->h > NOVA_LIN_SIZE)
-	novaPitch = m->w;
+    novaPitch = novaPitchFor(m);
     /* The display FIFO's low-water mark, CRTC_GEN_CNTL bits 16-19: how
      * empty the FIFO between the video memory and the DAC may run
      * before it is refilled.  A PC's BIOS sets it for each mode (Linux
@@ -1051,6 +1128,44 @@ novaNoWakeup(blockData, result, pReadmask)
 {
 }
 
+/*
+ * The card brought up in the mode asked for, and the mode that stays.
+ * How much memory there is shows only once the card is set up and the
+ * aperture is on, so the mode is set first as if all 4 MB were there;
+ * when the memory found is too little for it, 1024x768 is set instead,
+ * and when only the row pitch was too hopeful, the same mode again.
+ */
+static struct novaMode *
+novaBringUp(m)
+    struct novaMode *m;
+{
+    int i, first;
+
+    novaLinSize = NOVA_LIN_MAX;
+    if (!novaSetMode(m))
+	return (struct novaMode *)0;
+    first = novaPitch;
+    novaTryLinear();
+    novaMemNote();
+    if ((unsigned long)m->w * m->h > novaLinSize) {
+	ErrorF("nova: %dx%d needs %lu KB of video memory and %lu KB is there: 1024x768 instead\n",
+	       m->w, m->h, ((unsigned long)m->w * m->h + 1023) >> 10, novaLinSize >> 10);
+	for (i = 0; i < NOVA_NMODES; i++)
+	    if (novaModes[i].w == 1024 && novaModes[i].h == 768)
+		m = &novaModes[i];
+	first = -1;
+    }
+    if (first != novaPitchFor(m)) {
+	if (!novaSetMode(m))
+	    return (struct novaMode *)0;
+	if (novaLin) {
+	    REG(M64_CONFIG_CNTL) = 0x15;	/* the aperture on again */
+	    REG(M64_CONFIG_CNTL + 1) = 0x00;
+	}
+    }
+    return m;
+}
+
 static Bool
 novaScreenInit(index, pScreen, argc, argv)
     int		index;
@@ -1067,9 +1182,6 @@ novaScreenInit(index, pScreen, argc, argv)
 	novaSent = (unsigned char *)xalloc(size);
 	if (!novaShadowFb || !novaSent)
 	    return FALSE;
-	if (!novaSetMode(m))
-	    return FALSE;
-	novaTryLinear();
 	if (!novaLin)
 	    novaMemTest();	/* the window at A0000, when that is the path */
 	/* black, then the screen cleared to pixel 0 */
@@ -1143,6 +1255,9 @@ InitOutput(pScreenInfo, argc, argv)
 	if (!novaMode)
 	    FatalError("nova: no mode %dx%d (-listmodes shows them)\n",
 		       novaWantW, novaWantH);
+	novaMode = novaBringUp(novaMode);
+	if (!novaMode)
+	    FatalError("nova: the card could not be set up\n");
 	novaAtwMode.width = novaMode->w;
 	novaAtwMode.height = novaMode->h;
 	novaAtwMode.bpp = 8;
@@ -1323,7 +1438,9 @@ novaLendPoll(pTimeout)
 
 /*
  * -mode WxH       640x480, 800x600, 1024x768 (the default), or wide:
- *                 1280x720, 1280x768, 1280x800, 1360x768
+ *                 1280x720, 1280x768, 1280x800, 1360x768; with more
+ *                 than 1 MB of video memory also 1280x1024, 1440x900,
+ *                 1600x900, 1680x1050
  * -copy8, -copy16 write the card a byte or a word at a time (default:
  *                 longwords, which the VME bus splits into words)
  * -dsra N         the ATI-68860's Device Setup Register A (default 0x68:
@@ -1395,8 +1512,21 @@ ddxProcessArgument(argc, argv, i)
 	exit(j ? 0 : 1);
     }
     if (strcmp(argv[i], "-listmodes") == 0) {
-	for (j = 0; j < NOVA_NMODES; j++)
-	    ErrorF("  -mode %dx%d  (60 Hz, 8 bpp)\n", novaModes[j].w, novaModes[j].h);
+	/* the modes that fit the memory the last start found (all of
+	 * them before the first start: one too big falls back) */
+	{
+	    unsigned long kb = 4096;
+	    FILE *f = fopen(NOVA_MEM_FILE, "r");
+
+	    if (f) {
+		if (fscanf(f, "%lu", &kb) != 1 || kb < 1024)
+		    kb = 4096;
+		fclose(f);
+	    }
+	    for (j = 0; j < NOVA_NMODES; j++)
+		if ((unsigned long)novaModes[j].w * novaModes[j].h <= kb << 10)
+		    ErrorF("  -mode %dx%d  (60 Hz, 8 bpp)\n", novaModes[j].w, novaModes[j].h);
+	}
 	exit(0);
     }
     return 0;
@@ -1407,7 +1537,7 @@ ddxUseMsg()
 {
     ErrorF("-mode WxH              Nova/Mach64 video mode (default 1024x768)\n");
     ErrorF("-copy8, -copy16        write video memory by bytes or words\n");
-    ErrorF("-dsra N                the DAC's Device Setup Register A (default 0x68)\n");
+    ErrorF("-dsra N                the DAC's Device Setup Register A (default 0xEC)\n");
     ErrorF("-nolinear              draw through the paged window at A0000 only\n");
     ErrorF("-gen3 N / -gen2 N      CRTC_GEN_CNTL's bytes 3 and 2 (default 0x0B and 0)\n");
     ErrorF("-novga                 leave the VGA registers that open the memory window\n");

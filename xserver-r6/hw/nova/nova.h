@@ -31,7 +31,10 @@
 #define NOVA_WIN_PHYS	0xFE8A0000UL	/* ISA A0000: the two small apertures */
 #define NOVA_WIN_SIZE	0x00010000UL
 #define NOVA_LIN_PHYS	0xFEC00000UL	/* the linear aperture (ISA 4 MB) */
-#define NOVA_LIN_SIZE	0x00100000UL	/* 1 MB of it: the video memory used */
+#define NOVA_LIN_SIZE	0x00100000UL	/* 1 MB of it: what every card has */
+#define NOVA_LIN_MAX	0x003F0000UL	/* 4 MB less the last 64 KB: the adapter
+					 * puts the I/O ports (A16) there */
+#define NOVA_MEM_FILE	"/var/opt/sp1/novamem"	/* KB of video memory, from the last start */
 
 /* Mach64 registers, byte addresses in the sparse I/O map */
 #define M64_CRTC_H_TOTAL_DISP	0x02EC

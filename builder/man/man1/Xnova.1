@@ -33,9 +33,16 @@ This page lists only the options that are Xnova's own.
 The usual X server options work as in any X11R6.3 server; see the X
 documentation.
 .SS Modes
-640x480, 800x600, 1024x768, 1280x720, 1280x768, 1280x800 and 1360x768,
-all at 60 Hz.
-The widescreen modes are untested on a real card.
+640x480, 800x600, 1024x768, 1280x720, 1280x768, 1280x800 and 1360x768
+on every card; with 2 or 4 MB of video memory also 1280x1024, 1440x900,
+1600x900 and 1680x1050.
+All at 60 Hz in 256 colours.
+Xnova measures the card's memory at every start and says what it found
+in its log.
+A mode that does not fit becomes 1024x768.
+.B \-listmodes
+shows the ones that fit the memory found at the last start.
+Only 640x480, 800x600 and 1024x768 have been seen on a real card.
 .SS Keyboard
 Ctrl+Alt+F10 lends the keyboard and mouse to the console login on the
 TT's own screen, as with
@@ -87,6 +94,13 @@ of bits.
 .I /dev/mem
 Used to reach the card.
 .TP
+.I /var/opt/sp1/novamem
+The video memory found at the last start, in KB: what
+.B \-listmodes
+and
+.BR atwconf (1)
+go by.
+.TP
 .I /dev/ikbd
 The keyboard and mouse.
 .TP
@@ -102,8 +116,9 @@ when it exits.
 Xnova has run on one real Nova/Mach64 card so far; it says so in its
 log at each start.
 .PP
-A screen must fit in 1 MB of video memory, so modes from 1440x900 up
-are not offered.
+256 colours only, whatever the card's memory.
+The DAC takes pixels at up to 135 MHz, so 1600x1200 and 1920x1080 at
+60 Hz are not offered.
 .PP
 Only the ATI-68860 DAC is supported.
 .SH SEE ALSO

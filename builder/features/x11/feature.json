@@ -1,6 +1,6 @@
 {
  "title": "X11R6.3 on the ATW800/2 (Xatw) or a Nova/Mach64 (Xnova)",
- "version": 22,
+ "version": 23,
  "changes": {
   "1": "First numbered version (patcher 1.2).",
   "2": "The front panel is its own session, \"OpenLook + panel\", next to plain OpenLook; panel=no leaves it out. Installs in /opt/X11R6 and /opt/openwin (linked from /usr/x11r6 and /usr/openwin), no longer under /home/sp1.",
@@ -23,7 +23,8 @@
   "19": "The Matrix screen saver draws half-width katakana and digits (the 8x16 JIS X 0201 font) instead of Latin capitals.",
   "20": "The screen saver's idle time is a setting: the saver_minutes option, kept as the second line of /etc/X11/saver (seconds). The Matrix saver also runs over an idle login screen, which only went black before: it starts with the login screen and stays through the session.",
   "21": "A Crazy Dots II graphics card (Tseng ET4000 on the VME bus) is found at boot and xdm then runs on Xcd2, a server contributed by Tenox: 640x480 to 1152x864 in 256 colours. atwconf lists its modes. Not yet tried on a real card.",
-  "22": "A terminal window of a login without a shell of its own (root) starts the bash feature's bash 5.2 when it is installed, not the old 2.05b."
+  "22": "A terminal window of a login without a shell of its own (root) starts the bash feature's bash 5.2 when it is installed, not the old 2.05b.",
+  "23": "Xnova uses all of a Nova/Mach64's video memory: it measures the card at every start, and with 2 or 4 MB it also has 1280x1024, 1440x900, 1600x900 and 1680x1050 (256 colours, untried on a real card). A size that does not fit becomes 1024x768; atwconf lists the ones that do."
  },
  "config": [
   "/usr/x11r6/lib/X11/xdm/Xsession",
@@ -46,7 +47,7 @@
   "default_wm": "The session a new user gets at login: olvwm-panel (OpenLook with the front panel, the default), olvwm, twm, jwm or mwm. Each user can change theirs on the login screen or with setwm.",
   "panel": "yes (the default) offers the OpenLook + panel session on the login screen. no leaves that session out; a default of olvwm-panel then becomes olvwm.",
   "mwm_colour": "yes (the default) gives Motif's mwm sp1's colour settings. no keeps the stock monochrome ones, made for the TT's own screen. mwmcolour on the installed system switches later.",
-  "mode": "The screen size, in 256 colours. 1024x768 (the default) fits every monitor. A Nova card has only 640x480, 800x600, 1024x768, 1280x720, 1280x768, 1280x800 and 1360x768 of these; any other becomes 1024x768 there. 1280x768 is a Nova mode: an ATW800/2 shows 1024x768 for it. atwconf changes it later.",
+  "mode": "The screen size, in 256 colours. 1024x768 (the default) fits every monitor. A Nova card has 640x480, 800x600, 1024x768, 1280x720, 1280x768, 1280x800 and 1360x768 of these, and with 2 or 4 MB of video memory also 1280x1024, 1440x900, 1600x900 and 1680x1050; any other, or one its memory is too small for, becomes 1024x768 there. 1280x768 is a Nova mode: an ATW800/2 shows 1024x768 for it. atwconf changes it later.",
   "saver": "The screen saver. matrix (the default): falling green characters when the screen has been idle. blank: a plain blank screen.",
   "remote_login": "yes lets an X server on another machine show the TT's login box and run its session on the TT (XDMCP, unencrypted: for a home network). no (the default): the TT's own screen only.",
   "saver_minutes": "Minutes without a key or the mouse before the screen saver starts: 1 to 600, 10 is the default. On the installed system it is the second line of /etc/X11/saver, in seconds."
@@ -110,7 +111,7 @@
   "rel"
  ],
  "labels": {
-  "mode": "Screen size (Nova: up to 1360x768)",
+  "mode": "Screen size (Nova: up to 1680x1050)",
   "default_wm": "Session at login",
   "mwm_colour": "Colour Motif",
   "rel": "Release folder",

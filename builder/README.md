@@ -239,7 +239,8 @@ a later patcher reads to know what a system has.
   server's screen saver comes on, `saver=blank` the plain blank screen;
   `remote_login=yes` lets other machines' X servers ask for the login box
   (XDMCP, `X -query` the TT; unencrypted). With a Nova, Xnova also has
-  1280x720, 1280x768, 1280x800 and 1360x768 (untested on a real card), and
+  1280x720, 1280x768, 1280x800 and 1360x768, and with 2 or 4 MB on the card
+  1280x1024, 1440x900, 1600x900 and 1680x1050 (all untested on a real card), and
   Ctrl+Alt+F10 lends the keyboard to the console as on the ATW800/2.
 - `amx`: runs AMIX 2.1 programs (the amx module, AMIX's libc in /opt/sp1/amx, reached as /usr/amx).
 - `apkg`: the AMIX package client and engine from pkg.amigaux.org,

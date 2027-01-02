@@ -48,10 +48,10 @@ if [ "`cat /etc/sp1/nova 2>/dev/null`" = yes -a -x /usr/x11r6/bin/xdm -a -x /usr
 	# the mode is Xservers' (the patcher's choice, or the owner's edit),
 	# where it is one Xnova has
 	m=`sed -n 's/^[^#].* -mode \([0-9]*x[0-9]*\).*/\1/p' $xs 2>/dev/null | sed 1q`
-	case "$m" in
-	640x480|800x600|1024x768|1280x720|1280x768|1280x800|1360x768)	;;
-	*)	m=1024x768 ;;
-	esac
+	# (Xnova lists the ones that fit the card's memory as its last
+	# start found it; one too big for a card it has not seen yet it
+	# turns into 1024x768 itself)
+	/usr/x11r6/bin/Xnova -listmodes 2>&1 | grep -- "-mode $m " > /dev/null || m=1024x768
 	exec /usr/x11r6/bin/xdm -nodaemon -config /usr/x11r6/lib/X11/xdm/xdm-config \
 		-server "localhost:0 local /usr/x11r6/bin/Xnova :0 -mode $m" \
 		> /usr/x11r6/lib/X11/xdm/xdm-init.out 2>&1 < /dev/null

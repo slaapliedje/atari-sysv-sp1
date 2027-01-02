@@ -925,7 +925,7 @@ own `passwd`.
 
 **Tried on** Nothing stated.
 
-## x11 - X11R6.3 on the ATW800/2 or a Nova/Mach64 (version 22)
+## x11 - X11R6.3 on the ATW800/2 or a Nova/Mach64 (version 23)
 
 Installs sp1's X11R6.3 tree with the Xatw server for the ATW800/2 graphics
 card, XView/OpenWindows, xdm with a session chooser, the front panel and
@@ -994,7 +994,9 @@ panel's menu).
 **Tried on** As the description and change text state: the wide modes are
 not yet tried on a real ATW800/2; Xnova runs on one real Nova/Mach64 card
 so far, where a 4:3 picture can sit off-centre on a 16:9 panel, and its
-widescreen modes are untested on a real card; on a Nova a mode Xnova does
-not have becomes 1024x768, and so does 1280x768, a Nova mode, on an
+widescreen modes, and the ones from 1280x1024 up that a card with 2 or
+4 MB of video memory gets, are untested on a real card; on a Nova a mode
+Xnova does not have, or the card's memory is too small for, becomes
+1024x768, and so does 1280x768, a Nova mode, on an
 ATW800/2; USB sticks and the X-56 were checked on a real
 TT through the Lightning VME (usbconf).

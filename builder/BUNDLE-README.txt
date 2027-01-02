@@ -113,11 +113,14 @@ PATH. The stock system's own directories stay as they were, apart from
 kernel modules, boot scripts and a few links that must have a fixed name.
 builder/README.md has the full list.
 
-Nova/Mach64 graphics card: Xnova has three screen sizes, 640x480, 800x600
-and 1024x768, all 4:3. On a 16:9 flat panel the picture can come up
-off-centre or with a strip missing at one side: run the monitor's
-auto-adjust with a desktop on screen, or set the monitor to 4:3. Xnova
-runs on one real card so far; reports from others are welcome.
+Nova/Mach64 graphics card: Xnova has 640x480, 800x600 and 1024x768 (the
+three seen on a real card so far), the wide 1280x720, 1280x768, 1280x800
+and 1360x768, and on a card with 2 or 4 MB of video memory 1280x1024,
+1440x900, 1600x900 and 1680x1050, all in 256 colours. A size the card's
+memory is too small for becomes 1024x768. If a flat panel shows the
+picture off-centre or with a strip missing at one side, run the
+monitor's auto-adjust with a desktop on screen. Xnova runs on one real
+card so far; reports from others are welcome.
 
   Hatari, on this computer: press "Run in Hatari..." and choose the image.
       It opens in a window with a graphics card, the network and your mouse
