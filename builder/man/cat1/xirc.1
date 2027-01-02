@@ -23,51 +23,109 @@ DESCRIPTION
 
      The front panel has an "IRC chat" button for xirc in its Internet drawer.
 
+   The window
+     The  conversation  is  shown in colour on black, in the manner of BitchX:
+     nicks in angle brackets, joins, parts, mode changes and the  like  behind
+     three  stars,  a  table  of  the  channel's people when you join, and /wi
+     answers in a box.  Colours, bold and underlining  that  others  send  are
+     shown.  Drag over text with the left button to copy it; the middle button
+     pastes it elsewhere.
+
+     The  blue  line  under the conversation is the status bar: the time, your
+     nick and modes, the channel and its modes, how many operators (@), voiced
+     (+) and other people (n) it has, the lag to the server in  seconds,  Away
+     with  the count of private messages that came meanwhile, and Act with the
+     numbers of the buffers that have something new.
+
    Typing
-     What  you type goes to the channel or chat on screen.  A line that starts
+     What you type goes to the channel or chat on screen.  A line that  starts
      with / is a command:
 
-     /join #channel
+     /j, /join #channel
             Join a channel (also Channel, Join...).
 
-     /msg nick text
+     /l, /part [#channel] [why]
+            Leave  the channel (also Channel, Leave).  /cycle leaves and joins
+            again.
+
+     /m, /msg nick text
             Send a private message; the chat opens on the left.
 
-     /query nick
+     /q, /query nick
             Open a private chat.  A double click on a nick does the same.
 
      /me text
             An action.
 
-     /part [#channel] [why]
-            Leave the channel (also Channel, Leave).
-
-     /close
-            Leave, and close the buffer.
-
-     /topic [text]
+     /t, /topic [text]
             Show or set the topic.
 
-     /kick, /op, /deop, /voice, /devoice
-            For channel operators.
+     /wi, /wii, /ww nick
+            Who someone is; /wii also asks their server for the idle time, /ww
+            asks who they were.
+
+     /ver, /ping nick
+            Ask their program for its version, or time the way to them.
+
+     /op, /dop, /v, /dv nick...
+            Give or take operator status or voice, for several people at once.
+
+     /k nick [why], /kb nick [why]
+            Kick, or ban and kick.
+
+     /ban [nick|mask], /unban mask
+            Ban (without a name: list the bans), or lift a ban.   For  a  nick
+            the mask is made from its user and host.
+
+     /c modes
+            Change the channel's modes, as in /c +m.
+
+     /umode modes
+            Change your own modes.
+
+     /away [why], /back
+            Mark yourself away, or back.
+
+     /n     Show the table of the channel's people again.
+
+     /url   List the web addresses seen so far.
+
+     /sv    Tell the channel which xirc this is.
+
+     /set rejoin on|off
+            Join  a  channel  again at once after being kicked from it, or not
+            (kept in ~/.xircrc).
 
      /clear
             Empty the buffer on screen.
 
+     /close
+            Leave, and close the buffer.
+
+     /bhelp, /about
+            This list, in short.
+
      /quit [message]
             Disconnect.
 
-     Anything else goes to ircII as typed, for example /whois,  /nick,  /away,
-     /list  and  /help.   A  line that starts with // is sent as text starting
+     Anything else goes to ircII as typed, for example /nick, /list,  /ignore,
+     /notify  and  /help.  A line that starts with // is sent as text starting
      with one /.
 
-     Tab finishes a nick from the channel.  Up and  Down  bring  back  earlier
-     lines.   In  the list on the left, a * in front of a name means something
-     new is in it, and a ! that it names you or is a private message.
+   Keys
+     Tab finishes a nick from the channel, and gives the next  one  that  fits
+     when pressed again.  On an empty line Tab writes /msg and the nick of who
+     wrote to you last; again, the one before.  Up and Down bring back earlier
+     lines.   Shift  with Up or Down (or PgUp and PgDn, on a keyboard that has
+     them) scrolls the conversation, as does the scroll bar.  Alt with 1 to  9
+     shows that buffer, Alt with 0 the status window.
+
+     In the list on the left, a * in front of a name means something new is in
+     it, and a ! that it names you or is a private message.
 
 OPTIONS
      -notls
-            Connect without TLS.  If the port is still 6697 it  becomes  6667.
+            Connect  without  TLS.  If the port is still 6697 it becomes 6667.
             -nossl means the same.
 
 ENVIRONMENT
@@ -95,14 +153,17 @@ EXAMPLES
           xirc mynick irc.example.org:6667 -notls
 
 NOTES
-     TLS  needs  Manx's  random  seed,  made once per user: in a terminal, run
-     manxtrust seed and type random keys until the bar is full.  xirc says  so
+     TLS needs Manx's random seed, made once per  user:  in  a  terminal,  run
+     manxtrust  seed and type random keys until the bar is full.  xirc says so
      when the seed is missing.
 
-     The  first  TLS connection also builds the certificate store, which takes
+     The first TLS connection also builds the certificate store,  which  takes
      about a minute on a 68030.  A TLS handshake takes 10 to 20 seconds.
 
      Text is sent in pieces of at most 400 bytes.
+
+     Up  to 1200 lines are kept for each buffer.  On a screen of 16 colours or
+     fewer some colours come out as white.
 
      xirc prints no usage text.
 
@@ -111,4 +172,4 @@ SEE ALSO
 
      ircII and Manx have their own documentation.
 
-sp1                              December 2026                         XIRC(1)
+sp1                              January 2027                          XIRC(1)

@@ -1,4 +1,4 @@
-.TH XIRC 1 "December 2026" "sp1" "Atari System V add-ons"
+.TH XIRC 1 "January 2027" "sp1" "Atari System V add-ons"
 .SH NAME
 xirc \- IRC chat in a Motif window (a front end to ircII)
 .SH SYNOPSIS
@@ -35,47 +35,114 @@ Started with arguments, it connects at once.
 The front panel has an "IRC chat" button for
 .B xirc
 in its Internet drawer.
+.SS The window
+The conversation is shown in colour on black, in the manner of BitchX:
+nicks in angle brackets, joins, parts, mode changes and the like
+behind three stars, a table of the channel's people when you join, and
+.B /wi
+answers in a box.
+Colours, bold and underlining that others send are shown.
+Drag over text with the left button to copy it; the middle button
+pastes it elsewhere.
+.PP
+The blue line under the conversation is the status bar: the time,
+your nick and modes, the channel and its modes, how many operators
+(@), voiced (+) and other people (n) it has, the lag to the server in
+seconds, Away with the count of private messages that came meanwhile,
+and Act with the numbers of the buffers that have something new.
 .SS Typing
 What you type goes to the channel or chat on screen.
 A line that starts with / is a command:
 .TP
-.BI /join " #channel"
+.BR /j ", " /join " \fI#channel\fP"
 Join a channel (also Channel, Join...).
 .TP
-.BI /msg " nick text"
+.BR /l ", " /part " [\fI#channel\fP] [\fIwhy\fP]"
+Leave the channel (also Channel, Leave).
+.B /cycle
+leaves and joins again.
+.TP
+.BR /m ", " /msg " \fInick text\fP"
 Send a private message; the chat opens on the left.
 .TP
-.BI /query " nick"
+.BR /q ", " /query " \fInick\fP"
 Open a private chat.
 A double click on a nick does the same.
 .TP
 .BI /me " text"
 An action.
 .TP
-.BR /part " [\fI#channel\fP] [\fIwhy\fP]"
-Leave the channel (also Channel, Leave).
-.TP
-.B /close
-Leave, and close the buffer.
-.TP
-.BR /topic " [\fItext\fP]"
+.BR /t ", " /topic " [\fItext\fP]"
 Show or set the topic.
 .TP
-.BR /kick ", " /op ", " /deop ", " /voice ", " /devoice
-For channel operators.
+.BR /wi ", " /wii ", " /ww " \fInick\fP"
+Who someone is;
+.B /wii
+also asks their server for the idle time,
+.B /ww
+asks who they were.
+.TP
+.BR /ver ", " /ping " \fInick\fP"
+Ask their program for its version, or time the way to them.
+.TP
+.BR /op ", " /dop ", " /v ", " /dv " \fInick\fP..."
+Give or take operator status or voice, for several people at once.
+.TP
+.BR /k " \fInick\fP [\fIwhy\fP], " /kb " \fInick\fP [\fIwhy\fP]"
+Kick, or ban and kick.
+.TP
+.BR /ban " [\fInick\fP|\fImask\fP], " /unban " \fImask\fP"
+Ban (without a name: list the bans), or lift a ban.
+For a nick the mask is made from its user and host.
+.TP
+.BI /c " modes"
+Change the channel's modes, as in /c +m.
+.TP
+.BI /umode " modes"
+Change your own modes.
+.TP
+.BR /away " [\fIwhy\fP], " /back
+Mark yourself away, or back.
+.TP
+.B /n
+Show the table of the channel's people again.
+.TP
+.B /url
+List the web addresses seen so far.
+.TP
+.B /sv
+Tell the channel which xirc this is.
+.TP
+.BR "/set rejoin on" | off
+Join a channel again at once after being kicked from it, or not
+(kept in
+.IR ~/.xircrc ).
 .TP
 .B /clear
 Empty the buffer on screen.
 .TP
+.B /close
+Leave, and close the buffer.
+.TP
+.BR /bhelp ", " /about
+This list, in short.
+.TP
 .BR /quit " [\fImessage\fP]"
 Disconnect.
 .PP
-Anything else goes to ircII as typed, for example /whois, /nick,
-/away, /list and /help.
+Anything else goes to ircII as typed, for example /nick, /list,
+/ignore, /notify and /help.
 A line that starts with // is sent as text starting with one /.
-.PP
-Tab finishes a nick from the channel.
+.SS Keys
+Tab finishes a nick from the channel, and gives the next one that
+fits when pressed again.
+On an empty line Tab writes /msg and the nick of who wrote to you
+last; again, the one before.
 Up and Down bring back earlier lines.
+Shift with Up or Down (or PgUp and PgDn, on a keyboard that has them)
+scrolls the conversation, as does the scroll bar.
+Alt with 1 to 9 shows that buffer, Alt with 0 the status window.
+.PP
 In the list on the left, a * in front of a name means something new
 is in it, and a ! that it names you or is a private message.
 .SH OPTIONS
@@ -126,6 +193,9 @@ takes about a minute on a 68030.
 A TLS handshake takes 10 to 20 seconds.
 .PP
 Text is sent in pieces of at most 400 bytes.
+.PP
+Up to 1200 lines are kept for each buffer.
+On a screen of 16 colours or fewer some colours come out as white.
 .PP
 .B xirc
 prints no usage text.

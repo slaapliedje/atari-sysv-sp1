@@ -1,4 +1,4 @@
-.TH XIRCRC 4 "December 2026" "sp1" "Atari System V add-ons"
+.TH XIRCRC 4 "January 2027" "sp1" "Atari System V add-ons"
 .SH NAME
 xircrc \- settings of the xirc chat window
 .SH SYNOPSIS
@@ -7,7 +7,8 @@ xircrc \- settings of the xirc chat window
 .BR xirc (1)
 keeps the answers of its Connect dialog in this file and reads them
 at its next start.
-It writes the whole file each time OK is pressed in that dialog.
+It writes the whole file each time OK is pressed in that dialog, and
+when /set rejoin is typed.
 .PP
 Each line is
 .IR key = value ,
@@ -36,6 +37,11 @@ May be empty.
 .B channels
 Channels to join once connected, with commas between them.
 May be empty.
+.TP
+.B rejoin
+1 to join a channel again at once after being kicked from it, 0 not to.
+When the file has none: 0.
+Also changed by /set rejoin on and /set rejoin off.
 .SH EXAMPLES
 .nf
 	nick=mynick
@@ -44,6 +50,7 @@ May be empty.
 	tls=1
 	name=
 	channels=#first,#second
+	rejoin=0
 .fi
 .SH NOTES
 For a user whose home directory is /, the file is

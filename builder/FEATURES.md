@@ -473,7 +473,7 @@ the in-system install path.
 **Options** none. **Needs** nothing. **Live update** yes. **Settings**
 none.
 
-## ircii - ircII with TLS (version 1)
+## ircii - ircII with TLS (version 2)
 
 Installs ircII, the IRC client, built with TLS through Manx's network
 core, and xirc, sp1's Motif window for it. It uses Manx's certificate store
@@ -484,7 +484,9 @@ and random seed: run `manxtrust seed` once before the first TLS connection.
 - `/opt/ircii` (unpacked from a tar; `bin/ircbug` is left out), with
   `/opt/sp1/bin/irc` a link to `/opt/ircii/bin/irc`.
 - `/opt/ircii/bin/xirc`, linked from `/opt/sp1/bin/xirc`. It uses the
-  system's own Motif 1.1.1.
+  system's own Motif 1.1.1. Since version 2 it shows the conversation in
+  colour with a status bar and short commands in the manner of BitchX
+  (`/bhelp` in its window lists them).
 - If X11R6.3 is installed: `/etc/X11/ttpanel.d/net.irc`, an "IRC chat"
   button in the panel's Internet drawer that starts xirc.
 

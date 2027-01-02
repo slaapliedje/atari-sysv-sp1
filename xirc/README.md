@@ -30,25 +30,45 @@ TLS needs Manx's random seed once per user: in a terminal, run
 if it is missing. The first TLS connection also builds the certificate
 store, a minute on a 68030; a handshake takes 10 to 20 seconds.
 
+The conversation is drawn in colour on black, in the manner of BitchX:
+`<nick>` lines, three blue stars before joins, parts and mode changes, a
+table of the channel's people on joining, `/wi` answers in a box, and the
+colours, bold and underlining others send. Under it is a blue status bar:
+time, your nick and modes, the channel and its modes, operator / voice /
+other counts, lag, away, and the buffers with something new. Drag over
+text to copy it.
+
 What you type goes to the channel or chat on screen. Commands:
 
 | typed | does |
 |---|---|
-| `/join #channel` | joins it (also Channel, Join...) |
-| `/msg nick text` | a private message; the chat opens on the left |
-| `/query nick` | opens a private chat (or double-click a nick) |
+| `/j #channel` (`/join`) | joins it (also Channel, Join...) |
+| `/l [why]` (`/part`), `/cycle` | leaves the channel; leaves and rejoins |
+| `/m nick text` (`/msg`) | a private message; the chat opens on the left |
+| `/q nick` (`/query`) | opens a private chat (or double-click a nick) |
 | `/me does something` | an action |
-| `/part [#channel] [why]` | leaves the channel (Channel, Leave) |
-| `/close` | leaves and closes the window's buffer |
-| `/topic [text]` | shows or sets the topic |
-| `/kick nick [why]`, `/op`, `/deop`, `/voice`, `/devoice` | for channel operators |
-| `/clear` | empties the buffer on screen |
+| `/t [text]` (`/topic`) | shows or sets the topic |
+| `/wi nick`, `/wii nick`, `/ww nick` | whois, whois with idle time, whowas |
+| `/ver nick`, `/ping nick` | CTCP version and ping |
+| `/op`, `/dop`, `/v`, `/dv nick...` | operator status and voice, several at once |
+| `/k nick [why]`, `/kb nick [why]` | kick; ban and kick |
+| `/ban [nick or mask]`, `/unban mask` | ban (mask made from user@host), list or lift bans |
+| `/c modes`, `/umode modes` | channel modes; your own modes |
+| `/away [why]`, `/back` | away and back |
+| `/n`, `/url`, `/sv` | the people table again; web addresses seen; say the version |
+| `/set rejoin on` or `off` | rejoin at once after a kick (kept in `~/.xircrc`) |
+| `/clear`, `/close` | empties the buffer; leaves and closes it |
+| `/bhelp`, `/about` | this list in the window |
 | `/quit [message]` | disconnects |
 
-Anything else goes to ircII as typed: `/whois`, `/nick`, `/away`,
-`/list`, `/help`. Its answers appear in the buffer on screen. Tab finishes
-a nick from the channel; Up and Down bring back earlier lines. A `*` in
-front of a buffer means something new is in it, a `!` that it names you
+Anything else goes to ircII as typed: `/nick`, `/list`, `/ignore`,
+`/notify`, `/help`. Its answers appear in the buffer on screen.
+
+Keys: Tab finishes a nick (again: the next that fits); on an empty line
+it writes `/msg` and who wrote to you last. Up and Down bring back earlier
+lines. Shift+Up and Shift+Down scroll (the Atari keyboard has no PgUp;
+PgUp and PgDn work where they exist). Alt+1 to Alt+9 pick a buffer. A `*`
+in front of a buffer means something new is in it, a `!` that it names you
 or is a private message.
 
 ## How it works
@@ -86,3 +106,7 @@ stand-ins (only Motif's file selection box uses them, and xirc has none).
 Motif 1.1 traps met on the way: a Form whose children refer to each other
 (a label tied to the field that is tied to it) is "circular" and loops;
 `XmTextDisableRedisplay` is in the headers but not in ASV's library.
+The X11R4 library takes `#rrggbb` in `XParseColor` but not as a colour
+*name* in `XAllocNamedColor`. The Atari keyboard has no PgUp or PgDn
+(Hatari sends the keypad's brackets for them), hence Shift+Up and
+Shift+Down.
