@@ -138,6 +138,12 @@ exec /usr/dt/bin/dtwm
 EOT
 chmod 755 /opt/sp1/lib/dtwm || exit 1
 grep '^dtwm[ 	]' /etc/X11/wms > /dev/null || echo 'dtwm	/opt/sp1/lib/dtwm	CDE' >> /etc/X11/wms
+# the copy a live update compares /etc/X11/wms with gets the line too, or
+# this line would count as the owner's edit at the next x11 update
+W=/etc/opt/sp1/pristine/x11/%etc%X11%wms
+if [ -f $W ]; then
+	grep '^dtwm[ 	]' $W > /dev/null || echo 'dtwm	/opt/sp1/lib/dtwm	CDE' >> $W
+fi
 cat /etc/X11/wms | grep -v '^#'
 # the login records stay apart (amixify)
 for f in /usr/dt/bin/dtterm /opt/amix/X11R6/bin/xterm; do

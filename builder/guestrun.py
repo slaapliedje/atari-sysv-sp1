@@ -146,7 +146,7 @@ class Hatari:
     def screenshot(self, name):
         if not self.display or not shutil.which("import"):
             return
-        env = dict(os.environ, DISPLAY=self.display)
+        env = asvlib.child_env(DISPLAY=self.display)  # not the frozen patcher's libraries
         if self.xauth:
             env["XAUTHORITY"] = self.xauth
         subprocess.run(["import", "-window", "root", os.path.join(self.work, name)], env=env, timeout=20, check=False)
